@@ -29,3 +29,6 @@ Roadside-corridor camping rules (e.g. "within X ft of a designated road") are no
 
 ## Demo
 The `demo` branch holds a frozen, guided walkthrough of the San Luis Obispo run (`demo/`, hosted separately). See `demo/NOTES.md`. The tool on `main` is the run-it-yourself version.
+
+## Adjustable parameters
+Everything the demo hides is adjustable in the tool. In the viewer (`viewer/index.html`): color by combined, terrain or access score; minimum score, minimum patch area and maximum tree canopy; layer toggles for public land, roads and trails, Forest Service MVUM routes, water and streams, developed land and private inholdings; satellite basemap. In the pipeline (`src/dispersed/config.py`): slope limit (`max_slope_pct`, default 8%), smoothing and opening radii, minimum patch size, terrain vs access weights (`w_terrain`, `w_access`), access decay distances for roads and trails, highway and developed-land buffers, and the legal-land managers and excluded designations. The demo ships one frozen configuration of these.

@@ -12,8 +12,8 @@ function accBar(p) {
 
 export function popupHTML(p, lngLat) {
   const cell = p.cell_score !== undefined
-    ? `<tr class="sec"><td colspan="2">This cell</td></tr>${row("Combined", p.cell_score)}${row("Terrain / access", `${p.cell_terrain} / ${p.cell_access}`)}${row("Slope", `${p.cell_slope_pct}%`)}${row("Nearest road", m(p.cell_dist_road_m))}${row("Nearest trail", m(p.cell_dist_trail_m))}` : "";
-  const patch = `<tr class="sec"><td colspan="2">Whole patch</td></tr>${row("Rank", `#${p.rank}`)}${row("Typical / best cell", `${p.score} / ${p.score_best}`)}${row("Terrain score", p.terrain_score)}${p.acc_near_pct !== undefined ? row("Access falloff", accBar(p)) : ""}${row("Flat area", `${Number(p.area_m2).toLocaleString("en-US")} m²`)}${row("Mean slope", `${p.mean_slope_pct}%`)}${row("Elevation", `${p.elev_m} m`)}${row("Best road", `${m(p.dist_road_m)} (${esc(p.road_class)})`)}${row("Forest road status", esc(p.road_status))}${row("Nearest water", m(p.dist_water_m))}${row("Tree canopy", nil(p.canopy_pct) ? "—" : `${p.canopy_pct}%`)}${row("Land", esc(p.land_owner))}`;
+    ? `<tr class="sec"><td colspan="2">This cell</td></tr>${row("Combined", p.cell_score)}${row("Terrain / access", `${p.cell_terrain} / ${p.cell_access}`)}${row("Slope", `${p.cell_slope_pct}%`)}${row("Nearest road", m(p.cell_dist_road_m))}` : "";
+  const patch = `<tr class="sec"><td colspan="2">Whole patch</td></tr>${row("Rank", `#${p.rank}`)}${row("Typical / best cell", `${p.score} / ${p.score_best}`)}${p.acc_near_pct !== undefined ? row("Access falloff", accBar(p)) : ""}${row("Flat area", `${Number(p.area_m2).toLocaleString("en-US")} m²`)}${row("Elevation", `${p.elev_m} m`)}${row("Forest road", esc(p.road_status))}${row("Tree canopy", nil(p.canopy_pct) ? "—" : `${p.canopy_pct}%`)}${row("Land", esc(p.land_owner))}`;
   return `<div class="pop"><h3>Candidate</h3><table>${cell}${patch}</table>` +
     `<p class="fine">Local rules vary by road and area; water setback is your call.</p>` +
     `<a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${lngLat.lat},${lngLat.lng}">Open in Google Maps</a></div>`;

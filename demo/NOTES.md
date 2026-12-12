@@ -9,7 +9,7 @@ A 7-step guided tour over a frozen SLO run (1 m 3DEP lidar DEM, 8% slope limit, 
 - `wrangler.jsonc`: Worker `dispersed-demo`, custom domain `dispersed-demo.nick.burgnon.com`, assets `./public`.
 
 ## Basemap and token
-`js/config.js` `MAPBOX_TOKEN` is a public `pk.` token (URL-restricted; currently allowed for `http://localhost:8765` only, so the deployed host must be added before launch). It drives Mapbox raster tiles (outdoors-v12 / dark-v11 / satellite-streets-v12). If the token is emptied the demo falls back to keyless tiles (OpenTopoMap, Esri Dark Gray, Esri imagery). Mapbox takes no wildcards: allow `https://dispersed-demo.nick.burgnon.com` and an exact localhost origin such as `http://localhost:8765`.
+`js/config.js` `MAPBOX_TOKEN` is a public `pk.` token (URL-restricted; currently allowed for `http://localhost:8765` only, so the deployed host must be added before launch). It drives the satellite basemap only (Mapbox satellite-streets-v12); without it, Esri imagery is used. The Topo basemap is OpenTopoMap (as in the POC; keyless, light use only) and the dark theme dims those same tiles via raster paint. Mapbox takes no wildcards: allow `https://dispersed-demo.nick.burgnon.com` and an exact localhost origin such as `http://localhost:8765`.
 
 ## Deploy checklist (owner)
 1. Push branch `demo`; in Cloudflare create the Worker from this repo with root directory `demo`, branch `demo`, deploy command `npx wrangler deploy` (build: none).
@@ -18,6 +18,8 @@ A 7-step guided tour over a frozen SLO run (1 m 3DEP lidar DEM, 8% slope limit, 
 4. curl the host: status 200, `_headers` applied.
 
 ## Known limits
-- Basemaps are Mapbox raster styles; the keyless fallback's dark map has no terrain.
+- Dark mode dims OpenTopoMap rather than using a separate style, so labels get dim too.
+- Demo UI is deliberately small (3 color modes, min-score slider, 4 layer toggles); the full viewer in `viewer/` has area and canopy filters and more layers.
+- Layout is map-first: full-bleed map, floating cards 12 px off every edge, camera padding set from the panel size. No `maxBounds` (it fought padded flyTo); `moveend` eases back into the study area instead.
 - Popups use `spots.geojson` for patch-level fields (matched by `id`).
 - Frozen means frozen: roads, MVUM and land change; check the snapshot date.

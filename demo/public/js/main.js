@@ -1,6 +1,6 @@
 import { SNAPSHOT, PAD } from "./config.js";
 import { initTheme, isDark } from "./theme.js";
-import { sourceDef, maxZoom, credit } from "./basemap.js";
+import { sourceDef, paintBase, credit, MAX_ZOOM } from "./basemap.js";
 import { MODES, state, GROUPS, addLayers, paintTheme, applyFilter, setVisible, defaultMin } from "./layers.js";
 import { bindPopups } from "./popup.js";
 import { STEPS } from "./tour.js";
@@ -9,36 +9,50 @@ const $ = (id) => document.getElementById(id);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let map, meta, spots, step = 0, ready = false;
 
+// The map is full bleed and the cards float above it, so the "free" part of the view is what the camera should center on.
+const wide = () => matchMedia("(min-width: 900px)").matches;
+function pad() {
+  const p = $("panel").getBoundingClientRect(), top = $("legend").getBoundingClientRect();
+  return wide() ? { top: 12, bottom: 12, left: 12, right: p.width + 24 } : { top: top.bottom + 12, left: 12, right: 12, bottom: p.height + 24 };
+}
+
 async function boot() {
   [meta, spots] = await Promise.all(["meta.json", "spots.geojson"].map((f) => fetch(SNAPSHOT + f).then((r) => r.json())));
-  if (matchMedia("(min-width: 900px)").matches) $("credits").open = true;
-  $("snap").textContent = meta.snapshot; $("credit").textContent = credit();
+  $("snap").textContent = meta.snapshot; setCredit();
   const [w, s, e, n] = meta.bbox;
   map = new maplibregl.Map({
-    container: "map", attributionControl: { compact: true }, bounds: [[w, s], [e, n]], fitBoundsOptions: { padding: 20 },
-    maxBounds: [[w - PAD, s - PAD], [e + PAD, n + PAD]], minZoom: 9, maxZoom: maxZoom(), pitchWithRotate: false, dragRotate: false,
+    container: "map", attributionControl: false, bounds: [[w, s], [e, n]], fitBoundsOptions: { padding: pad() },
+    minZoom: 9, maxZoom: MAX_ZOOM, pitchWithRotate: false, dragRotate: false,
     style: { version: 8, sources: { base: sourceDef(state.sat) }, layers: [{ id: "base", type: "raster", source: "base" }] } });
   map.touchZoomRotate.disableRotation();
-  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+  // Lock to the study area without maxBounds (it fights flyTo and padded cameras, which made the view jitter):
+  // once a move ends, ease the center back inside the padded box if it was dragged out.
+  map.on("moveend", () => {
+    const c = map.getCenter(), x = Math.min(Math.max(c.lng, w - PAD), e + PAD), y = Math.min(Math.max(c.lat, s - PAD), n + PAD);
+    if (x !== c.lng || y !== c.lat) map.easeTo({ center: [x, y], duration: reduced ? 0 : 400 });
+  });
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-left");
   window.__map = map; // for the test and demo pages
   map.on("load", () => {
     state.min = defaultMin(meta);
     addLayers(map, meta, spots);
+    paintBase(map, state.sat);
     bindPopups(map, spots);
     ready = true;
     syncControls(); refilter(); showStep(0, { jump: true });
     document.body.dataset.ready = "1";
   });
 }
+const setCredit = () => { $("credit").textContent = credit(state.sat); };
 
 const refilter = () => {
   if (!ready) return;
   const { n, total } = applyFilter(map, spots, meta);
-  $("count").textContent = `${n} of ${total} candidate patches match (a patch counts if any cell passes).`;
-  $("minv").textContent = state.min; $("areav").textContent = state.area; $("canopyv").textContent = state.canopy;
+  $("count").textContent = `${n} of ${total} candidate patches match.`;
+  $("minv").textContent = state.min;
 };
-function setBase() { map.getSource("base").setTiles(sourceDef(state.sat).tiles); }
-function retheme() { if (ready) { paintTheme(map); setBase(); } }
+function setBase() { map.getSource("base").setTiles(sourceDef(state.sat).tiles); paintBase(map, state.sat); setCredit(); }
+function retheme() { if (ready) { paintTheme(map); paintBase(map, state.sat); } }
 
 function setMode(m, resetMin = true) {
   state.mode = m;
@@ -48,7 +62,7 @@ function setMode(m, resetMin = true) {
 function syncControls() {
   document.querySelector(`input[name=mode][value=${state.mode}]`).checked = true;
   document.querySelector(`input[name=base][value=${state.sat ? "sat" : "map"}]`).checked = true;
-  $("min").value = state.min; $("area").value = state.area; $("canopy").value = state.canopy;
+  $("min").value = state.min;
   $("minlabel").textContent = MODES[state.mode].label; $("mode-hint").textContent = MODES[state.mode].hint;
 }
 
@@ -66,13 +80,13 @@ function showStep(i, { jump = false } = {}) {
   document.querySelectorAll(".maplibregl-popup").forEach((p) => p.remove());
   for (const g of Object.keys(GROUPS)) { const on = S.layers.includes(g); setVisible(map, g, on);
     const cb = document.querySelector(`input[data-layer=${g}]`); if (cb) cb.checked = on; }
-  state.area = 300; state.canopy = 100;
   setMode(S.mode);
   map.getSource("focus").setData({ type: "FeatureCollection", features: S.focus ? [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: S.focus } }] : [] });
-  const cam = { ...S.camera, duration: jump || reduced ? 0 : 2400, essential: false };
+  const cam = { ...S.camera, padding: pad(), duration: jump || reduced ? 0 : 2400, essential: false };
   jump || reduced ? map.jumpTo(cam) : map.flyTo(cam);
 }
 function tab(which) {
+  map.stop();
   for (const t of ["tour", "explore"]) { $(`tab-${t}`).setAttribute("aria-selected", String(t === which)); $(`pane-${t}`).hidden = t !== which; }
   if (which === "explore") map.getSource("focus").setData({ type: "FeatureCollection", features: [] });
 }
@@ -82,7 +96,7 @@ function wire() {
     b.onclick = () => showStep(k); $("dots").append(b); });
   $("back").onclick = () => showStep(step - 1);
   $("next").onclick = () => (STEPS[step].last ? tab("explore") : showStep(step + 1));
-  $("tab-tour").onclick = () => { tab("tour"); showStep(step); };
+  $("tab-tour").onclick = () => { tab("tour"); showStep(step, { jump: false }); };
   $("tab-explore").onclick = () => tab("explore");
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") { document.querySelectorAll(".maplibregl-popup").forEach((p) => p.remove()); }
@@ -91,8 +105,7 @@ function wire() {
   });
   for (const r of document.querySelectorAll("input[name=mode]")) r.onchange = (e) => setMode(e.target.value);
   for (const r of document.querySelectorAll("input[name=base]")) r.onchange = (e) => { state.sat = e.target.value === "sat"; setBase(); };
-  for (const [id, key] of [["min", "min"], ["area", "area"], ["canopy", "canopy"]]) $(id).oninput = (e) => { state[key] = +e.target.value; refilter(); };
-  $("showall").onclick = () => { state.min = 0; state.area = 300; state.canopy = 100; syncControls(); refilter(); };
+  $("min").oninput = (e) => { state.min = +e.target.value; refilter(); };
   for (const cb of document.querySelectorAll("input[data-layer]")) cb.onchange = (e) => setVisible(map, e.target.dataset.layer, e.target.checked);
   initTheme(retheme);
 }

@@ -4,26 +4,26 @@ import { SNAPSHOT } from "./config.js";
 // Each mode colors by a different property. Cells (zoom 11+) carry per-cell values; patches (lower zoom) are colored
 // by their typical (area-weighted) value but stay visible when their BEST cell passes the filter (pf).
 export const MODES = {
-  combined: { cell: "cell_score", patch: "score", pf: "score_best", label: "Min combined score", leg: "low combined score", ramp: [20, 55, 90], hue: "" ,
+  combined: { cell: "cell_score", patch: "score", pf: "score_best", label: "Min combined score", leg: "low combined score", ramp: [40, 62, 80, 94],
     hint: "Terrain and access blended per ~25 m cell: flat ground that is easy to reach scores highest." },
-  terrain: { cell: "cell_terrain", patch: "terrain_score", pf: "terrain_score", label: "Min terrain score", leg: "low terrain score", ramp: [20, 55, 90], hue: "",
+  terrain: { cell: "cell_terrain", patch: "terrain_score", pf: "terrain_score", label: "Min terrain score", leg: "low terrain score", ramp: [40, 62, 80, 94],
     hint: "Only the ground: how flat it is and how big the patch is. Roads are ignored." },
-  access: { cell: "cell_access", patch: "access_score", pf: "access_score", label: "Min access score", leg: "far from road or trail", ramp: [0, 45, 95], hue: "a",
+  access: { cell: "cell_access", patch: "access_score", pf: "access_score", label: "Min access score", leg: "low access score", ramp: [5, 35, 65, 95],
     hint: "Only reach: distance from each cell to the nearest road or trail. Never hides anything by itself." },
 };
-export const state = { mode: "combined", min: 0, area: 300, canopy: 100, sat: false };
+export const state = { mode: "combined", min: 0, area: 300, canopy: 100, sat: false }; // area/canopy stay at defaults in the demo
 export const GROUPS = {
   flat: ["heat", "patches", "cells"], land: ["land", "land-line"], excl: ["inh", "inh-line", "dev"],
-  roads: ["roads", "trails"], mvum: ["mvum"], water: ["water", "streams"],
+  roads: ["roads", "trails"], mvum: ["mvum"],
 };
 export const defaultMin = (meta) => Math.round(state.mode === "terrain" ? meta.terrain_p60 : state.mode === "access" ? 0 : meta.score_p60);
 
-const ramp = (prop, [a, b, c], h) => ["interpolate", ["linear"], ["get", prop],
-  a, tok(`--m-${h}lo`), b, tok(`--m-${h}mid`), c, tok(`--m-${h}hi`)];
+// One 4-stop ramp over the useful range (patches below ~40 are filtered out anyway), so the colors spread out.
+const ramp = (prop, d) => ["interpolate", ["linear"], ["get", prop], ...d.flatMap((v, i) => [v, tok(`--m-${i}`)])];
 
 export function addLayers(map, meta, spots, base) {
   map.addSource("spots", { type: "geojson", data: spots });
-  for (const n of ["land", "roads", "water", "streams", "inholdings", "mvum", "developed"])
+  for (const n of ["land", "roads", "inholdings", "mvum", "developed"])
     map.addSource(n, { type: "geojson", data: SNAPSHOT + n + ".geojson" });
   const tiles = (l) => new URL(`${SNAPSHOT}tiles/${l}/{z}/{x}/{y}.pbf`, location.href).href.replace(/%7B/g, "{").replace(/%7D/g, "}");
   map.addSource("patches", { type: "vector", minzoom: 9, maxzoom: 15, tiles: [tiles("patches")] });
@@ -38,16 +38,14 @@ export function addLayers(map, meta, spots, base) {
   L({ id: "roads", type: "line", source: "roads", filter: ["!=", ["get", "code"], 3], paint: { "line-width": 1.2 } });
   L({ id: "trails", type: "line", source: "roads", filter: ["==", ["get", "code"], 3], paint: { "line-width": 1.2, "line-dasharray": [2, 2] } });
   L({ id: "mvum", type: "line", source: "mvum", paint: { "line-opacity": 0.85, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.5, 15, 4] } });
-  L({ id: "water", type: "fill", source: "water", paint: { "fill-opacity": 0.5 } });
-  L({ id: "streams", type: "line", source: "streams", paint: { "line-width": 1.4 } });
   L({ id: "heat", type: "heatmap", source: "spots", maxzoom: 13, paint: {
     "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 8, 10, 12, 40],
     "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 8, 0.6, 12, 1.4],
     "heatmap-opacity": ["interpolate", ["linear"], ["zoom"], 10, 0.9, 12, 0] } });
   L({ id: "patches", type: "fill", source: "patches", "source-layer": "patches", minzoom: 10.5, maxzoom: 12.5, paint: {
-    "fill-opacity": ["interpolate", ["linear"], ["zoom"], 10.5, 0, 11, 0.75, 12.5, 0] } });
+    "fill-opacity": ["interpolate", ["linear"], ["zoom"], 10.5, 0, 11, 0.85, 12.5, 0] } });
   L({ id: "cells", type: "fill", source: "cells", "source-layer": "cells", minzoom: 11, paint: {
-    "fill-opacity": ["interpolate", ["linear"], ["zoom"], 11, 0, 12.5, 0.78, 15, 0.88] } });
+    "fill-opacity": ["interpolate", ["linear"], ["zoom"], 11, 0, 12.5, 0.85, 15, 0.92] } });
   L({ id: "focus", type: "circle", source: "focus", paint: { "circle-radius": 30, "circle-color": "rgba(0,0,0,0)", "circle-stroke-width": 2.5 } });
   paintTheme(map, meta);
   applyFilter(map, spots, meta);
@@ -56,18 +54,17 @@ export function addLayers(map, meta, spots, base) {
 // Everything that depends on the theme (all values come from the CSS tokens).
 export function paintTheme(map) {
   const M = MODES[state.mode], P = (l, k, v) => map.setPaintProperty(l, k, v);
-  P("cells", "fill-color", ramp(M.cell, M.ramp, M.hue)); P("patches", "fill-color", ramp(M.patch, M.ramp, M.hue));
+  P("cells", "fill-color", ramp(M.cell, M.ramp)); P("patches", "fill-color", ramp(M.patch, M.ramp));
   P("patches", "fill-outline-color", rgba(tok("--ink"), 0.35));
   P("cells", "fill-outline-color", rgba(tok("--ink"), 0.08));
-  P("land", "fill-color", tok("--m-land")); P("land", "fill-opacity", 0.1); P("land-line", "line-color", tok("--m-land"));
+  P("land", "fill-color", tok("--m-land")); P("land", "fill-opacity", 0.08); P("land-line", "line-color", tok("--m-land"));
   P("inh", "fill-color", tok("--m-excl")); P("inh", "fill-opacity", 0.28); P("inh-line", "line-color", tok("--m-excl"));
   P("dev", "fill-color", tok("--m-dev")); P("dev", "fill-opacity", 0.4);
   P("roads", "line-color", tok("--m-road")); P("trails", "line-color", tok("--m-trail")); P("mvum", "line-color", tok("--m-mvum"));
-  P("water", "fill-color", tok("--m-water")); P("streams", "line-color", tok("--m-water"));
   P("focus", "circle-stroke-color", tok("--m-focus"));
-  const h = M.hue, lo = tok(`--m-${h}lo`), mid = tok(`--m-${h}mid`), hi = tok(`--m-${h}hi`);
-  P("heat", "heatmap-color", ["interpolate", ["linear"], ["heatmap-density"], 0, rgba(lo, 0), 0.15, rgba(lo, 0.55), 0.45, mid, 1, hi]);
-  document.getElementById("ramp").style.background = `linear-gradient(90deg,${lo},${mid},${hi})`;
+  const c = [0, 1, 2, 3].map((i) => tok(`--m-${i}`));
+  P("heat", "heatmap-color", ["interpolate", ["linear"], ["heatmap-density"], 0, rgba(c[0], 0), 0.15, rgba(c[0], 0.6), 0.4, c[1], 0.7, c[2], 1, c[3]]);
+  document.getElementById("ramp").style.background = `linear-gradient(90deg,${c.join(",")})`;
   document.getElementById("legl").textContent = M.leg;
 }
 

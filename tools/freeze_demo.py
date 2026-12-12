@@ -23,8 +23,6 @@ KEEP = {  # GeoJSON overlay -> properties the demo reads
     "land": ["owner"],
     "inholdings": [],
     "developed": [],
-    "water": [],
-    "streams": [],
     "mvum": ["label", "kind"],
 }
 
