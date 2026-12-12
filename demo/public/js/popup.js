@@ -30,7 +30,7 @@ export function bindPopups(map, spots) {
       .setHTML(popupHTML({ ...byId.get(p.id), ...p }, e.lngLat)).addTo(map);
     pop.getElement().style.setProperty("--pop-h", `${room - 24}px`); };
   for (const l of ["cells", "patches"]) {
-    map.on("click", l, (e) => { if (l === "patches" && map.getZoom() >= 12.5) return; open(e); });
+    map.on("click", l, (e) => { if (l === "patches" && map.getZoom() >= 12.4) return; open(e); });
     map.on("mouseenter", l, () => (map.getCanvas().style.cursor = "pointer"));
     map.on("mouseleave", l, () => (map.getCanvas().style.cursor = ""));
   }

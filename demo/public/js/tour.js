@@ -3,11 +3,11 @@
 const MEADOW = [-120.3537, 35.3553];
 
 export const STEPS = [
-  { title: "Where can you camp?", camera: { center: [-120.3, 35.37], zoom: 10.1 }, layers: ["land"], mode: "combined",
-    body: "Dispersed camping is generally allowed on most Forest Service and BLM land, so the tool starts there and nowhere else. This is the San Luis Obispo backcountry: Los Padres National Forest and BLM ground, about 20 by 20 km.",
-    note: "Generally allowed is not always allowed: local orders, closures and fire rules still apply." },
-  { title: "Only land you can use", camera: { center: [-120.33, 35.37], zoom: 11.2 }, layers: ["land", "excl"], mode: "combined",
-    body: "Forest and BLM boundaries include private ranches. The tool intersects them with BLM's Surface Management Agency ownership layer to carve out those inholdings, then drops developed land and a strip beside highways. Grey is excluded." },
+  { title: "Where to camp, scored", camera: { center: [-120.3, 35.375], zoom: 10.7 }, layers: ["land", "flat"], mode: "combined",
+    body: "This is the result: flat, reachable ground on public land in the San Luis Obispo backcountry (about 20 by 20 km of Los Padres National Forest and BLM), glowing where good spots cluster. The next six steps show how it is made.",
+    note: "Dispersed camping is generally allowed on Forest Service and BLM land, so the tool starts there and nowhere else." },
+  { title: "Only land you can use", camera: { center: [-120.31, 35.395], zoom: 11.9 }, layers: ["land", "excl", "flat"], mode: "combined", min: 0,
+    body: "Forest and BLM boundaries include private ranches. The tool intersects them with BLM's Surface Management Agency ownership layer to carve out those inholdings, then drops developed land and a strip beside highways. Grey is excluded; every colored patch sits on land you can use." },
   { title: "Flat ground, from lidar", camera: { center: MEADOW, zoom: 13.4 }, layers: ["land", "flat"], mode: "terrain", focus: MEADOW,
     body: "A 1 m elevation model (USGS 3DEP) is smoothed, and anywhere steeper than 8% is thrown out. What is left are flat patches big enough to pitch a tent, scored on flatness and size. Zoom in and they resolve into 25 m cells." },
   { title: "How easy is it to reach?", camera: { center: MEADOW, zoom: 14.7 }, layers: ["land", "roads", "flat"], mode: "access", focus: MEADOW,

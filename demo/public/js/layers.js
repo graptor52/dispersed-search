@@ -43,10 +43,10 @@ export function addLayers(map, meta, spots, base) {
     "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 8, 10, 12, 40],
     "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 8, 0.6, 12, 1.4],
     "heatmap-opacity": ["interpolate", ["linear"], ["zoom"], 10, 0.9, 12, 0] } });
-  L({ id: "patches", type: "fill", source: "patches", "source-layer": "patches", minzoom: 10.5, maxzoom: 12.5, paint: {
-    "fill-opacity": ["interpolate", ["linear"], ["zoom"], 10.5, 0, 11, 0.85, 12.5, 0] } });
+  L({ id: "patches", type: "fill", source: "patches", "source-layer": "patches", minzoom: 10.5, maxzoom: 13, paint: {
+    "fill-opacity": ["interpolate", ["linear"], ["zoom"], 10.5, 0, 11, 0.85, 12.2, 0.85, 13, 0] } });
   L({ id: "cells", type: "fill", source: "cells", "source-layer": "cells", minzoom: 11, paint: {
-    "fill-opacity": ["interpolate", ["linear"], ["zoom"], 11, 0, 12.5, 0.85, 15, 0.92] } });
+    "fill-opacity": ["interpolate", ["linear"], ["zoom"], 11.5, 0, 12.5, 0.85, 15, 0.92] } });
   L({ id: "focus", type: "circle", source: "focus", paint: { "circle-radius": 30, "circle-color": "rgba(0,0,0,0)", "circle-stroke-width": 2.5 } });
   paintTheme(map, meta);
   applyFilter(map, spots, meta);

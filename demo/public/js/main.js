@@ -81,7 +81,7 @@ function showStep(i, { jump = false } = {}) {
   if (!ready) return;
   document.querySelectorAll(".maplibregl-popup").forEach((p) => p.remove());
   applyLayers(S.layers);
-  setMode(S.mode);
+  setMode(S.mode); if (S.min !== undefined) { state.min = S.min; syncControls(); refilter(); }
   map.getSource("focus").setData({ type: "FeatureCollection", features: S.focus ? [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: S.focus } }] : [] });
   const cam = { ...S.camera, padding: pad(), duration: jump || reduced ? 0 : 2400, essential: false };
   jump || reduced ? map.jumpTo(cam) : map.flyTo(cam);
