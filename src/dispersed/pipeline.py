@@ -45,12 +45,13 @@ def run(cfg: Config) -> dict:
     bc = grid.bc
     print(f"DEM {cfg.cell_m:g} m: {len(wanted)} of {grid.nx * grid.ny} tiles touch legal land", flush=True)
 
-    terrain.prefetch(cfg, grid, wanted)
+    source = terrain.make_source(cfg, grid, wanted)
     rows, cell_rows, applied = [], [], set()
-    for k, (i, j) in enumerate(sorted(wanted, key=lambda t: (t[1], t[0])), 1):
-        ts = time.time()
+    order = sorted(wanted, key=lambda t: (t[1], t[0]))
+    wins = [(j * bc - halo, i * bc - halo, bc + 2 * halo, bc + 2 * halo) for i, j in order]
+    ts = time.time()
+    for k, ((i, j), dem) in enumerate(zip(order, source.stream(wins, workers=cfg.dem_workers)), 1):
         row0, col0 = j * bc - halo, i * bc - halo
-        dem = terrain.read_window(cfg, grid, wanted, row0, col0, bc + 2 * halo, bc + 2 * halo)
         out, app, cells = blocks.process_block(cfg, ctx, dem, grid.window_transform(row0, col0),
                                         (halo, halo + bc, halo, halo + bc))
         for c in cells:
@@ -59,6 +60,7 @@ def run(cfg: Config) -> dict:
         rows += out
         applied.update(app)
         print(f"  tile {k}/{len(wanted)} ({i},{j}): {len(out)} patches, {time.time() - ts:.0f}s", flush=True)
+        ts = time.time()
     print(f"  rules in effect: {sorted(applied) or 'none'}", flush=True)
     if cfg.purge_dem:
         print(f"  purged {terrain.purge_tiles(cfg, grid, wanted)} cached DEM tiles", flush=True)
@@ -156,6 +158,7 @@ def main():
     ap.add_argument("--max-slope", type=float)
     ap.add_argument("--min-patch", type=float, help="minimum patch area in m2")
     ap.add_argument("--purge-dem", action="store_true", help="delete raw DEM tiles after the run")
+    ap.add_argument("--dem-source", choices=["cog", "service"], help="1 m elevation: COGs on S3 (default, fast) or the 3DEP image service")
     ap.add_argument("--out", help="output directory (default: out/)")
     a = ap.parse_args()
     over = {}
@@ -165,6 +168,8 @@ def main():
         over["max_slope_pct"] = a.max_slope
     if a.min_patch:
         over["min_patch_m2"] = a.min_patch
+    if a.dem_source:
+        over["dem_source"] = a.dem_source
     if a.purge_dem:
         over["purge_dem"] = True
     if a.out:

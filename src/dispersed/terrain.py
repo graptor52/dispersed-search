@@ -42,7 +42,15 @@ class Grid:
 
 
 def _tile_path(cfg, grid, i, j):
-    return cache.path(cfg.cache_dir, "dem", cfg.crs, grid.cell, grid.bc, grid.x0, grid.ytop, i, j, ext="tif")
+    """Cache file of tile (i, j), keyed by the tile's ABSOLUTE position (not its index in this run's grid), so
+    different bboxes share tiles. Files written under the old, run-relative key are renamed on first use."""
+    xmin, _, _, ymax = grid.tile_bounds(i, j)
+    p = cache.path(cfg.cache_dir, "dem", cfg.crs, grid.cell, grid.bc, xmin, ymax, ext="tif")
+    if not p.exists():
+        legacy = cache.path(cfg.cache_dir, "dem", cfg.crs, grid.cell, grid.bc, grid.x0, grid.ytop, i, j, ext="tif")
+        if legacy.exists():
+            legacy.rename(p)
+    return p
 
 
 def purge_tiles(cfg, grid, wanted) -> int:
@@ -166,3 +174,26 @@ def open_mask(mask: np.ndarray, radius_m: float, cell_m: float) -> np.ndarray:
     if not centers.any():
         return centers
     return (ndimage.distance_transform_edt(~centers, sampling=cell_m) <= radius_m) & mask
+
+
+class TileSource:
+    """DEM windows from the 3DEP ImageServer, via 2 km tiles cached on disk (used for coarser resolutions or as a fallback)."""
+
+    def __init__(self, cfg, grid, wanted):
+        self.cfg, self.grid, self.wanted = cfg, grid, set(wanted)
+        prefetch(cfg, grid, self.wanted)
+
+    def window(self, row0, col0, nrows, ncols):
+        return read_window(self.cfg, self.grid, self.wanted, row0, col0, nrows, ncols)
+
+    def stream(self, windows, **_):
+        for w in windows:
+            yield self.window(*w)
+
+
+def make_source(cfg, grid, wanted):
+    """1 m runs read the COGs directly (~10x faster than the image service); other resolutions use the service."""
+    if cfg.dem_source == "cog" and cfg.cell_m == 1.0:
+        from .dem import CogSource
+        return CogSource(cfg, grid)
+    return TileSource(cfg, grid, wanted)
