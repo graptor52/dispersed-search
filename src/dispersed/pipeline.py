@@ -112,6 +112,7 @@ def run(cfg: Config) -> dict:
         "flat_score": np.round(tsc["flat_score"], 1), "size_score": np.round(tsc["size_score"], 1),
         "access_score": np.round(best_access, 1), "heat_weight": np.round(heat_weight(eff_area[1:]), 3),
     }, geometry=[Point(r["x"], r["y"]) for r in rows], crs=cfg.crs).to_crs(4326)
+    spots["land_designation"] = land.designation_at(legal, spots.geometry)
     print("Tree canopy (NLCD TCC)...", flush=True)
     spots["canopy_pct"] = np.round(canopy.sample_canopy(cfg, spots.geometry))
     spots = spots.sort_values("score", ascending=False)
@@ -129,7 +130,7 @@ def run(cfg: Config) -> dict:
         "cell_score": np.round(c_score, 1),
     }, geometry=[c["polygon"] for c in cell_rows], crs=cfg.crs).to_crs(4326)
     cells = cells.merge(spots[["id", "rank", "score", "score_best", "terrain_score", "access_score", "area_m2", "canopy_pct",
-                               "land_owner", "road_status", "elev_m", "dist_water_m"]], on="id")
+                               "land_owner", "land_designation", "road_status", "elev_m", "dist_water_m"]], on="id")
 
     out = cfg.out_dir
     spots.to_file(out / "spots.geojson", driver="GeoJSON")

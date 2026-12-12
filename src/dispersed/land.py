@@ -76,7 +76,7 @@ def _download_sma(cfg) -> dict:
 def build_legal(pad: gpd.GeoDataFrame, sma: gpd.GeoDataFrame, cfg):
     """Pure combine step. Returns (legal, inholdings), both EPSG:4326.
 
-    legal: PAD-US open USFS/BLM land, minus wilderness-type designations, restricted to
+    legal: PAD-US open USFS/BLM land plus designated wilderness (labelled in `designation`), restricted to
     surface actually owned by that same agency per SMA (drops private/other inholdings).
     inholdings: SMA polygons that are not USFS/BLM (private, state, etc.), for display.
     """
@@ -85,10 +85,11 @@ def build_legal(pad: gpd.GeoDataFrame, sma: gpd.GeoDataFrame, cfg):
     # statewide non-federal polygon, which has degenerate components).
     pad["geometry"] = shapely.make_valid(pad.geometry.to_numpy())
     sma = sma.assign(geometry=shapely.make_valid(sma.geometry.to_numpy()))
+    wild_types = dict(cfg.wilderness_designations)
     excluded = pad[pad["Des_Tp"].isin(cfg.excluded_designations)]
     cut = unary_union(excluded.geometry) if len(excluded) else None
     cand = pad[pad["Mang_Name"].isin(cfg.legal_managers)
-               & pad["Pub_Access"].isin(cfg.legal_pub_access)
+               & (pad["Pub_Access"].isin(cfg.legal_pub_access) | pad["Des_Tp"].isin(wild_types))
                & ~pad["Des_Tp"].isin(cfg.excluded_designations)]
     rows = []
     for owner, grp in cand.groupby("Mang_Name"):
@@ -97,8 +98,16 @@ def build_legal(pad: gpd.GeoDataFrame, sma: gpd.GeoDataFrame, cfg):
         geom = geom.intersection(unary_union(agency.geometry)) if len(agency) else geom.difference(geom)
         if cut is not None:
             geom = geom.difference(cut)
+        # split into disjoint rows: designated wilderness (labelled) and everything else
+        for des, label in wild_types.items():
+            w = grp[grp["Des_Tp"] == des]
+            if len(w):
+                wg = geom.intersection(unary_union(w.geometry))
+                if not wg.is_empty:
+                    rows.append({"owner": owner, "designation": label, "geometry": wg})
+                    geom = geom.difference(wg)
         if not geom.is_empty:
-            rows.append({"owner": owner, "geometry": geom})
+            rows.append({"owner": owner, "designation": "", "geometry": geom})
     legal = gpd.GeoDataFrame(rows, geometry="geometry", crs="EPSG:4326")
     other = sma[~sma["ADMIN_AGENCY_CODE"].isin(cfg.legal_managers)]
     inh = gpd.GeoDataFrame({"agency": other["ADMIN_AGENCY_CODE"].to_numpy()},
@@ -115,3 +124,12 @@ def fetch_legal_land(cfg):
     pad = gpd.GeoDataFrame.from_features(fc["features"], crs="EPSG:4326")
     sma = gpd.GeoDataFrame.from_features(sma_fc["features"], crs="EPSG:4326")
     return build_legal(pad, sma, cfg)
+
+
+def designation_at(legal: gpd.GeoDataFrame, points) -> list:
+    """Designation label ('Wilderness', ...; '' for ordinary land) of the legal-land polygon under each point (EPSG:4326)."""
+    out = [""] * len(points)
+    for label, grp in legal[legal["designation"] != ""].groupby("designation"):
+        hit = points.within(unary_union(grp.geometry))
+        out = [label if h else o for h, o in zip(hit.to_numpy(), out)]
+    return out
