@@ -1,0 +1,90 @@
+import { tok, rgba } from "./theme.js";
+import { SNAPSHOT } from "./config.js";
+
+// Each mode colors by a different property. Cells (zoom 11+) carry per-cell values; patches (lower zoom) are colored
+// by their typical (area-weighted) value but stay visible when their BEST cell passes the filter (pf).
+export const MODES = {
+  combined: { cell: "cell_score", patch: "score", pf: "score_best", label: "Min combined score", leg: "low combined score", ramp: [20, 55, 90], hue: "" ,
+    hint: "Terrain and access blended per ~25 m cell: flat ground that is easy to reach scores highest." },
+  terrain: { cell: "cell_terrain", patch: "terrain_score", pf: "terrain_score", label: "Min terrain score", leg: "low terrain score", ramp: [20, 55, 90], hue: "",
+    hint: "Only the ground: how flat it is and how big the patch is. Roads are ignored." },
+  access: { cell: "cell_access", patch: "access_score", pf: "access_score", label: "Min access score", leg: "far from road or trail", ramp: [0, 45, 95], hue: "a",
+    hint: "Only reach: distance from each cell to the nearest road or trail. Never hides anything by itself." },
+};
+export const state = { mode: "combined", min: 0, area: 300, canopy: 100, sat: false };
+export const GROUPS = {
+  flat: ["heat", "patches", "cells"], land: ["land", "land-line"], excl: ["inh", "inh-line", "dev"],
+  roads: ["roads", "trails"], mvum: ["mvum"], water: ["water", "streams"],
+};
+export const defaultMin = (meta) => Math.round(state.mode === "terrain" ? meta.terrain_p60 : state.mode === "access" ? 0 : meta.score_p60);
+
+const ramp = (prop, [a, b, c], h) => ["interpolate", ["linear"], ["get", prop],
+  a, tok(`--m-${h}lo`), b, tok(`--m-${h}mid`), c, tok(`--m-${h}hi`)];
+
+export function addLayers(map, meta, spots, base) {
+  map.addSource("spots", { type: "geojson", data: spots });
+  for (const n of ["land", "roads", "water", "streams", "inholdings", "mvum", "developed"])
+    map.addSource(n, { type: "geojson", data: SNAPSHOT + n + ".geojson" });
+  const tiles = (l) => new URL(`${SNAPSHOT}tiles/${l}/{z}/{x}/{y}.pbf`, location.href).href.replace(/%7B/g, "{").replace(/%7D/g, "}");
+  map.addSource("patches", { type: "vector", minzoom: 9, maxzoom: 15, tiles: [tiles("patches")] });
+  map.addSource("cells", { type: "vector", minzoom: 11, maxzoom: 15, tiles: [tiles("cells")] });
+  map.addSource("focus", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+  const L = (l) => map.addLayer(l);
+  L({ id: "land", type: "fill", source: "land", paint: {} });
+  L({ id: "land-line", type: "line", source: "land", paint: { "line-width": 1.5 } });
+  L({ id: "inh", type: "fill", source: "inholdings", paint: {} });
+  L({ id: "inh-line", type: "line", source: "inholdings", paint: { "line-width": 1, "line-dasharray": [3, 2] } });
+  L({ id: "dev", type: "fill", source: "developed", paint: {} });
+  L({ id: "roads", type: "line", source: "roads", filter: ["!=", ["get", "code"], 3], paint: { "line-width": 1.2 } });
+  L({ id: "trails", type: "line", source: "roads", filter: ["==", ["get", "code"], 3], paint: { "line-width": 1.2, "line-dasharray": [2, 2] } });
+  L({ id: "mvum", type: "line", source: "mvum", paint: { "line-opacity": 0.85, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.5, 15, 4] } });
+  L({ id: "water", type: "fill", source: "water", paint: { "fill-opacity": 0.5 } });
+  L({ id: "streams", type: "line", source: "streams", paint: { "line-width": 1.4 } });
+  L({ id: "heat", type: "heatmap", source: "spots", maxzoom: 13, paint: {
+    "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 8, 10, 12, 40],
+    "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 8, 0.6, 12, 1.4],
+    "heatmap-opacity": ["interpolate", ["linear"], ["zoom"], 10, 0.9, 12, 0] } });
+  L({ id: "patches", type: "fill", source: "patches", "source-layer": "patches", minzoom: 10.5, maxzoom: 12.5, paint: {
+    "fill-opacity": ["interpolate", ["linear"], ["zoom"], 10.5, 0, 11, 0.75, 12.5, 0] } });
+  L({ id: "cells", type: "fill", source: "cells", "source-layer": "cells", minzoom: 11, paint: {
+    "fill-opacity": ["interpolate", ["linear"], ["zoom"], 11, 0, 12.5, 0.78, 15, 0.88] } });
+  L({ id: "focus", type: "circle", source: "focus", paint: { "circle-radius": 30, "circle-color": "rgba(0,0,0,0)", "circle-stroke-width": 2.5 } });
+  paintTheme(map, meta);
+  applyFilter(map, spots, meta);
+}
+
+// Everything that depends on the theme (all values come from the CSS tokens).
+export function paintTheme(map) {
+  const M = MODES[state.mode], P = (l, k, v) => map.setPaintProperty(l, k, v);
+  P("cells", "fill-color", ramp(M.cell, M.ramp, M.hue)); P("patches", "fill-color", ramp(M.patch, M.ramp, M.hue));
+  P("patches", "fill-outline-color", rgba(tok("--ink"), 0.35));
+  P("cells", "fill-outline-color", rgba(tok("--ink"), 0.08));
+  P("land", "fill-color", tok("--m-land")); P("land", "fill-opacity", 0.1); P("land-line", "line-color", tok("--m-land"));
+  P("inh", "fill-color", tok("--m-excl")); P("inh", "fill-opacity", 0.28); P("inh-line", "line-color", tok("--m-excl"));
+  P("dev", "fill-color", tok("--m-dev")); P("dev", "fill-opacity", 0.4);
+  P("roads", "line-color", tok("--m-road")); P("trails", "line-color", tok("--m-trail")); P("mvum", "line-color", tok("--m-mvum"));
+  P("water", "fill-color", tok("--m-water")); P("streams", "line-color", tok("--m-water"));
+  P("focus", "circle-stroke-color", tok("--m-focus"));
+  const h = M.hue, lo = tok(`--m-${h}lo`), mid = tok(`--m-${h}mid`), hi = tok(`--m-${h}hi`);
+  P("heat", "heatmap-color", ["interpolate", ["linear"], ["heatmap-density"], 0, rgba(lo, 0), 0.15, rgba(lo, 0.55), 0.45, mid, 1, hi]);
+  document.getElementById("ramp").style.background = `linear-gradient(90deg,${lo},${mid},${hi})`;
+  document.getElementById("legl").textContent = M.leg;
+}
+
+export function applyFilter(map, spots, meta) {
+  const M = MODES[state.mode], { min, area, canopy } = state;
+  const canOk = canopy >= 100 ? [] : [["any", ["!", ["has", "canopy_pct"]], ["<=", ["get", "canopy_pct"], canopy]]];
+  const common = [[">=", ["get", "area_m2"], area], ...canOk];
+  const fPatch = ["all", [">=", ["get", M.pf], min], ...common];
+  map.setFilter("patches", fPatch); map.setFilter("heat", fPatch);
+  map.setFilter("cells", ["all", [">=", ["get", M.cell], min], ...common]);
+  const hi = Math.max(meta.score_max, min + 1);
+  map.setPaintProperty("heat", "heatmap-weight", ["*", ["get", "heat_weight"], ["interpolate", ["linear"], ["get", M.pf], min, 0.3, hi, 1]]);
+  const n = spots.features.filter((f) => { const p = f.properties;
+    return p[M.pf] >= min && p.area_m2 >= area && (canopy >= 100 || p.canopy_pct == null || p.canopy_pct <= canopy); }).length;
+  return { n, total: spots.features.length };
+}
+
+export function setVisible(map, group, on) {
+  for (const l of GROUPS[group]) map.setLayoutProperty(l, "visibility", on ? "visible" : "none");
+}

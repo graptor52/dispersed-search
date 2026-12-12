@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://dispersed-demo.nick.burgnon.com/sitemap.xml

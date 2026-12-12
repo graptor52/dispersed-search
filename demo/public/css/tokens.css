@@ -1,0 +1,33 @@
+/* Tokens follow burgnon/STYLE.md (Tools palette). Map tokens (--m-*) are read by js/theme.js for map paint. */
+:root{
+  --f-display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --bg:#F1EADA; --surface:#FBF7EE; --ink:#2B2620; --muted:#6F6453; --line:#D9CCB0; --line2:#C4B08A;
+  --accent:#4F7A3A; --on-accent:#FBF7EE; --poppy:#B5452B; --chip:#E9DFC6;
+  /* map: score ramp (green), access ramp (ochre), overlays */
+  --m-lo:#E9D8A6; --m-mid:#8DB05A; --m-hi:#25561E;
+  --m-alo:#F0E3C4; --m-amid:#D9A441; --m-ahi:#7A4E0E;
+  --m-land:#4F7A3A; --m-excl:#6F6453; --m-dev:#2B2620; --m-road:#5A4F3F; --m-trail:#7A6A4F;
+  --m-mvum:#B5452B; --m-water:#2F6E9E; --m-focus:#B5452B;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
+  --bg:#1C1915; --surface:#26221C; --ink:#EDE5D3; --muted:#A89C85; --line:#3A342A; --line2:#54493A;
+  --accent:#8DB378; --on-accent:#1C1915; --poppy:#E0765C; --chip:#2F2A22;
+  --m-lo:#4A5A3C; --m-mid:#86B06A; --m-hi:#D3F0A8;
+  --m-alo:#5A4A2A; --m-amid:#C0903A; --m-ahi:#F2D08A;
+  --m-land:#8DB378; --m-excl:#A89C85; --m-dev:#EDE5D3; --m-road:#C9BEA6; --m-trail:#A89C85;
+  --m-mvum:#E0765C; --m-water:#6FA8D0; --m-focus:#E0765C;
+  color-scheme:dark;
+}}
+:root[data-theme=dark]{
+  --bg:#1C1915; --surface:#26221C; --ink:#EDE5D3; --muted:#A89C85; --line:#3A342A; --line2:#54493A;
+  --accent:#8DB378; --on-accent:#1C1915; --poppy:#E0765C; --chip:#2F2A22;
+  --m-lo:#4A5A3C; --m-mid:#86B06A; --m-hi:#D3F0A8;
+  --m-alo:#5A4A2A; --m-amid:#C0903A; --m-ahi:#F2D08A;
+  --m-land:#8DB378; --m-excl:#A89C85; --m-dev:#EDE5D3; --m-road:#C9BEA6; --m-trail:#A89C85;
+  --m-mvum:#E0765C; --m-water:#6FA8D0; --m-focus:#E0765C;
+  color-scheme:dark;
+}
+:root[data-theme=light]{color-scheme:light}

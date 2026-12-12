@@ -26,3 +26,6 @@ Outputs go to `out/`: `spots.geojson` (one ranked point per flat patch), `patche
 Candidates only. Check current USFS/BLM orders, fire restrictions and posted signs. OSM roads can be closed or
 private. A 10 m DEM can't resolve patches much under ~300 m², and one large flat area becomes a single spot.
 Roadside-corridor camping rules (e.g. "within X ft of a designated road") are not encoded yet.
+
+## Demo
+The `demo` branch holds a frozen, guided walkthrough of the San Luis Obispo run (`demo/`, hosted separately). See `demo/NOTES.md`. The tool on `main` is the run-it-yourself version.
