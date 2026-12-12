@@ -8,6 +8,8 @@ import { STEPS } from "./tour.js";
 const $ = (id) => document.getElementById(id);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let map, meta, spots, step = 0, ready = false;
+// Explore has its own state, independent of how far the tour got: flat patches always on plus these layers.
+const explore = { mode: "combined", min: null, layers: { land: true, excl: false, roads: false, mvum: false } };
 
 // The map is full bleed and the cards float above it, so the "free" part of the view is what the camera should center on.
 const wide = () => matchMedia("(min-width: 900px)").matches;
@@ -25,9 +27,9 @@ async function boot() {
     minZoom: 9, maxZoom: MAX_ZOOM, pitchWithRotate: false, dragRotate: false,
     style: { version: 8, sources: { base: sourceDef(state.sat) }, layers: [{ id: "base", type: "raster", source: "base" }] } });
   map.touchZoomRotate.disableRotation();
-  // Lock to the study area without maxBounds (it fights flyTo and padded cameras, which made the view jitter):
-  // once a move ends, ease the center back inside the padded box if it was dragged out.
-  map.on("moveend", () => {
+  // Keep the study area in reach: after a DRAG (never after a zoom, which would cancel the gesture and block zooming)
+  // ease the center back inside the padded box if it was dragged out.
+  map.on("dragend", () => {
     const c = map.getCenter(), x = Math.min(Math.max(c.lng, w - PAD), e + PAD), y = Math.min(Math.max(c.lat, s - PAD), n + PAD);
     if (x !== c.lng || y !== c.lat) map.easeTo({ center: [x, y], duration: reduced ? 0 : 400 });
   });
@@ -78,17 +80,25 @@ function showStep(i, { jump = false } = {}) {
   [...$("dots").children].forEach((b, k) => { b.className = k < step ? "done" : ""; k === step ? b.setAttribute("aria-current", "step") : b.removeAttribute("aria-current"); });
   if (!ready) return;
   document.querySelectorAll(".maplibregl-popup").forEach((p) => p.remove());
-  for (const g of Object.keys(GROUPS)) { const on = S.layers.includes(g); setVisible(map, g, on);
-    const cb = document.querySelector(`input[data-layer=${g}]`); if (cb) cb.checked = on; }
+  applyLayers(S.layers);
   setMode(S.mode);
   map.getSource("focus").setData({ type: "FeatureCollection", features: S.focus ? [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: S.focus } }] : [] });
   const cam = { ...S.camera, padding: pad(), duration: jump || reduced ? 0 : 2400, essential: false };
   jump || reduced ? map.jumpTo(cam) : map.flyTo(cam);
 }
+function applyLayers(on) {
+  for (const g of Object.keys(GROUPS)) { setVisible(map, g, on.includes(g));
+    const cb = document.querySelector(`input[data-layer=${g}]`); if (cb) cb.checked = on.includes(g); }
+}
+function enterExplore() {
+  applyLayers(["flat", ...Object.keys(explore.layers).filter((g) => explore.layers[g])]);
+  state.mode = explore.mode; state.min = explore.min ?? defaultMin(meta);
+  paintTheme(map); syncControls(); refilter();
+}
 function tab(which) {
   map.stop();
   for (const t of ["tour", "explore"]) { $(`tab-${t}`).setAttribute("aria-selected", String(t === which)); $(`pane-${t}`).hidden = t !== which; }
-  if (which === "explore") map.getSource("focus").setData({ type: "FeatureCollection", features: [] });
+  if (which === "explore") { map.getSource("focus").setData({ type: "FeatureCollection", features: [] }); enterExplore(); }
 }
 
 function wire() {
@@ -103,10 +113,10 @@ function wire() {
     if (e.target.matches("input,button,textarea")) return;
     if (!$("pane-tour").hidden) { if (e.key === "ArrowRight") showStep(step + 1); if (e.key === "ArrowLeft") showStep(step - 1); }
   });
-  for (const r of document.querySelectorAll("input[name=mode]")) r.onchange = (e) => setMode(e.target.value);
+  for (const r of document.querySelectorAll("input[name=mode]")) r.onchange = (e) => { setMode(e.target.value); explore.mode = state.mode; explore.min = state.min; };
   for (const r of document.querySelectorAll("input[name=base]")) r.onchange = (e) => { state.sat = e.target.value === "sat"; setBase(); };
-  $("min").oninput = (e) => { state.min = +e.target.value; refilter(); };
-  for (const cb of document.querySelectorAll("input[data-layer]")) cb.onchange = (e) => setVisible(map, e.target.dataset.layer, e.target.checked);
+  $("min").oninput = (e) => { state.min = +e.target.value; explore.min = state.min; refilter(); };
+  for (const cb of document.querySelectorAll("input[data-layer]")) cb.onchange = (e) => { explore.layers[e.target.dataset.layer] = e.target.checked; setVisible(map, e.target.dataset.layer, e.target.checked); };
   initTheme(retheme);
 }
 wire();

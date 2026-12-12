@@ -75,7 +75,7 @@ h2{font-family:var(--f-display);font-weight:700;font-size:26px;line-height:1.05;
 .pop td{padding:1px 8px 1px 0;vertical-align:top;white-space:nowrap}.pop td:last-child{font-family:var(--f-mono);font-size:12.5px;text-align:right;padding-right:0;white-space:normal}
 .pop .sec td{padding-top:6px;font-family:var(--f-display);font-weight:700;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);text-align:left}
 .accbar{display:flex;height:10px;width:110px;margin-left:auto;border:1px solid var(--line2)}
-.accbar i{display:block;height:100%}.accbar .n{background:var(--m-3)}.accbar .m{background:var(--m-2)}.accbar .f{background:var(--m-0)}
+.accbar i{display:block;height:100%}.accbar .n{background:var(--a-2)}.accbar .m{background:var(--a-1)}.accbar .f{background:var(--a-0)}
 .pop small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
 .pop .fine{margin:6px 0 4px;font-size:12px;color:var(--muted)}
 .maplibregl-ctrl-bottom-left{bottom:44px;left:12px}

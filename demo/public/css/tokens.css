@@ -5,8 +5,9 @@
   --f-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
   --bg:#F1EADA; --surface:#FBF7EE; --ink:#2B2620; --muted:#6F6453; --line:#D9CCB0; --line2:#C4B08A;
   --accent:#4F7A3A; --on-accent:#FBF7EE; --poppy:#B5452B; --chip:#E9DFC6;
-  /* map: one 4-stop ramp, dark = high on light ground; overlays */
-  --m-0:#F6E7A0; --m-1:#86C47A; --m-2:#1F8A8C; --m-3:#2B2A6F;
+  /* map ramps. Scores: orange-red (low) > yellow > green > dark green (high). Access: light teal (low) > dark aqua (high). */
+  --s-0:#E4572E; --s-1:#F6C945; --s-2:#9BC53D; --s-3:#1E7A3C;
+  --a-0:#B7EBE3; --a-1:#2BA6A0; --a-2:#0B4F63;
   --m-land:#3F6B2E; --m-excl:#6F6453; --m-dev:#2B2620; --m-road:#4A4034; --m-trail:#6B5C45;
   --m-mvum:#B5452B; --m-focus:#B5452B;
   color-scheme:light;
@@ -14,7 +15,8 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){
   --bg:#14120F; --surface:#211E18; --ink:#EDE5D3; --muted:#A89C85; --line:#342E24; --line2:#5A4E3D;
   --accent:#8DB378; --on-accent:#14120F; --poppy:#E0765C; --chip:#2B2720;
-  --m-0:#2B2A6F; --m-1:#1F8A8C; --m-2:#86C47A; --m-3:#F6E7A0;
+  --s-0:#F0643A; --s-1:#F8D257; --s-2:#A8D45A; --s-3:#3DAA5C;
+  --a-0:#C8F3EC; --a-1:#4CC9C0; --a-2:#1C8FA6;
   --m-land:#8DB378; --m-excl:#A89C85; --m-dev:#EDE5D3; --m-road:#D8CDB5; --m-trail:#A89C85;
   --m-mvum:#E0765C; --m-focus:#E0765C;
   color-scheme:dark;
@@ -22,7 +24,8 @@
 :root[data-theme=dark]{
   --bg:#14120F; --surface:#211E18; --ink:#EDE5D3; --muted:#A89C85; --line:#342E24; --line2:#5A4E3D;
   --accent:#8DB378; --on-accent:#14120F; --poppy:#E0765C; --chip:#2B2720;
-  --m-0:#2B2A6F; --m-1:#1F8A8C; --m-2:#86C47A; --m-3:#F6E7A0;
+  --s-0:#F0643A; --s-1:#F8D257; --s-2:#A8D45A; --s-3:#3DAA5C;
+  --a-0:#C8F3EC; --a-1:#4CC9C0; --a-2:#1C8FA6;
   --m-land:#8DB378; --m-excl:#A89C85; --m-dev:#EDE5D3; --m-road:#D8CDB5; --m-trail:#A89C85;
   --m-mvum:#E0765C; --m-focus:#E0765C;
   color-scheme:dark;

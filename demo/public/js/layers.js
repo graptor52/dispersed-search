@@ -4,11 +4,11 @@ import { SNAPSHOT } from "./config.js";
 // Each mode colors by a different property. Cells (zoom 11+) carry per-cell values; patches (lower zoom) are colored
 // by their typical (area-weighted) value but stay visible when their BEST cell passes the filter (pf).
 export const MODES = {
-  combined: { cell: "cell_score", patch: "score", pf: "score_best", label: "Min combined score", leg: "low combined score", ramp: [40, 62, 80, 94],
+  combined: { cell: "cell_score", patch: "score", pf: "score_best", label: "Min combined score", leg: "low combined score", ramp: [40, 62, 80, 94], pal: "s",
     hint: "Terrain and access blended per ~25 m cell: flat ground that is easy to reach scores highest." },
-  terrain: { cell: "cell_terrain", patch: "terrain_score", pf: "terrain_score", label: "Min terrain score", leg: "low terrain score", ramp: [40, 62, 80, 94],
+  terrain: { cell: "cell_terrain", patch: "terrain_score", pf: "terrain_score", label: "Min terrain score", leg: "low terrain score", ramp: [40, 62, 80, 94], pal: "s",
     hint: "Only the ground: how flat it is and how big the patch is. Roads are ignored." },
-  access: { cell: "cell_access", patch: "access_score", pf: "access_score", label: "Min access score", leg: "low access score", ramp: [5, 35, 65, 95],
+  access: { cell: "cell_access", patch: "access_score", pf: "access_score", label: "Min access score", leg: "low access score", ramp: [5, 50, 95], pal: "a",
     hint: "Only reach: distance from each cell to the nearest road or trail. Never hides anything by itself." },
 };
 export const state = { mode: "combined", min: 0, area: 300, canopy: 100, sat: false }; // area/canopy stay at defaults in the demo
@@ -19,7 +19,8 @@ export const GROUPS = {
 export const defaultMin = (meta) => Math.round(state.mode === "terrain" ? meta.terrain_p60 : state.mode === "access" ? 0 : meta.score_p60);
 
 // One 4-stop ramp over the useful range (patches below ~40 are filtered out anyway), so the colors spread out.
-const ramp = (prop, d) => ["interpolate", ["linear"], ["get", prop], ...d.flatMap((v, i) => [v, tok(`--m-${i}`)])];
+const palette = (pal, n) => Array.from({ length: n }, (_, i) => tok(`--${pal}-${i}`));
+const ramp = (prop, d, pal) => ["interpolate", ["linear"], ["get", prop], ...d.flatMap((v, i) => [v, tok(`--${pal}-${i}`)])];
 
 export function addLayers(map, meta, spots, base) {
   map.addSource("spots", { type: "geojson", data: spots });
@@ -54,7 +55,7 @@ export function addLayers(map, meta, spots, base) {
 // Everything that depends on the theme (all values come from the CSS tokens).
 export function paintTheme(map) {
   const M = MODES[state.mode], P = (l, k, v) => map.setPaintProperty(l, k, v);
-  P("cells", "fill-color", ramp(M.cell, M.ramp)); P("patches", "fill-color", ramp(M.patch, M.ramp));
+  P("cells", "fill-color", ramp(M.cell, M.ramp, M.pal)); P("patches", "fill-color", ramp(M.patch, M.ramp, M.pal));
   P("patches", "fill-outline-color", rgba(tok("--ink"), 0.35));
   P("cells", "fill-outline-color", rgba(tok("--ink"), 0.08));
   P("land", "fill-color", tok("--m-land")); P("land", "fill-opacity", 0.08); P("land-line", "line-color", tok("--m-land"));
@@ -62,8 +63,10 @@ export function paintTheme(map) {
   P("dev", "fill-color", tok("--m-dev")); P("dev", "fill-opacity", 0.4);
   P("roads", "line-color", tok("--m-road")); P("trails", "line-color", tok("--m-trail")); P("mvum", "line-color", tok("--m-mvum"));
   P("focus", "circle-stroke-color", tok("--m-focus"));
-  const c = [0, 1, 2, 3].map((i) => tok(`--m-${i}`));
-  P("heat", "heatmap-color", ["interpolate", ["linear"], ["heatmap-density"], 0, rgba(c[0], 0), 0.15, rgba(c[0], 0.6), 0.4, c[1], 0.7, c[2], 1, c[3]]);
+  const c = palette(M.pal, M.ramp.length), last = c.length - 1;
+  // Heatmap: density runs from the low color (faint) to the high color, same palette as the cells.
+  P("heat", "heatmap-color", ["interpolate", ["linear"], ["heatmap-density"], 0, rgba(c[0], 0), 0.15, rgba(c[0], 0.55),
+    ...c.slice(1).flatMap((col, i) => [0.4 + (0.6 * i) / Math.max(1, last - 1), col])]);
   document.getElementById("ramp").style.background = `linear-gradient(90deg,${c.join(",")})`;
   document.getElementById("legl").textContent = M.leg;
 }
