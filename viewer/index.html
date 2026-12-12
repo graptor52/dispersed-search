@@ -32,6 +32,7 @@
     <label><input type="radio" name="mode" value="access"> road/trail access only</label></div>
   <label>Max tree canopy: <b id="canopyv">100</b>%<input id="canopy" type="range" min="0" max="100" step="5" value="100"></label>
   <label><input id="patches" type="checkbox" checked> flat patches &amp; overview squares</label>
+  <label><input id="wild" type="checkbox"> wilderness (on foot; terrain score only)</label>
   <label><input id="land" type="checkbox" checked> public land (USFS/BLM)</label>
   <label><input id="roads" type="checkbox" checked> roads &amp; trails</label>
   <label><input id="mvum" type="checkbox" checked> Forest Service MVUM routes</label>
@@ -63,6 +64,11 @@ const rampExpr = (prop, [a, b, c]) => ['interpolate', ['linear'], ['get', prop],
 let meta, spots, scoreMax = 100;
 // Hectares of good ground per bin. Bins carry c|t|a (combined, terrain, access) + threshold, e.g. c60 = ha of cells scoring >= 60.
 const BIN_TH = [0, 40, 50, 60, 70, 80, 90], BIN_STEPS = [0.5, 2, 5, 10], BIN_COLORS = ['#e3efc0', '#b4d98c', '#6db35b', '#1a7a3a'];
+const WILD_COLORS = ['#e6dcf2', '#c4aee0', '#9570c8', '#5f2fa0'];
+function wildBinColor() {
+  const th = BIN_TH.filter(t => t <= +document.getElementById('min').value).pop();
+  return ['step', ['get', 'w' + th], 'rgba(0,0,0,0)', ...BIN_STEPS.flatMap((v, i) => [v, WILD_COLORS[i]])];
+}
 function binColor() {
   const tag = { combined: 'c', terrain: 't', access: 'a' }[mode];
   const min = +document.getElementById('min').value;
@@ -126,6 +132,17 @@ map.on('load', async () => {
     'fill-color': rampExpr('cell_score', MODES.combined.ramp),
     'fill-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0, 12.5, 0.7, 15, 0.85],
     'fill-outline-color': 'rgba(0,0,0,0.06)' } });
+  // Wilderness is on foot only, so access does not apply: separate, optional layers colored by terrain alone.
+  map.addLayer({ id: 'wild-bins', type: 'fill', source: 'bins', maxzoom: 13, layout: { visibility: 'none' }, paint: {
+    'fill-color': wildBinColor(), 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 9, 0.8, 11.5, 0.7, 12.8, 0] } }, 'patches');
+  map.addLayer({ id: 'wild-patches', type: 'fill', source: 'patches', 'source-layer': 'patches', minzoom: 10.5, maxzoom: 12.5,
+    layout: { visibility: 'none' }, paint: { 'fill-color': rampExpr('terrain_score', MODES.terrain.ramp),
+      'fill-opacity': ['interpolate', ['linear'], ['zoom'], 10.5, 0, 11, 0.6, 12.5, 0], 'fill-outline-color': '#5f2fa0' } });
+  map.addLayer({ id: 'wild-cells', type: 'fill', source: 'cells', 'source-layer': 'cells', minzoom: 11, layout: { visibility: 'none' },
+    paint: { 'fill-color': rampExpr('cell_terrain', MODES.terrain.ramp),
+      'fill-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0, 12.5, 0.7, 15, 0.85], 'fill-outline-color': 'rgba(95,47,160,0.25)' } });
+  for (const l of ['wild-cells', 'wild-patches']) { map.on('click', l, popup);
+    map.on('mouseenter', l, () => map.getCanvas().style.cursor = 'pointer'); map.on('mouseleave', l, () => map.getCanvas().style.cursor = ''); }
   map.on('click', 'cells', popup);
   map.on('mouseenter', 'cells', () => map.getCanvas().style.cursor = 'pointer');
   map.on('mouseleave', 'cells', () => map.getCanvas().style.cursor = '');
@@ -146,6 +163,17 @@ function popup(e) {
   const p = e.features[0].properties, [lng, lat] = e.lngLat.toArray();
   const row = (k, v) => `<tr><td>${k}</td><td><b>${v}</b></td></tr>`;
   const d = v => (v === null || v === 'null' || v === undefined) ? '—' : v + ' m';
+  if (+p.wild === 1) {  // wilderness: on foot only, so terrain and size only (no access or combined score)
+    const hasCell = p.cell_terrain !== undefined;
+    new maplibregl.Popup().setLngLat(e.lngLat).setHTML(`<table>
+      ${hasCell ? row('This cell: terrain score', p.cell_terrain) + row('Cell slope', p.cell_slope_pct + '%') : ''}
+      ${row('Patch terrain score', p.terrain_score)}${row('Flat area', p.area_m2 + ' m²')}${row('Elevation', p.elev_m + ' m')}
+      ${row('Tree canopy', (p.canopy_pct === undefined || p.canopy_pct === null || p.canopy_pct === 'null') ? '—' : p.canopy_pct + '%')}
+      ${row('Land', p.land_owner + ' · ' + p.land_designation)}</table>
+      <small>On foot only: no vehicles or bikes. Group-size limits and permits vary; check the managing office.</small><br>
+      <a target="_blank" href="https://www.google.com/maps/search/?api=1&query=${lat},${lng}">Open in Google Maps</a>`).addTo(map);
+    return;
+  }
   new maplibregl.Popup().setLngLat(e.lngLat).setHTML(`<table>
     ${p.cell_score !== undefined ? row('This cell: combined', p.cell_score) + row('terrain / access', p.cell_terrain + ' / ' + p.cell_access) + row('Cell slope', p.cell_slope_pct + '%') + row('Cell nearest road', d(p.cell_dist_road_m)) + row('Cell nearest trail', d(p.cell_dist_trail_m)) : ''}
     ${row('Patch rank / typical score', `#${p.rank} · ${p.score} (best cell ${p.score_best})`)}${row('Patch terrain score', p.terrain_score)}${p.acc_near_pct !== undefined ? row('Patch access falloff', accBar(p)) : ''}${row('Flat area', p.area_m2 + ' m²')}
@@ -167,13 +195,22 @@ function applyFilter() {
   // canopy filter only applies when narrowed below 100; patches with no canopy data stay visible
   const canOk = maxCan >= 100 ? [] : [['any', ['!', ['has', 'canopy_pct']], ['<=', ['get', 'canopy_pct'], maxCan]]];
   const common = [['>=', ['get', 'area_m2'], area], ...canOk];
-  const fPatch = ['all', ['>=', ['get', M.pf], min], ...common];
+  const notWild = ['!=', ['get', 'wild'], 1], isWild = ['==', ['get', 'wild'], 1];
+  const fPatch = ['all', notWild, ['>=', ['get', M.pf], min], ...common];
   map.setFilter('patches', fPatch);
-  map.setFilter('cells', ['all', ['>=', ['get', M.cell], min], ...common]);
+  map.setFilter('cells', ['all', notWild, ['>=', ['get', M.cell], min], ...common]);
+  map.setFilter('wild-patches', ['all', isWild, ['>=', ['get', 'terrain_score'], min], ...common]);
+  map.setFilter('wild-cells', ['all', isWild, ['>=', ['get', 'cell_terrain'], min], ...common]);
+  map.setPaintProperty('wild-bins', 'fill-color', wildBinColor());
   map.setPaintProperty('bins', 'fill-color', binColor());
   const n = spots.features.filter(x => x.properties[M.pf] >= min && x.properties.area_m2 >= area
     && (maxCan >= 100 || x.properties.canopy_pct == null || x.properties.canopy_pct <= maxCan)).length;
   document.getElementById('count').textContent = `Showing ${n} of ${spots.features.length} candidate patches (a patch counts if any of its cells passes)`;
+}
+// Wilderness layers follow their checkbox, and hide in the access view (access does not apply on foot).
+function wildVis() {
+  const v = document.getElementById('wild').checked && mode !== 'access' ? 'visible' : 'none';
+  for (const l of ['wild-bins', 'wild-patches', 'wild-cells']) map.setLayoutProperty(l, 'visibility', v);
 }
 function defaultMin() { return Math.round(mode === 'terrain' ? meta.terrain_p60 : mode === 'access' ? 0 : meta.score_p60); }
 function setMode(m) {
@@ -183,7 +220,7 @@ function setMode(m) {
   document.getElementById('min').value = defaultMin();
   map.setPaintProperty('cells', 'fill-color', rampExpr(M.cell, M.ramp));
   map.setPaintProperty('patches', 'fill-color', rampExpr(M.patch, M.ramp));
-  applyFilter();
+  wildVis(); applyFilter();
 }
 for (const id of ['min', 'area', 'canopy']) document.getElementById(id).oninput = applyFilter;
 for (const r of document.querySelectorAll('input[name=mode]')) r.onchange = e => setMode(e.target.value);
@@ -195,6 +232,7 @@ document.getElementById('showall').onclick = e => {
 const toggle = (id, layers) => document.getElementById(id).onchange = e =>
   layers.forEach(l => map.setLayoutProperty(l, 'visibility', e.target.checked ? 'visible' : 'none'));
 document.getElementById('patches').onchange = e => { const v = e.target.checked ? 'visible' : 'none'; for (const l of ['bins', 'patches', 'cells']) map.setLayoutProperty(l, 'visibility', v); }; toggle('land', ['land', 'land-line']); toggle('roads', ['roads', 'trails']); toggle('water', ['water', 'streams']); toggle('mvum', ['mvum']); toggle('inh', ['inh', 'inh-line']); toggle('dev', ['dev']);
+document.getElementById('wild').onchange = wildVis;
 document.getElementById('sat').onchange = e => map.setLayoutProperty('sat', 'visibility', e.target.checked ? 'visible' : 'none');
 </script>
 </body>

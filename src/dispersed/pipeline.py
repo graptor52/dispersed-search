@@ -115,8 +115,11 @@ def run(cfg: Config) -> dict:
     spots["land_designation"] = land.designation_at(legal, spots.geometry)
     print("Tree canopy (NLCD TCC)...", flush=True)
     spots["canopy_pct"] = np.round(canopy.sample_canopy(cfg, spots.geometry))
-    spots = spots.sort_values("score", ascending=False)
-    spots["rank"] = np.arange(1, n + 1)
+    # Wilderness is on foot only, so access does not apply: it is ranked on its own, by terrain alone.
+    spots["wild"] = (spots["land_designation"] != "").astype(int)
+    spots["rank"] = spots.assign(k=np.where(spots["wild"] == 1, spots["terrain_score"], spots["score"])) \
+        .groupby("wild")["k"].rank(ascending=False, method="first").astype(int)
+    spots = spots.sort_values(["wild", "rank"])
     patches = gpd.GeoDataFrame({"id": np.arange(1, n + 1)}, geometry=[r["polygon"] for r in rows],
                                crs=cfg.crs).to_crs(4326)
     patches = patches.merge(spots.drop(columns="geometry"), on="id")
@@ -130,7 +133,7 @@ def run(cfg: Config) -> dict:
         "cell_score": np.round(c_score, 1),
     }, geometry=[c["polygon"] for c in cell_rows], crs=cfg.crs).to_crs(4326)
     cells = cells.merge(spots[["id", "rank", "score", "score_best", "terrain_score", "access_score", "area_m2", "canopy_pct",
-                               "land_owner", "land_designation", "road_status", "elev_m", "dist_water_m"]], on="id")
+                               "land_owner", "land_designation", "wild", "road_status", "elev_m", "dist_water_m"]], on="id")
 
     out = cfg.out_dir
     spots.to_file(out / "spots.geojson", driver="GeoJSON")
