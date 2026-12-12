@@ -4,7 +4,7 @@ const MEADOW = [-120.3537, 35.3553];
 
 export const STEPS = [
   { title: "Where to camp, scored", camera: { center: [-120.3, 35.375], zoom: 10.7 }, layers: ["land", "flat"], mode: "combined",
-    body: "This is the result: flat, reachable ground on public land in the San Luis Obispo backcountry (about 20 by 20 km of Los Padres National Forest and BLM), glowing where good spots cluster. The next six steps show how it is made.",
+    body: "This is the result: flat, reachable ground on public land in the San Luis Obispo backcountry (about 20 by 20 km of Los Padres National Forest and BLM), shaded by how much good ground each square holds. Click a square to zoom in. The next six steps show how it is made.",
     note: "Dispersed camping is generally allowed on Forest Service and BLM land, so the tool starts there and nowhere else." },
   { title: "Only land you can use", camera: { center: [-120.31, 35.395], zoom: 11.9 }, layers: ["land", "excl", "flat"], mode: "combined", min: 0,
     body: "Forest and BLM boundaries include private ranches. The tool intersects them with BLM's Surface Management Agency ownership layer to carve out those inholdings, then drops developed land and a strip beside highways. Grey is excluded; every colored patch sits on land you can use." },

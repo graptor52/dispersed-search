@@ -27,8 +27,15 @@
   </header>
 
   <div class="card legend" id="legend" aria-hidden="true">
-    <div class="ramp" id="ramp"></div>
-    <div class="legend-row"><span id="legl">low combined score</span><span>high</span></div>
+    <div id="leg-score">
+      <div class="ramp" id="ramp"></div>
+      <div class="legend-row"><span id="legl">low combined score</span><span>high</span></div>
+    </div>
+    <div id="leg-bins" hidden>
+      <div class="swatches"><i></i><i></i><i></i><i></i></div>
+      <div class="legend-row"><span>good ground per 600 m square</span></div>
+      <div class="legend-row"><span>&lt;2 ha</span><span>2–5</span><span>5–10</span><span>10+</span></div>
+    </div>
   </div>
 
   <aside class="card panel" id="panel" aria-label="Walkthrough and controls">

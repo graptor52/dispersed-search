@@ -13,7 +13,7 @@ export const MODES = {
 };
 export const state = { mode: "combined", min: 0, area: 300, canopy: 100, sat: false }; // area/canopy stay at defaults in the demo
 export const GROUPS = {
-  flat: ["heat", "patches", "cells"], land: ["land", "land-line"], excl: ["inh", "inh-line", "dev"],
+  flat: ["bins", "patches", "cells"], land: ["land", "land-line"], excl: ["inh", "inh-line", "dev"],
   roads: ["roads", "trails"], mvum: ["mvum"],
 };
 export const defaultMin = (meta) => Math.round(state.mode === "terrain" ? meta.terrain_p60 : state.mode === "access" ? 0 : meta.score_p60);
@@ -24,7 +24,7 @@ const ramp = (prop, d, pal) => ["interpolate", ["linear"], ["get", prop], ...d.f
 
 export function addLayers(map, meta, spots, base) {
   map.addSource("spots", { type: "geojson", data: spots });
-  for (const n of ["land", "roads", "inholdings", "mvum", "developed"])
+  for (const n of ["land", "roads", "inholdings", "mvum", "developed", "bins"])
     map.addSource(n, { type: "geojson", data: SNAPSHOT + n + ".geojson" });
   const tiles = (l) => new URL(`${SNAPSHOT}tiles/${l}/{z}/{x}/{y}.pbf`, location.href).href.replace(/%7B/g, "{").replace(/%7D/g, "}");
   map.addSource("patches", { type: "vector", minzoom: 9, maxzoom: 15, tiles: [tiles("patches")] });
@@ -39,12 +39,11 @@ export function addLayers(map, meta, spots, base) {
   L({ id: "roads", type: "line", source: "roads", filter: ["!=", ["get", "code"], 3], paint: { "line-width": 1.2 } });
   L({ id: "trails", type: "line", source: "roads", filter: ["==", ["get", "code"], 3], paint: { "line-width": 1.2, "line-dasharray": [2, 2] } });
   L({ id: "mvum", type: "line", source: "mvum", paint: { "line-opacity": 0.85, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.5, 15, 4] } });
-  L({ id: "heat", type: "heatmap", source: "spots", maxzoom: 13, paint: {
-    "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 8, 10, 12, 40],
-    "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 8, 0.6, 12, 1.4],
-    "heatmap-opacity": ["interpolate", ["linear"], ["zoom"], 10, 0.9, 12, 0] } });
-  L({ id: "patches", type: "fill", source: "patches", "source-layer": "patches", minzoom: 10.5, maxzoom: 13, paint: {
-    "fill-opacity": ["interpolate", ["linear"], ["zoom"], 10.5, 0, 11, 0.85, 12.2, 0.85, 13, 0] } });
+  // Overview (zoom < ~12): squares of good ground, colored by hectares at/above the slider's score. Fades as patches appear.
+  L({ id: "bins", type: "fill", source: "bins", maxzoom: 12.8, paint: {
+    "fill-opacity": ["interpolate", ["linear"], ["zoom"], 11.2, 0.95, 12.8, 0], "fill-outline-color": "rgba(0,0,0,0)" } });
+  L({ id: "patches", type: "fill", source: "patches", "source-layer": "patches", minzoom: 11.4, maxzoom: 13, paint: {
+    "fill-opacity": ["interpolate", ["linear"], ["zoom"], 11.4, 0, 12, 0.85, 12.2, 0.85, 13, 0] } });
   L({ id: "cells", type: "fill", source: "cells", "source-layer": "cells", minzoom: 11, paint: {
     "fill-opacity": ["interpolate", ["linear"], ["zoom"], 11.5, 0, 12.5, 0.85, 15, 0.92] } });
   L({ id: "focus", type: "circle", source: "focus", paint: { "circle-radius": 30, "circle-color": "rgba(0,0,0,0)", "circle-stroke-width": 2.5 } });
@@ -63,10 +62,8 @@ export function paintTheme(map) {
   P("dev", "fill-color", tok("--m-dev")); P("dev", "fill-opacity", 0.4);
   P("roads", "line-color", tok("--m-road")); P("trails", "line-color", tok("--m-trail")); P("mvum", "line-color", tok("--m-mvum"));
   P("focus", "circle-stroke-color", tok("--m-focus"));
-  const c = palette(M.pal, M.ramp.length), last = c.length - 1;
-  // Heatmap: density runs from the low color (faint) to the high color, same palette as the cells.
-  P("heat", "heatmap-color", ["interpolate", ["linear"], ["heatmap-density"], 0, rgba(c[0], 0), 0.15, rgba(c[0], 0.55),
-    ...c.slice(1).flatMap((col, i) => [0.4 + (0.6 * i) / Math.max(1, last - 1), col])]);
+  const c = palette(M.pal, M.ramp.length);
+  paintBins(map);
   document.getElementById("ramp").style.background = `linear-gradient(90deg,${c.join(",")})`;
   document.getElementById("legl").textContent = M.leg;
 }
@@ -76,13 +73,22 @@ export function applyFilter(map, spots, meta) {
   const canOk = canopy >= 100 ? [] : [["any", ["!", ["has", "canopy_pct"]], ["<=", ["get", "canopy_pct"], canopy]]];
   const common = [[">=", ["get", "area_m2"], area], ...canOk];
   const fPatch = ["all", [">=", ["get", M.pf], min], ...common];
-  map.setFilter("patches", fPatch); map.setFilter("heat", fPatch);
+  map.setFilter("patches", fPatch);
   map.setFilter("cells", ["all", [">=", ["get", M.cell], min], ...common]);
-  const hi = Math.max(meta.score_max, min + 1);
-  map.setPaintProperty("heat", "heatmap-weight", ["*", ["get", "heat_weight"], ["interpolate", ["linear"], ["get", M.pf], min, 0.3, hi, 1]]);
+  paintBins(map);
   const n = spots.features.filter((f) => { const p = f.properties;
     return p[M.pf] >= min && p.area_m2 >= area && (canopy >= 100 || p.canopy_pct == null || p.canopy_pct <= canopy); }).length;
   return { n, total: spots.features.length };
+}
+
+// Hectares of good ground per bin: the property for this mode and the largest threshold at or below the slider.
+export const BIN_CLASSES = [0.5, 2, 5, 10];
+export function paintBins(map) {
+  const tag = { combined: "c", terrain: "t", access: "a" }[state.mode];
+  const th = [0, 40, 50, 60, 70, 80, 90].filter((t) => t <= state.min).pop();
+  const d = [0, 1, 2, 3].map((i) => tok(`--d-${i}`));
+  map.setPaintProperty("bins", "fill-color", ["step", ["get", `${tag}${th}`], "rgba(0,0,0,0)",
+    ...BIN_CLASSES.flatMap((v, i) => [v, d[i]])]);
 }
 
 export function setVisible(map, group, on) {

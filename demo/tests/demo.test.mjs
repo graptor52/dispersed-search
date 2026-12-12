@@ -11,7 +11,7 @@ const files = walk(PUB);
 
 test("required files exist", () => {
   for (const f of ["index.html", "_headers", "robots.txt", "sitemap.xml", "favicon.svg", "vendor/maplibre-gl.js", "vendor/maplibre-gl.css",
-    "snapshot/meta.json", "snapshot/spots.geojson", "snapshot/tiles/cells", "snapshot/tiles/patches"]) assert.ok(existsSync(join(PUB, f)), f);
+    "snapshot/meta.json", "snapshot/spots.geojson", "snapshot/bins.geojson", "snapshot/tiles/cells", "snapshot/tiles/patches"]) assert.ok(existsSync(join(PUB, f)), f);
 });
 
 test("page is self-hosted apart from fonts and map tiles", () => {

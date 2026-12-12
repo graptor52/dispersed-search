@@ -23,3 +23,4 @@ A 7-step guided tour over a frozen SLO run (1 m 3DEP lidar DEM, 8% slope limit, 
 - Layout is map-first: full-bleed map, floating cards 12 px off every edge, camera padding set from the panel size. No `maxBounds` (it fought padded flyTo); `moveend` eases back into the study area instead.
 - Popups use `spots.geojson` for patch-level fields (matched by `id`).
 - Frozen means frozen: roads, MVUM and land change; check the snapshot date.
+- Overview (zoom < ~12.5) is `bins.geojson` (600 m squares, hectares of good ground per score/threshold; `src/dispersed/bins.py`, written by the pipeline), not a heatmap. The slider picks the threshold, so the overview matches the cells. `viewer/` on `main` still uses the old heatmap.

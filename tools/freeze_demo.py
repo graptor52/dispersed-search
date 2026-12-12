@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / (sys.argv[1] if len(sys.argv) > 1 else "out")
 DST = ROOT / "demo" / "public" / "snapshot"
 
+BIN_KEYS = [f"{t}{th}" for t in "cta" for th in (0, 40, 50, 60, 70, 80, 90)]
 KEEP = {  # GeoJSON overlay -> properties the demo reads
     "spots": ["id", "rank", "score", "score_best", "terrain_score", "access_score", "area_m2", "canopy_pct",
               "heat_weight", "elev_m", "acc_near_pct", "acc_far_pct", "max_dist_road_m", "mean_slope_pct",
@@ -24,6 +25,7 @@ KEEP = {  # GeoJSON overlay -> properties the demo reads
     "inholdings": [],
     "developed": [],
     "mvum": ["label", "kind"],
+    "bins": BIN_KEYS,
 }
 
 

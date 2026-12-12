@@ -40,11 +40,17 @@ async function boot() {
     addLayers(map, meta, spots);
     paintBase(map, state.sat);
     bindPopups(map, spots);
+    // Overview: click a square to zoom into it. The legend swaps between bins and cell scores with zoom.
+    map.on("click", "bins", (e) => { if (map.getZoom() < 12.2) map.easeTo({ center: e.lngLat, zoom: 12.8, padding: pad(), duration: reduced ? 0 : 900 }); });
+    map.on("mouseenter", "bins", () => { if (map.getZoom() < 12.2) map.getCanvas().style.cursor = "zoom-in"; });
+    map.on("mouseleave", "bins", () => (map.getCanvas().style.cursor = ""));
+    map.on("zoom", syncLegend); syncLegend();
     ready = true;
     syncControls(); refilter(); showStep(0, { jump: true });
     document.body.dataset.ready = "1";
   });
 }
+function syncLegend() { const overview = map.getZoom() < 12.2; $("leg-bins").hidden = !overview; $("leg-score").hidden = overview; }
 const setCredit = () => { $("credit").textContent = credit(state.sat); };
 
 const refilter = () => {
