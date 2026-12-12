@@ -8,7 +8,7 @@ import geopandas as gpd
 import numpy as np
 from shapely.geometry import Point, box
 
-from . import access, blocks, canopy, developed, land, rules, terrain, tiles, water
+from . import access, bins, blocks, canopy, developed, land, rules, terrain, tiles, water
 from .config import Config, for_res
 from .score import access_score, combine, heat_weight, score_stats, terrain_scores
 
@@ -129,6 +129,7 @@ def run(cfg: Config) -> dict:
 
     out = cfg.out_dir
     spots.to_file(out / "spots.geojson", driver="GeoJSON")
+    bins.make_bins(cells, cfg.crs, cfg.bin_m).to_file(out / "bins.geojson", driver="GeoJSON")
     (out / "patches.geojson").unlink(missing_ok=True)  # superseded by tiles; was tens of MB
     tiles.write_mvt(patches, out / "tiles", "patches", minzoom=9, maxzoom=15)
     tiles.write_mvt(cells, out / "tiles", "cells", minzoom=11, maxzoom=15)

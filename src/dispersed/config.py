@@ -39,6 +39,7 @@ class Config:
     w_size: float = 0.36
     w_terrain: float = 0.55
     w_access: float = 0.45
+    bin_m: float = 600.0  # low-zoom overview bins (hectares of good ground per bin)
     access_cell_m: float = 25.0  # patches are split into cells this big, each with its own road/trail distance
     road_decay_m: float = 400.0
     trail_decay_m: float = 800.0
