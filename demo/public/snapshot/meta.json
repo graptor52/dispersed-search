@@ -1,16 +1,16 @@
 {
  "bbox": [
-  -120.4,
-  35.28,
-  -120.2,
-  35.46
+  -121.35,
+  34.89,
+  -119.47,
+  35.8
  ],
- "n_spots": 1162,
- "n_cells": 8057,
- "score_min": 11.1,
- "score_max": 95.7,
- "score_p60": 65.5,
- "terrain_p60": 54.4,
+ "n_spots": 34753,
+ "n_cells": 446599,
+ "score_min": 6.8,
+ "score_max": 99.2,
+ "score_p60": 63.5,
+ "terrain_p60": 64.6,
  "snapshot": "2026-12-12",
  "dem": "USGS 3DEP 1 m lidar-derived DEM"
 }

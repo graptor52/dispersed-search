@@ -11,10 +11,10 @@ export const MODES = {
   access: { cell: "cell_access", patch: "access_score", pf: "access_score", label: "Min access score", leg: "low access score", ramp: [5, 50, 95], pal: "a",
     hint: "Only reach: distance from each cell to the nearest road or trail. Never hides anything by itself." },
 };
-export const state = { mode: "combined", min: 0, area: 300, canopy: 100, sat: false }; // area/canopy stay at defaults in the demo
+export const state = { mode: "combined", min: 0, area: 300, canopy: 100, sat: false, wild: false }; // area/canopy stay at defaults in the demo
 export const GROUPS = {
   flat: ["bins", "patches", "cells"], land: ["land", "land-line"], excl: ["inh", "inh-line", "dev"],
-  roads: ["roads", "trails"], mvum: ["mvum"],
+  roads: ["roads", "trails"], mvum: ["mvum"], wild: ["wild-bins", "wild-patches", "wild-cells"],
 };
 export const defaultMin = (meta) => Math.round(state.mode === "terrain" ? meta.terrain_p60 : state.mode === "access" ? 0 : meta.score_p60);
 
@@ -23,29 +23,38 @@ const palette = (pal, n) => Array.from({ length: n }, (_, i) => tok(`--${pal}-${
 const ramp = (prop, d, pal) => ["interpolate", ["linear"], ["get", prop], ...d.flatMap((v, i) => [v, tok(`--${pal}-${i}`)])];
 
 export function addLayers(map, meta, spots, base) {
-  map.addSource("spots", { type: "geojson", data: spots });
-  for (const n of ["land", "roads", "inholdings", "mvum", "developed", "bins"])
+  for (const n of ["land", "inholdings", "mvum", "bins"])
     map.addSource(n, { type: "geojson", data: SNAPSHOT + n + ".geojson" });
   const tiles = (l) => new URL(`${SNAPSHOT}tiles/${l}/{z}/{x}/{y}.pbf`, location.href).href.replace(/%7B/g, "{").replace(/%7D/g, "}");
-  map.addSource("patches", { type: "vector", minzoom: 9, maxzoom: 15, tiles: [tiles("patches")] });
-  map.addSource("cells", { type: "vector", minzoom: 11, maxzoom: 15, tiles: [tiles("cells")] });
+  // Tiles are frozen only for the zooms the demo needs (tools/freeze_demo.py); finer zooms are overzoomed.
+  map.addSource("patches", { type: "vector", minzoom: 9, maxzoom: 13, tiles: [tiles("patches")] });
+  map.addSource("cells", { type: "vector", minzoom: 13, maxzoom: 14, tiles: [tiles("cells")] });
+  map.addSource("roads", { type: "vector", minzoom: 8, maxzoom: 13, tiles: [tiles("roads")] });
+  map.addSource("developed", { type: "vector", minzoom: 9, maxzoom: 13, tiles: [tiles("developed")] });
   map.addSource("focus", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   const L = (l) => map.addLayer(l);
   L({ id: "land", type: "fill", source: "land", paint: {} });
   L({ id: "land-line", type: "line", source: "land", paint: { "line-width": 1.5 } });
   L({ id: "inh", type: "fill", source: "inholdings", paint: {} });
   L({ id: "inh-line", type: "line", source: "inholdings", paint: { "line-width": 1, "line-dasharray": [3, 2] } });
-  L({ id: "dev", type: "fill", source: "developed", paint: {} });
-  L({ id: "roads", type: "line", source: "roads", filter: ["!=", ["get", "code"], 3], paint: { "line-width": 1.2 } });
-  L({ id: "trails", type: "line", source: "roads", filter: ["==", ["get", "code"], 3], paint: { "line-width": 1.2, "line-dasharray": [2, 2] } });
+  L({ id: "dev", type: "fill", source: "developed", "source-layer": "developed", paint: {} });
+  L({ id: "roads", type: "line", source: "roads", "source-layer": "roads", filter: ["!=", ["get", "code"], 3], paint: { "line-width": 1.2 } });
+  L({ id: "trails", type: "line", source: "roads", "source-layer": "roads", filter: ["==", ["get", "code"], 3], paint: { "line-width": 1.2, "line-dasharray": [2, 2] } });
   L({ id: "mvum", type: "line", source: "mvum", paint: { "line-opacity": 0.85, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.5, 15, 4] } });
   // Overview (zoom < ~12): squares of good ground, colored by hectares at/above the slider's score. Fades as patches appear.
   L({ id: "bins", type: "fill", source: "bins", maxzoom: 12.8, paint: {
     "fill-opacity": ["interpolate", ["linear"], ["zoom"], 11.2, 0.95, 12.8, 0], "fill-outline-color": "rgba(0,0,0,0)" } });
-  L({ id: "patches", type: "fill", source: "patches", "source-layer": "patches", minzoom: 11.4, maxzoom: 13, paint: {
-    "fill-opacity": ["interpolate", ["linear"], ["zoom"], 11.4, 0, 12, 0.85, 12.2, 0.85, 13, 0] } });
-  L({ id: "cells", type: "fill", source: "cells", "source-layer": "cells", minzoom: 11, paint: {
-    "fill-opacity": ["interpolate", ["linear"], ["zoom"], 11.5, 0, 12.5, 0.85, 15, 0.92] } });
+  L({ id: "patches", type: "fill", source: "patches", "source-layer": "patches", minzoom: 11.4, maxzoom: 13.4, paint: {
+    "fill-opacity": ["interpolate", ["linear"], ["zoom"], 11.4, 0, 12, 0.85, 12.8, 0.85, 13.4, 0] } });
+  L({ id: "cells", type: "fill", source: "cells", "source-layer": "cells", minzoom: 13, paint: {
+    "fill-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0.35, 13.5, 0.9, 15, 0.92] } });
+  // Wilderness is on foot only, so access does not apply: optional layers, colored by terrain alone (hidden in the access view).
+  L({ id: "wild-bins", type: "fill", source: "bins", maxzoom: 12.8, layout: { visibility: "none" }, paint: {
+    "fill-opacity": ["interpolate", ["linear"], ["zoom"], 11.2, 0.95, 12.8, 0], "fill-outline-color": "rgba(0,0,0,0)" } });
+  L({ id: "wild-patches", type: "fill", source: "patches", "source-layer": "patches", minzoom: 11.4, maxzoom: 13.4, layout: { visibility: "none" }, paint: {
+    "fill-opacity": ["interpolate", ["linear"], ["zoom"], 11.4, 0, 12, 0.85, 12.8, 0.85, 13.4, 0] } });
+  L({ id: "wild-cells", type: "fill", source: "cells", "source-layer": "cells", minzoom: 13, layout: { visibility: "none" }, paint: {
+    "fill-opacity": ["interpolate", ["linear"], ["zoom"], 13, 0.35, 13.5, 0.9, 15, 0.92] } });
   L({ id: "focus", type: "circle", source: "focus", paint: { "circle-radius": 30, "circle-color": "rgba(0,0,0,0)", "circle-stroke-width": 2.5 } });
   paintTheme(map, meta);
   applyFilter(map, spots, meta);
@@ -56,6 +65,9 @@ export function paintTheme(map) {
   const M = MODES[state.mode], P = (l, k, v) => map.setPaintProperty(l, k, v);
   P("cells", "fill-color", ramp(M.cell, M.ramp, M.pal)); P("patches", "fill-color", ramp(M.patch, M.ramp, M.pal));
   P("patches", "fill-outline-color", rgba(tok("--ink"), 0.35));
+  const T = MODES.terrain;
+  P("wild-cells", "fill-color", ramp(T.cell, T.ramp, T.pal)); P("wild-patches", "fill-color", ramp(T.patch, T.ramp, T.pal));
+  P("wild-patches", "fill-outline-color", tok("--m-wild")); P("wild-cells", "fill-outline-color", rgba(tok("--m-wild"), 0.3));
   P("cells", "fill-outline-color", rgba(tok("--ink"), 0.08));
   P("land", "fill-color", tok("--m-land")); P("land", "fill-opacity", 0.08); P("land-line", "line-color", tok("--m-land"));
   P("inh", "fill-color", tok("--m-excl")); P("inh", "fill-opacity", 0.28); P("inh-line", "line-color", tok("--m-excl"));
@@ -72,13 +84,18 @@ export function applyFilter(map, spots, meta) {
   const M = MODES[state.mode], { min, area, canopy } = state;
   const canOk = canopy >= 100 ? [] : [["any", ["!", ["has", "canopy_pct"]], ["<=", ["get", "canopy_pct"], canopy]]];
   const common = [[">=", ["get", "area_m2"], area], ...canOk];
-  const fPatch = ["all", [">=", ["get", M.pf], min], ...common];
+  const notWild = ["!=", ["get", "wild"], 1], isWild = ["==", ["get", "wild"], 1];
+  const fPatch = ["all", notWild, [">=", ["get", M.pf], min], ...common];
   map.setFilter("patches", fPatch);
-  map.setFilter("cells", ["all", [">=", ["get", M.cell], min], ...common]);
+  // Cell tiles carry only the cell scores (area and canopy are fixed in the demo), so cells filter on score alone.
+  map.setFilter("cells", ["all", notWild, [">=", ["get", M.cell], min]]);
+  map.setFilter("wild-patches", ["all", isWild, [">=", ["get", "terrain_score"], min], ...common]);
+  map.setFilter("wild-cells", ["all", isWild, [">=", ["get", "cell_terrain"], min]]);
+  refreshWild(map);
   paintBins(map);
-  const n = spots.features.filter((f) => { const p = f.properties;
+  const n = spots.filter((p) => {
     return p[M.pf] >= min && p.area_m2 >= area && (canopy >= 100 || p.canopy_pct == null || p.canopy_pct <= canopy); }).length;
-  return { n, total: spots.features.length };
+  return { n, total: spots.length };
 }
 
 // Hectares of good ground per bin: the property for this mode and the largest threshold at or below the slider.
@@ -89,8 +106,17 @@ export function paintBins(map) {
   const d = [0, 1, 2, 3].map((i) => tok(`--d-${i}`));
   map.setPaintProperty("bins", "fill-color", ["step", ["get", `${tag}${th}`], "rgba(0,0,0,0)",
     ...BIN_CLASSES.flatMap((v, i) => [v, d[i]])]);
+  const w = [0, 1, 2, 3].map((i) => tok(`--w-${i}`));
+  map.setPaintProperty("wild-bins", "fill-color", ["step", ["get", `w${th}`], "rgba(0,0,0,0)", ...BIN_CLASSES.flatMap((v, i) => [v, w[i]])]);
+}
+
+// Wilderness layers follow their checkbox, and hide in the access view (access does not apply on foot).
+export function refreshWild(map) {
+  const v = state.wild && state.mode !== "access" ? "visible" : "none";
+  for (const l of GROUPS.wild) map.setLayoutProperty(l, "visibility", v);
 }
 
 export function setVisible(map, group, on) {
+  if (group === "wild") { state.wild = on; return refreshWild(map); }
   for (const l of GROUPS[group]) map.setLayoutProperty(l, "visibility", on ? "visible" : "none");
 }

@@ -9,7 +9,8 @@
   --s-0:#E4572E; --s-1:#F6C945; --s-2:#9BC53D; --s-3:#1E7A3C;
   --a-0:#B7EBE3; --a-1:#2BA6A0; --a-2:#0B4F63;
   --d-0:#C2DC7E; --d-1:#86C04B; --d-2:#35963F; --d-3:#0F5A2B; /* overview bins: light to dark green = more good ground */
-  --m-land:#3F6B2E; --m-excl:#6F6453; --m-dev:#2B2620; --m-road:#4A4034; --m-trail:#6B5C45;
+  --w-0:#DCCFEA; --w-1:#B79DD6; --w-2:#8A62B8; --w-3:#5A2E8E; /* wilderness overview, light to dark */
+  --m-land:#3F6B2E; --m-wild:#5A2E8E; --m-excl:#6F6453; --m-dev:#2B2620; --m-road:#4A4034; --m-trail:#6B5C45;
   --m-mvum:#B5452B; --m-focus:#B5452B;
   color-scheme:light;
 }
@@ -19,7 +20,8 @@
   --s-0:#F0643A; --s-1:#F8D257; --s-2:#A8D45A; --s-3:#3DAA5C;
   --a-0:#C8F3EC; --a-1:#4CC9C0; --a-2:#1C8FA6;
   --d-0:#5E8A44; --d-1:#86B54F; --d-2:#B4DB60; --d-3:#EAF78A;
-  --m-land:#8DB378; --m-excl:#A89C85; --m-dev:#EDE5D3; --m-road:#D8CDB5; --m-trail:#A89C85;
+  --w-0:#6E5A8C; --w-1:#8F76B4; --w-2:#B79DD6; --w-3:#E2D4F2;
+  --m-land:#8DB378; --m-wild:#B79DD6; --m-excl:#A89C85; --m-dev:#EDE5D3; --m-road:#D8CDB5; --m-trail:#A89C85;
   --m-mvum:#E0765C; --m-focus:#E0765C;
   color-scheme:dark;
 }}
@@ -29,7 +31,8 @@
   --s-0:#F0643A; --s-1:#F8D257; --s-2:#A8D45A; --s-3:#3DAA5C;
   --a-0:#C8F3EC; --a-1:#4CC9C0; --a-2:#1C8FA6;
   --d-0:#5E8A44; --d-1:#86B54F; --d-2:#B4DB60; --d-3:#EAF78A;
-  --m-land:#8DB378; --m-excl:#A89C85; --m-dev:#EDE5D3; --m-road:#D8CDB5; --m-trail:#A89C85;
+  --w-0:#6E5A8C; --w-1:#8F76B4; --w-2:#B79DD6; --w-3:#E2D4F2;
+  --m-land:#8DB378; --m-wild:#B79DD6; --m-excl:#A89C85; --m-dev:#EDE5D3; --m-road:#D8CDB5; --m-trail:#A89C85;
   --m-mvum:#E0765C; --m-focus:#E0765C;
   color-scheme:dark;
 }

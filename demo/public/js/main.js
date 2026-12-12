@@ -9,7 +9,7 @@ const $ = (id) => document.getElementById(id);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let map, meta, spots, step = 0, ready = false;
 // Explore has its own state, independent of how far the tour got: flat patches always on plus these layers.
-const explore = { mode: "combined", min: null, layers: { land: true, excl: false, roads: false, mvum: false } };
+const explore = { mode: "combined", min: null, layers: { land: true, excl: false, roads: false, mvum: false, wild: false } };
 
 // The map is full bleed and the cards float above it, so the "free" part of the view is what the camera should center on.
 const wide = () => matchMedia("(min-width: 900px)").matches;
@@ -19,7 +19,9 @@ function pad() {
 }
 
 async function boot() {
-  [meta, spots] = await Promise.all(["meta.json", "spots.geojson"].map((f) => fetch(SNAPSHOT + f).then((r) => r.json())));
+  let cols, rows;
+  [meta, { cols, rows }] = await Promise.all(["meta.json", "spots.json"].map((f) => fetch(SNAPSHOT + f).then((r) => r.json())));
+  spots = rows.map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i]]))); // patch-level fields by id (popups, counts)
   $("snap").textContent = meta.snapshot; setCredit();
   const [w, s, e, n] = meta.bbox;
   map = new maplibregl.Map({

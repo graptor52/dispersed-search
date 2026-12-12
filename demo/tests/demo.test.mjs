@@ -11,7 +11,7 @@ const files = walk(PUB);
 
 test("required files exist", () => {
   for (const f of ["index.html", "_headers", "robots.txt", "sitemap.xml", "favicon.svg", "vendor/maplibre-gl.js", "vendor/maplibre-gl.css",
-    "snapshot/meta.json", "snapshot/spots.geojson", "snapshot/bins.geojson", "snapshot/tiles/cells", "snapshot/tiles/patches"]) assert.ok(existsSync(join(PUB, f)), f);
+    "snapshot/meta.json", "snapshot/spots.json", "snapshot/bins.geojson", "snapshot/tiles/cells", "snapshot/tiles/patches"]) assert.ok(existsSync(join(PUB, f)), f);
 });
 
 test("page is self-hosted apart from fonts and map tiles", () => {
@@ -37,20 +37,23 @@ test("Mapbox token, if set, is a public pk. token", () => {
   assert.ok(m[1] === "" || /^pk\./.test(m[1]));
 });
 
-test("snapshot is SLO-locked and complete", () => {
+test("snapshot is SLO County-locked and complete", () => {
   const meta = JSON.parse(read("snapshot/meta.json"));
   const [w, s, e, n] = meta.bbox;
-  assert.ok(w > -121 && e < -119.5 && s > 34.9 && n < 35.8, "bbox inside SLO County area");
+  assert.ok(w >= -121.4 && e <= -119.4 && s >= 34.8 && n <= 35.85, "bbox inside SLO County area");
   assert.ok(meta.n_spots > 500 && meta.snapshot);
-  const spots = JSON.parse(read("snapshot/spots.geojson")).features;
-  assert.equal(spots.length, meta.n_spots);
-  for (const k of ["score", "score_best", "terrain_score", "access_score", "area_m2", "heat_weight", "acc_near_pct", "acc_far_pct"])
-    assert.ok(k in spots[0].properties, k);
+  const { cols, rows } = JSON.parse(read("snapshot/spots.json"));
+  assert.equal(rows.length, meta.n_spots);
+  for (const k of ["id", "score", "score_best", "terrain_score", "access_score", "area_m2", "acc_near_pct", "acc_far_pct", "land_owner", "land_designation", "wild", "road_status"])
+    assert.ok(cols.includes(k), k);
+  assert.ok(rows.every((r) => r.length === cols.length));
 });
 
-test("size budget", () => {
+test("size budget (Workers static assets: 20,000 files, 25 MiB each)", () => {
   const total = files.reduce((a, f) => a + statSync(f).size, 0);
-  assert.ok(total < 15e6, `demo is ${(total / 1e6).toFixed(1)} MB`);
+  assert.ok(files.length < 12000, `${files.length} files`);
+  assert.ok(Math.max(...files.map((f) => statSync(f).size)) < 20 * 2 ** 20, "a file is near the 25 MiB limit");
+  assert.ok(total < 200e6, `demo is ${(total / 1e6).toFixed(1)} MB`);
 });
 
 test("tour steps reference real modes, layer groups and in-bounds cameras", () => {

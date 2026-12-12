@@ -1,11 +1,11 @@
 # Demo notes
 
 ## What it is
-A 7-step guided tour over a frozen SLO run (1 m 3DEP lidar DEM, 8% slope limit, per-cell combined score), then free explore (color mode, score/area/canopy filters, layer toggles, map/satellite). The study area is the ~20 x 20 km SLO backcountry box (-120.40..-120.20, 35.28..35.46), not the whole county. `maxBounds` pins the map to it.
+A 7-step guided tour over a frozen SLO run (1 m 3DEP lidar DEM, 8% slope limit, per-cell combined score), then free explore (color mode, score/area/canopy filters, layer toggles, map/satellite). The study area is all eligible public land in SLO County (BLM and Forest Service, wilderness included as an optional layer); the map is kept near `meta.bbox`.
 
 ## Files
 - `public/index.html`, `css/{tokens,app}.css`, `js/{main,layers,tour,popup,basemap,theme,config}.js`. Tour copy and camera/layer settings are all in `js/tour.js` (data only).
-- `public/snapshot/`: `tiles/{patches,cells}` (uncompressed MVT), GeoJSON overlays, `meta.json` (with snapshot date). Regenerate: run the pipeline (`python -m dispersed --res 1`), then `python tools/freeze_demo.py`. About 8 MB.
+- `public/snapshot/`: ~130 MB in ~4,500 files, kept small by `tools/freeze_demo.py`: patch tiles z9-13, cell tiles z13-14 re-cut with six fields, roads and developed land as vector tiles, small GeoJSON for land, inholdings, MVUM and bins, `spots.json` (patch-level fields, columnar) and `meta.json` (snapshot date). Regenerate: `python -m dispersed --res 1 --bbox -121.35 34.89 -119.47 35.80 --out out_county`, then `python tools/freeze_demo.py out_county`. Limits: Workers static assets allow 20,000 files and 25 MiB each (a test checks).
 - `wrangler.jsonc`: Worker `dispersed-demo`, custom domain `dispersed-demo.nick.burgnon.com`, assets `./public`.
 
 ## Basemap and token
@@ -19,8 +19,8 @@ A 7-step guided tour over a frozen SLO run (1 m 3DEP lidar DEM, 8% slope limit, 
 
 ## Known limits
 - Dark mode dims OpenTopoMap rather than using a separate style, so labels get dim too.
-- Demo UI is deliberately small (3 color modes, min-score slider, 4 layer toggles); the full viewer in `viewer/` has area and canopy filters and more layers.
+- Demo UI is deliberately small (3 color modes, min-score slider, 5 layer toggles); the full viewer in `viewer/` has area and canopy filters and more layers.
 - Layout is map-first: full-bleed map, floating cards 12 px off every edge, camera padding set from the panel size. No `maxBounds` (it fought padded flyTo); `moveend` eases back into the study area instead.
-- Popups use `spots.geojson` for patch-level fields (matched by `id`).
+- Popups use `spots.json` for patch-level fields (matched by `id`). Wilderness (`wild` = 1) is an optional, off-by-default layer scored on terrain alone (on foot only), hidden in the access view.
 - Frozen means frozen: roads, MVUM and land change; check the snapshot date.
 - Overview (zoom < ~12.5) is `bins.geojson` (600 m squares, hectares of good ground per score/threshold; `src/dispersed/bins.py`, written by the pipeline), not a heatmap. The slider picks the threshold, so the overview matches the cells. `viewer/` on `main` still uses the old heatmap.
