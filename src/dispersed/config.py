@@ -21,7 +21,10 @@ class Config:
     # designations that are excluded even when inside those lands.
     legal_managers: tuple = ("USFS", "BLM")
     legal_pub_access: tuple = ("OA",)  # PAD-US: OA open, RA restricted, XA closed
-    excluded_designations: tuple = ("WA", "WSA", "NCA_X")  # wilderness etc.
+    excluded_designations: tuple = ("NCA_X",)  # never legal, whatever the access code
+    # Designated wilderness and wilderness study areas are legal even though PAD-US labels them "restricted access"
+    # (a blanket code for their motor-vehicle limits): dispersed camping is allowed there, on foot. Value = label shown.
+    wilderness_designations: dict = field(default_factory=lambda: {"WA": "Wilderness", "WSA": "Wilderness Study Area"})
 
     # Resolution-dependent terrain handling (see for_res)
     smooth_sigma_m: float = 0.0  # gaussian smoothing of DEM before slope (lidar micro-relief)

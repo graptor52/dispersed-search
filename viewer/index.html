@@ -151,7 +151,7 @@ function popup(e) {
     ${row('Patch rank / typical score', `#${p.rank} · ${p.score} (best cell ${p.score_best})`)}${row('Patch terrain score', p.terrain_score)}${p.acc_near_pct !== undefined ? row('Patch access falloff', accBar(p)) : ''}${row('Flat area', p.area_m2 + ' m²')}
     ${row('Mean slope', p.mean_slope_pct + '%')}${row('Elevation', p.elev_m + ' m')}
     ${row('Best road access in patch', `${d(p.dist_road_m)} (${p.road_class})`)}${row('Forest road status', p.road_status)}${row('Best trail access in patch', d(p.dist_trail_m))}${row('Nearest water', d(p.dist_water_m))}${row('Tree canopy', (p.canopy_pct === undefined || p.canopy_pct === null || p.canopy_pct === 'null') ? '—' : p.canopy_pct + '%')}
-    ${row('Land', p.land_owner)}</table>
+    ${row('Land', p.land_owner + (p.land_designation ? ' · ' + p.land_designation : ''))}</table>
     <small>Local camping rules vary by road and area; check current orders. Water setback is your call.</small><br>
     <a target="_blank" href="https://www.google.com/maps/search/?api=1&query=${lat},${lng}">Open in Google Maps</a>`).addTo(map);
 }

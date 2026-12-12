@@ -69,3 +69,17 @@ def test_inholdings_are_carved_out_of_legal_land():
     assert legal.geometry.iloc[0].area == pytest.approx(96)           # 100 minus the 2x2 ranch
     assert not legal.geometry.iloc[0].intersects(box(4.5, 4.5, 5.5, 5.5))
     assert inh.geometry.union_all().area == pytest.approx(4)
+
+
+def test_wilderness_is_legal_despite_restricted_access_and_labelled():
+    from shapely.geometry import box, Point
+    from dispersed.land import build_legal, designation_at
+    pad = gpd.GeoDataFrame({"Mang_Name": ["USFS", "USFS", "USFS", "USFS"], "Pub_Access": ["OA", "RA", "RA", "RA"],
+                            "Des_Tp": ["NF", "WA", "RNA", "NCA_X"]},
+                           geometry=[box(0, 0, 10, 10), box(0, 0, 4, 4), box(6, 6, 8, 8), box(8, 0, 10, 2)], crs=4326)
+    sma = gpd.GeoDataFrame({"ADMIN_AGENCY_CODE": ["USFS"]}, geometry=[box(0, 0, 10, 10)], crs=4326)
+    legal, _ = build_legal(pad, sma, Config())
+    wild = legal[legal.designation == "Wilderness"].geometry.union_all()
+    assert wild.area == pytest.approx(16)                                  # the wilderness is kept, as its own row
+    assert legal.geometry.union_all().area == pytest.approx(100 - 4)       # only the NCA_X corner (2x2) is cut
+    assert designation_at(legal, gpd.GeoSeries([Point(2, 2), Point(5, 5)], crs=4326)) == ["Wilderness", ""]
