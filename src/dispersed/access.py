@@ -90,20 +90,15 @@ def fill_relation_geometry(elements: dict, batch: int = 40) -> int:
     return filled
 
 
-def _query(cfg) -> dict:
-    """Fetch in a 2x2 grid of sub-boxes (lighter queries) and merge by way id."""
-    p = cache.path(cfg.cache_dir, "osm", *cfg.bbox, ext="json")
+def _query(cfg, region=None) -> dict:
+    """Roads and trails over cfg.bbox (boxes near `region` only), cached per box and per run."""
+    from . import osm
+    p = cache.path(cfg.cache_dir, "osm_roads", *cfg.bbox, osm.region_key(region), ext="json")
     if p.exists():
         return json.loads(p.read_text())
-    w, s, e, n = cfg.bbox
-    xm, ym = (w + e) / 2, (s + n) / 2
-    ways = {}
-    for (x0, y0, x1, y1) in [(w, s, xm, ym), (xm, s, e, ym), (w, ym, xm, n), (xm, ym, e, n)]:
-        q = (f'[out:json][timeout:180];way["highway"]["highway"!~"^(steps|corridor|elevator|'
-             f'proposed|construction|raceway)$"]({y0},{x0},{y1},{x1});out geom tags;')
-        for el in _post(q).get("elements", []):
-            ways[el["id"]] = el
-    data = {"elements": list(ways.values())}
+    q = lambda w, s, e, n: (f'[out:json][timeout:180];way["highway"]["highway"!~"^(steps|corridor|elevator|'
+                            f'proposed|construction|raceway)$"]({s},{w},{n},{e});out geom tags;')
+    data = {"elements": list(osm.fetch_tiled(cfg, "roads", q, region).values())}
     p.write_text(json.dumps(data))
     return data
 
@@ -123,9 +118,13 @@ def classify(tags: dict):
     return 0, False
 
 
-def fetch_roads(cfg) -> gpd.GeoDataFrame:
+def fetch_roads(cfg, region=None) -> gpd.GeoDataFrame:
+    from . import osmlocal
+    if (pbf := osmlocal.find_pbf(cfg)):
+        d = osmlocal.extract(cfg, pbf)
+        return d["roads"]
     rows = []
-    for el in _query(cfg).get("elements", []):
+    for el in _query(cfg, region).get("elements", []):
         code, private = classify(el.get("tags", {}))
         geom = el.get("geometry")
         if not code or not geom or len(geom) < 2:

@@ -32,6 +32,7 @@ class Config:
     road_half_width_m: float = 3.0  # cells this close to a road/trail centerline are the roadbed
     block_cells: int = 2000  # processing block / DEM tile size in cells
     dem_source: str = "cog"  # "cog": 1 m COGs on S3 (fast, no raw cache); "service": 3DEP ImageServer tiles (cached on disk)
+    osm_pbf: Path = field(default_factory=lambda: ROOT / "data" / "osm" / "socal.osm.pbf")  # local extract; if missing, Overpass is used
     dem_workers: int = 8  # concurrent window reads
     purge_dem: bool = False  # delete raw DEM tiles after the run (saves GBs; re-run re-downloads)
     halo_m: float = 300.0  # overlap read around each block so slope/opening are valid at seams

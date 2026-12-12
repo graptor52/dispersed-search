@@ -27,18 +27,16 @@ TAGS = {
 }
 
 
-def _query(cfg) -> dict:
-    p = cache.path(cfg.cache_dir, "osm_developed_v1", *cfg.bbox, ext="json")
+def _query(cfg, region=None) -> dict:
+    from . import osm
+    p = cache.path(cfg.cache_dir, "osm_developed_v2", *cfg.bbox, osm.region_key(region), ext="json")
     if p.exists():
         return json.loads(p.read_text())
-    w, s, e, n = cfg.bbox
-    xm, ym = (w + e) / 2, (s + n) / 2
-    els = {}
-    for (x0, y0, x1, y1) in [(w, s, xm, ym), (xm, s, e, ym), (w, ym, xm, n), (xm, ym, e, n)]:
-        bb = f"({y0},{x0},{y1},{x1})"
-        parts = "".join(f'nwr["{k}"~"^({v})$"]{bb};' for k, v in TAGS.items())
-        for el in _post(f"[out:json][timeout:180];({parts});out geom tags;").get("elements", []):
-            els[(el["type"], el["id"])] = el
+
+    def q(w, s, e, n):
+        parts = "".join(f'nwr["{k}"~"^({v})$"]({s},{w},{n},{e});' for k, v in TAGS.items())
+        return f"[out:json][timeout:180];({parts});out geom tags;"
+    els = osm.fetch_tiled(cfg, "developed", q, region)
     fill_relation_geometry(els)
     data = {"elements": list(els.values())}
     p.write_text(json.dumps(data))
@@ -49,10 +47,14 @@ def _kind(tags):
     return next((f"{k}={tags[k]}" for k in TAGS if k in tags), "other")
 
 
-def fetch_developed(cfg) -> gpd.GeoDataFrame:
+def fetch_developed(cfg, region=None) -> gpd.GeoDataFrame:
+    from . import osmlocal
+    if (pbf := osmlocal.find_pbf(cfg)):
+        d = osmlocal.extract(cfg, pbf)
+        return d["developed"]
     """Developed-land features in EPSG:4326 (polygons, lines or points; buffer points/lines later)."""
     rows = []
-    for el in _query(cfg).get("elements", []):
+    for el in _query(cfg, region).get("elements", []):
         tags = el.get("tags", {})
         geom = None
         if el["type"] == "node" and "lat" in el:
