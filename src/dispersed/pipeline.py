@@ -6,6 +6,7 @@ import time
 
 import geopandas as gpd
 import numpy as np
+from shapely.ops import unary_union
 from shapely.geometry import Point, box
 
 from . import access, bins, blocks, canopy, developed, land, rules, terrain, tiles, water
@@ -25,11 +26,12 @@ def run(cfg: Config) -> dict:
     inholdings = inholdings[~inholdings.geometry.is_empty]
 
     print("Roads/trails (OSM)...", flush=True)
-    roads = access.fetch_roads(cfg)
+    region = unary_union(list(legal.geometry))  # OSM is fetched only near legal land
+    roads = access.fetch_roads(cfg, region)
     print("Water (OSM)...", flush=True)
-    lakes, streams = water.fetch_water(cfg)
+    lakes, streams = water.fetch_water(cfg, region)
     print("Developed land (OSM)...", flush=True)
-    dev = developed.fetch_developed(cfg)
+    dev = developed.fetch_developed(cfg, region)
     print("Motor vehicle use map (USFS MVUM)...", flush=True)
     mvum = access.fetch_mvum(cfg)
     rule_list = rules.load_rules(cfg.rules_path)

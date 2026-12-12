@@ -19,19 +19,17 @@ AREA_FILTERS = ['["natural"="water"]', '["landuse"="reservoir"]', '["waterway"="
 STREAM_RE = "^(river|stream|canal)$"
 
 
-def _query(cfg) -> dict:
-    p = cache.path(cfg.cache_dir, "osm_water", *cfg.bbox, ext="json")
+def _query(cfg, region=None) -> dict:
+    from . import osm
+    p = cache.path(cfg.cache_dir, "osm_water_v2", *cfg.bbox, osm.region_key(region), ext="json")
     if p.exists():
         return json.loads(p.read_text())
-    w, s, e, n = cfg.bbox
-    xm, ym = (w + e) / 2, (s + n) / 2
-    els = {}
-    for (x0, y0, x1, y1) in [(w, s, xm, ym), (xm, s, e, ym), (w, ym, xm, n), (xm, ym, e, n)]:
-        bb = f"({y0},{x0},{y1},{x1})"
+
+    def q(w, s, e, n):
+        bb = f"({s},{w},{n},{e})"
         parts = "".join(f"way{f}{bb};relation{f}{bb};" for f in AREA_FILTERS)
-        q = f'[out:json][timeout:180];({parts}way["waterway"~"{STREAM_RE}"]{bb};);out geom tags;'
-        for el in _post(q).get("elements", []):
-            els[(el["type"], el["id"])] = el
+        return f'[out:json][timeout:180];({parts}way["waterway"~"{STREAM_RE}"]{bb};);out geom tags;'
+    els = osm.fetch_tiled(cfg, "water", q, region)
     fill_relation_geometry(els)
     data = {"elements": list(els.values())}
     p.write_text(json.dumps(data))
@@ -55,7 +53,11 @@ def _relation_polygon(el):
     return None if shell.is_empty else shell
 
 
-def fetch_water(cfg):
+def fetch_water(cfg, region=None):
+    from . import osmlocal
+    if (pbf := osmlocal.find_pbf(cfg)):
+        d = osmlocal.extract(cfg, pbf)
+        return (d["water"], d["streams"])
     """Return (water_polygons, streams) GeoDataFrames in EPSG:4326."""
     polys, lines = [], []
     for el in _query(cfg).get("elements", []):
