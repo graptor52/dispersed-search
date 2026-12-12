@@ -52,32 +52,45 @@ def parse_products(payload: dict) -> list:
     return sorted(out, key=lambda p: (p["year"], p["pub"]), reverse=True)
 
 
-def fetch_products(cfg, pad=0.02) -> list:
-    """All 1 m products touching cfg.bbox (cached as JSON; the TNM API times out often, so it is retried)."""
-    w, s, e, n = cfg.bbox
-    bbox = (round(w - pad, 3), round(s - pad, 3), round(e + pad, 3), round(n + pad, 3))
-    p = cache.path(cfg.cache_dir, "tnm1m", *bbox, ext="json")
+def _tnm_box(cfg, bbox) -> list:
+    """Raw TNM items for one small box (cached; the API fails often, so retried with growing pauses)."""
+    p = cache.path(cfg.cache_dir, "tnm1m_box", *bbox, ext="json")
     if p.exists():
-        return parse_products(json.loads(p.read_text()))
+        return json.loads(p.read_text())
     items, offset, total = [], 0, None
     while total is None or offset < total:
-        for attempt in range(8):
+        for attempt in range(10):
             try:
                 r = requests.get(TNM, params={"datasets": DATASET, "bbox": ",".join(map(str, bbox)), "max": 100,
-                                              "offset": offset}, timeout=120)
+                                              "offset": offset}, timeout=90)
                 d = r.json()
-                if "items" in d:
+                if "items" in d and d.get("total") is not None:
                     break
             except (requests.RequestException, ValueError):
                 pass
-            time.sleep(3 * (attempt + 1))
+            time.sleep(min(30, 3 * (attempt + 1)))
         else:
             raise RuntimeError("The National Map product API kept failing; try again later")
         total = d["total"]
         items += d["items"]
         offset += len(d["items"]) or total
-    p.write_text(json.dumps({"items": items}))
-    return parse_products({"items": items})
+    p.write_text(json.dumps(items))
+    return items
+
+
+def fetch_products(cfg, pad=0.02, step=0.5) -> list:
+    """All 1 m products touching cfg.bbox, gathered in boxes of `step` degrees (each cached) and deduplicated."""
+    w, s, e, n = cfg.bbox
+    w, s, e, n = w - pad, s - pad, e + pad, n + pad
+    nx, ny = max(1, int(-(-(e - w) // step))), max(1, int(-(-(n - s) // step)))
+    items = {}
+    for j in range(ny):
+        for i in range(nx):
+            box = tuple(round(v, 3) for v in (w + i * (e - w) / nx, s + j * (n - s) / ny,
+                                              w + (i + 1) * (e - w) / nx, s + (j + 1) * (n - s) / ny))
+            for it in _tnm_box(cfg, box):
+                items[it["downloadURL"]] = it
+    return parse_products({"items": list(items.values())})
 
 
 class CogSource:
