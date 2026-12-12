@@ -1,0 +1,14 @@
+{
+  "_comment": "Area-specific camping rules. Only add a rule once you've confirmed it against the current forest order. Rules whose area misses the run bbox, or that match no roads, are skipped.",
+  "rules": [
+    {
+      "id": "lpnf-nacimiento-fergusson-300ft",
+      "type": "no_camp_buffer",
+      "road": {"name_contains": "Nacimiento-Fergusson", "ref": "22S01"},
+      "distance_m": 91.4,
+      "area_bbox": [-121.5, 35.75, -121.2, 36.0],
+      "source": "https://www.fs.usda.gov/r05/lospadres/alerts/roadside-camping-prohibited-nacimiento-fergusson-road",
+      "note": "No camping within 300 ft of the road for 12 mi east of Hwy 1. Check the alert for current status. Outside the SLO study area, so inert there."
+    }
+  ]
+}

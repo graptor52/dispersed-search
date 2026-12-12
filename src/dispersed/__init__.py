@@ -1,0 +1,1 @@
+"""Dispersed camping spot finder."""

@@ -1,2 +1,28 @@
 # dispersed-search
 
+Find likely dispersed-camping spots: legal public land (USFS/BLM, minus wilderness), flat terrain
+(USGS 3DEP slope), and distance to roads/trails (OpenStreetMap). Proof of concept for the SLO backcountry.
+
+## Run
+
+```sh
+python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
+.venv/bin/python -m dispersed                 # default bbox; downloads are cached in data/cache
+.venv/bin/python -m dispersed --bbox -120.5 35.2 -120.3 35.4 --max-slope 6
+.venv/bin/pytest
+python3 -m http.server 8000                   # then open http://localhost:8000/viewer/
+```
+
+Outputs go to `out/`: `spots.geojson` (one ranked point per flat patch), `patches.geojson`,
+`land.geojson`, `roads.geojson`. The viewer is static, so these files can feed a hosted web app later.
+
+## How it works
+- `land.py` PAD-US open-access USFS/BLM polygons minus wilderness/WSA designations.
+- `terrain.py` 3DEP 10 m DEM, slope %, connected flat patches over a minimum area.
+- `access.py` OSM roads/trails, distance rasters. Access only lowers the score; it never removes a spot.
+- `score.py` weights in `config.py`.
+
+## Caveats
+Candidates only. Check current USFS/BLM orders, fire restrictions and posted signs. OSM roads can be closed or
+private. A 10 m DEM can't resolve patches much under ~300 m², and one large flat area becomes a single spot.
+Roadside-corridor camping rules (e.g. "within X ft of a designated road") are not encoded yet.

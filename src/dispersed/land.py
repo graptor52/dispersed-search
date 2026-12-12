@@ -1,0 +1,117 @@
+"""Legal-land layer from PAD-US (USGS Protected Areas Database)."""
+import json
+import time
+
+import geopandas as gpd
+import requests
+import shapely
+from shapely.geometry import shape
+from shapely.ops import unary_union
+
+from . import cache
+
+PADUS_URL = ("https://services.arcgis.com/v01gqwM5QqNysAAi/arcgis/rest/services/"
+             "Manager_Name/FeatureServer/0/query")
+SMA_URL = ("https://gis.blm.gov/arcgis/rest/services/lands/BLM_Natl_SMA_LimitedScale/"
+           "MapServer/1/query")
+FIELDS = "Mang_Name,Des_Tp,Unit_Nm,Loc_Nm,Pub_Access,GAP_Sts,FeatClass,Own_Type"
+OWNER_CODE = {"USFS": 1, "BLM": 2}
+
+
+def _download(cfg) -> dict:
+    p = cache.path(cfg.cache_dir, "padus", *cfg.bbox, ext="geojson")
+    if p.exists():
+        return json.loads(p.read_text())
+    w, s, e, n = cfg.bbox
+    env = {"xmin": w, "ymin": s, "xmax": e, "ymax": n, "spatialReference": {"wkid": 4326}}
+    feats, offset = [], 0
+    while True:
+        r = requests.get(PADUS_URL, params={
+            "where": "1=1", "geometry": json.dumps(env), "geometryType": "esriGeometryEnvelope",
+            "spatialRel": "esriSpatialRelIntersects", "outFields": FIELDS, "outSR": 4326,
+            "maxAllowableOffset": 0.00003, "resultOffset": offset, "f": "geojson"}, timeout=120)
+        r.raise_for_status()
+        page = r.json()
+        if "error" in page:
+            raise RuntimeError(f"PAD-US error: {page['error']}")
+        feats += page["features"]
+        if not page.get("exceededTransferLimit") and not page.get("properties", {}).get("exceededTransferLimit"):
+            break
+        offset += len(page["features"])
+        if not page["features"]:
+            break
+    out = {"type": "FeatureCollection", "features": feats}
+    p.write_text(json.dumps(out))
+    return out
+
+
+def _download_sma(cfg) -> dict:
+    """BLM Surface Management Agency: who owns the surface (USFS, BLM, ..., UND = non-federal).
+
+    PAD-US's USFS/BLM "fee" polygons are administrative boundaries that include private
+    inholdings, so SMA is used to carve those out. Geometry is simplified (~5 m) because
+    unsimplified responses are huge and the service errors out.
+    """
+    p = cache.path(cfg.cache_dir, "sma", *cfg.bbox, ext="geojson")
+    if p.exists():
+        return json.loads(p.read_text())
+    w, s, e, n = cfg.bbox
+    env = {"xmin": w, "ymin": s, "xmax": e, "ymax": n, "spatialReference": {"wkid": 4326}}
+    last = None
+    for attempt in range(4):
+        r = requests.get(SMA_URL, params={
+            "where": "1=1", "geometry": json.dumps(env), "geometryType": "esriGeometryEnvelope",
+            "spatialRel": "esriSpatialRelIntersects", "outFields": "ADMIN_AGENCY_CODE,ADMIN_UNIT_NAME",
+            "outSR": 4326, "maxAllowableOffset": 0.00005, "f": "geojson"}, timeout=180)
+        last = r
+        if r.ok and r.headers.get("content-type", "").startswith(("application/json", "application/geo+json")):
+            data = r.json()
+            if "features" in data:
+                p.write_text(json.dumps(data))
+                return data
+        time.sleep(5 * (attempt + 1))
+    raise RuntimeError(f"SMA download failed: HTTP {last.status_code} {last.text[:200]}")
+
+
+def build_legal(pad: gpd.GeoDataFrame, sma: gpd.GeoDataFrame, cfg):
+    """Pure combine step. Returns (legal, inholdings), both EPSG:4326.
+
+    legal: PAD-US open USFS/BLM land, minus wilderness-type designations, restricted to
+    surface actually owned by that same agency per SMA (drops private/other inholdings).
+    inholdings: SMA polygons that are not USFS/BLM (private, state, etc.), for display.
+    """
+    pad = pad.copy()
+    # make_valid, not buffer(0): buffer(0) silently drops invalid parts (it erased the
+    # statewide non-federal polygon, which has degenerate components).
+    pad["geometry"] = shapely.make_valid(pad.geometry.to_numpy())
+    sma = sma.assign(geometry=shapely.make_valid(sma.geometry.to_numpy()))
+    excluded = pad[pad["Des_Tp"].isin(cfg.excluded_designations)]
+    cut = unary_union(excluded.geometry) if len(excluded) else None
+    cand = pad[pad["Mang_Name"].isin(cfg.legal_managers)
+               & pad["Pub_Access"].isin(cfg.legal_pub_access)
+               & ~pad["Des_Tp"].isin(cfg.excluded_designations)]
+    rows = []
+    for owner, grp in cand.groupby("Mang_Name"):
+        geom = unary_union(grp.geometry)
+        agency = sma[sma["ADMIN_AGENCY_CODE"] == owner]
+        geom = geom.intersection(unary_union(agency.geometry)) if len(agency) else geom.difference(geom)
+        if cut is not None:
+            geom = geom.difference(cut)
+        if not geom.is_empty:
+            rows.append({"owner": owner, "geometry": geom})
+    legal = gpd.GeoDataFrame(rows, geometry="geometry", crs="EPSG:4326")
+    other = sma[~sma["ADMIN_AGENCY_CODE"].isin(cfg.legal_managers)]
+    inh = gpd.GeoDataFrame({"agency": other["ADMIN_AGENCY_CODE"].to_numpy()},
+                           geometry=other.geometry.to_numpy(), crs="EPSG:4326")
+    return legal, inh
+
+
+def fetch_legal_land(cfg):
+    """Download PAD-US + SMA and combine. Returns (legal, inholdings)."""
+    fc, sma_fc = _download(cfg), _download_sma(cfg)
+    if not fc["features"]:
+        empty = gpd.GeoDataFrame({"owner": [], "geometry": []}, geometry="geometry", crs="EPSG:4326")
+        return empty, gpd.GeoDataFrame({"agency": [], "geometry": []}, geometry="geometry", crs="EPSG:4326")
+    pad = gpd.GeoDataFrame.from_features(fc["features"], crs="EPSG:4326")
+    sma = gpd.GeoDataFrame.from_features(sma_fc["features"], crs="EPSG:4326")
+    return build_legal(pad, sma, cfg)

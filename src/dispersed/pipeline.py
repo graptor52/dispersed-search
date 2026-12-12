@@ -1,0 +1,172 @@
+"""End-to-end run: land + terrain + access -> scored spots (GeoJSON)."""
+import argparse
+import dataclasses
+import json
+import time
+
+import geopandas as gpd
+import numpy as np
+from shapely.geometry import Point, box
+
+from . import access, blocks, canopy, developed, land, rules, terrain, tiles, water
+from .config import Config, for_res
+from .score import access_score, combine, heat_weight, score_stats, terrain_scores
+
+
+def run(cfg: Config) -> dict:
+    t0 = time.time()
+    cfg.out_dir.mkdir(parents=True, exist_ok=True)
+
+    print("Land (PAD-US + ownership)...", flush=True)
+    legal, inholdings = land.fetch_legal_land(cfg)
+    bb = box(*cfg.bbox)
+    legal = legal.clip(bb)  # trim giant polygons
+    inholdings = inholdings.assign(geometry=inholdings.geometry.intersection(bb))
+    inholdings = inholdings[~inholdings.geometry.is_empty]
+
+    print("Roads/trails (OSM)...", flush=True)
+    roads = access.fetch_roads(cfg)
+    print("Water (OSM)...", flush=True)
+    lakes, streams = water.fetch_water(cfg)
+    print("Developed land (OSM)...", flush=True)
+    dev = developed.fetch_developed(cfg)
+    print("Motor vehicle use map (USFS MVUM)...", flush=True)
+    mvum = access.fetch_mvum(cfg)
+    rule_list = rules.load_rules(cfg.rules_path)
+
+    legal_utm = legal.to_crs(cfg.crs)
+    ctx = blocks.Context(legal_utm, roads.to_crs(cfg.crs), lakes.to_crs(cfg.crs),
+                         streams.to_crs(cfg.crs), rule_list, mvum.to_crs(cfg.crs),
+                         developed.to_mask_polygons(dev.to_crs(cfg.crs), cfg.developed_buffer_m))
+
+    grid = terrain.Grid(cfg)
+    wanted = set(terrain.wanted_tiles(grid, legal_utm, cfg.halo_m))
+    halo = int(np.ceil(cfg.halo_m / cfg.cell_m))
+    bc = grid.bc
+    print(f"DEM {cfg.cell_m:g} m: {len(wanted)} of {grid.nx * grid.ny} tiles touch legal land", flush=True)
+
+    terrain.prefetch(cfg, grid, wanted)
+    rows, cell_rows, applied = [], [], set()
+    for k, (i, j) in enumerate(sorted(wanted, key=lambda t: (t[1], t[0])), 1):
+        ts = time.time()
+        row0, col0 = j * bc - halo, i * bc - halo
+        dem = terrain.read_window(cfg, grid, wanted, row0, col0, bc + 2 * halo, bc + 2 * halo)
+        out, app, cells = blocks.process_block(cfg, ctx, dem, grid.window_transform(row0, col0),
+                                        (halo, halo + bc, halo, halo + bc))
+        for c in cells:
+            c["pid"] = len(rows) + c["k"] + 1  # global patch id (ids follow row order)
+        cell_rows += cells
+        rows += out
+        applied.update(app)
+        print(f"  tile {k}/{len(wanted)} ({i},{j}): {len(out)} patches, {time.time() - ts:.0f}s", flush=True)
+    print(f"  rules in effect: {sorted(applied) or 'none'}", flush=True)
+    if cfg.purge_dem:
+        print(f"  purged {terrain.purge_tiles(cfg, grid, wanted)} cached DEM tiles", flush=True)
+    n = len(rows)
+    if n == 0:
+        raise SystemExit("No flat patches found on legal land in this bbox.")
+
+    area = np.array([r["area_m2"] for r in rows])
+    mean_slope = np.array([r["mean_slope_pct"] for r in rows])
+    d_r = np.array([r["dist_road_m"] for r in rows])
+    d_t = np.array([r["dist_trail_m"] for r in rows])
+    d_w = np.array([r["dist_water_m"] for r in rows])
+    finite = lambda a: np.where(np.isfinite(a), np.round(a), np.nan)  # noqa: E731  (NaN -> null)
+
+    # Per-cell scores first: a patch is only as good as its best cell, not its average.
+    pid = np.array([c["pid"] for c in cell_rows])
+    cd_r = np.array([c["dist_road_m"] for c in cell_rows])
+    cd_t = np.array([c["dist_trail_m"] for c in cell_rows])
+    c_terrain = terrain_scores(np.array([c["mean_slope_pct"] for c in cell_rows]), area[pid - 1], cfg)["terrain_score"]
+    c_access = access_score(cd_r, cd_t, cfg)
+    c_score = combine(c_terrain, c_access, cfg)
+    # Roll cells up to patches without hiding falloff: a patch has a typical score (area-weighted
+    # mean over its cells), a best score, and a breakdown of how much of it has near / middling / far
+    # access. Single numbers can't describe "great flat ground that gets remote toward one end".
+    w = np.array([c["cell_m2"] for c in cell_rows])
+    tot = np.bincount(pid, weights=w, minlength=n + 1)
+    typical = np.bincount(pid, weights=w * c_score, minlength=n + 1) / np.maximum(tot, 1)
+    best = np.full(n + 1, -1.0)
+    np.maximum.at(best, pid, c_score)
+    share = lambda m: np.round(100 * np.bincount(pid, weights=w * m, minlength=n + 1) / np.maximum(tot, 1))  # noqa: E731
+    near, far = c_access >= 70, c_access < 40  # ~within 140 m of a road / farther than ~370 m
+    far_m = np.zeros(n + 1)
+    np.maximum.at(far_m, pid, np.where(np.isfinite(cd_r), cd_r, 0))
+    eff_area = np.bincount(pid, weights=w * c_score / 100, minlength=n + 1)  # quality-weighted area
+    tsc = terrain_scores(mean_slope, area, cfg)
+    best_access = access_score(d_r, d_t, cfg)
+
+    spots = gpd.GeoDataFrame({
+        "id": np.arange(1, n + 1), "area_m2": np.round(area), "mean_slope_pct": np.round(mean_slope, 1),
+        "elev_m": np.round([r["elev_m"] for r in rows]), "dist_road_m": finite(d_r),
+        "dist_trail_m": finite(d_t), "dist_water_m": finite(d_w),
+        "road_class": [r["road_class"] for r in rows], "road_status": [r["road_status"] for r in rows],
+        "land_owner": [r["owner"] for r in rows],
+        "score": np.round(typical[1:], 1), "score_best": np.round(best[1:], 1),
+        "acc_near_pct": share(near)[1:], "acc_far_pct": share(far)[1:], "max_dist_road_m": np.round(far_m[1:]),
+        "terrain_score": np.round(tsc["terrain_score"], 1),
+        "flat_score": np.round(tsc["flat_score"], 1), "size_score": np.round(tsc["size_score"], 1),
+        "access_score": np.round(best_access, 1), "heat_weight": np.round(heat_weight(eff_area[1:]), 3),
+    }, geometry=[Point(r["x"], r["y"]) for r in rows], crs=cfg.crs).to_crs(4326)
+    print("Tree canopy (NLCD TCC)...", flush=True)
+    spots["canopy_pct"] = np.round(canopy.sample_canopy(cfg, spots.geometry))
+    spots = spots.sort_values("score", ascending=False)
+    spots["rank"] = np.arange(1, n + 1)
+    patches = gpd.GeoDataFrame({"id": np.arange(1, n + 1)}, geometry=[r["polygon"] for r in rows],
+                               crs=cfg.crs).to_crs(4326)
+    patches = patches.merge(spots.drop(columns="geometry"), on="id")
+
+    # Cells inherit patch fields (so the viewer's filters work on them) plus their own scores.
+    cells = gpd.GeoDataFrame({
+        "id": pid, "cell_m2": np.round([c["cell_m2"] for c in cell_rows]),
+        "cell_slope_pct": np.round([c["mean_slope_pct"] for c in cell_rows], 1),
+        "cell_dist_road_m": finite(cd_r), "cell_dist_trail_m": finite(cd_t),
+        "cell_terrain": np.round(c_terrain, 1), "cell_access": np.round(c_access, 1),
+        "cell_score": np.round(c_score, 1),
+    }, geometry=[c["polygon"] for c in cell_rows], crs=cfg.crs).to_crs(4326)
+    cells = cells.merge(spots[["id", "rank", "score", "score_best", "terrain_score", "access_score", "area_m2", "canopy_pct",
+                               "land_owner", "road_status", "elev_m", "dist_water_m"]], on="id")
+
+    out = cfg.out_dir
+    spots.to_file(out / "spots.geojson", driver="GeoJSON")
+    (out / "patches.geojson").unlink(missing_ok=True)  # superseded by tiles; was tens of MB
+    tiles.write_mvt(patches, out / "tiles", "patches", minzoom=9, maxzoom=15)
+    tiles.write_mvt(cells, out / "tiles", "cells", minzoom=11, maxzoom=15)
+    legal.to_file(out / "land.geojson", driver="GeoJSON")
+    inholdings.to_file(out / "inholdings.geojson", driver="GeoJSON")
+    lakes.to_file(out / "water.geojson", driver="GeoJSON")
+    streams.to_file(out / "streams.geojson", driver="GeoJSON")
+    mvum.to_file(out / "mvum.geojson", driver="GeoJSON")
+    developed.to_mask_polygons(dev.to_crs(cfg.crs), cfg.developed_buffer_m).to_crs(4326).to_file(
+        out / "developed.geojson", driver="GeoJSON")
+    roads.assign(code=roads.code.astype(int)).to_file(out / "roads.geojson", driver="GeoJSON")
+    (out / "meta.json").write_text(json.dumps({
+        "bbox": cfg.bbox, "n_spots": int(n), "n_cells": int(len(cells)), "rules_applied": sorted(applied), **score_stats(c_score, c_terrain),
+        "config": {k: v for k, v in dataclasses.asdict(cfg).items() if k not in ("cache_dir", "out_dir", "rules_path")},
+    }, default=str, indent=1))
+    print(f"Wrote {n} spots to {out} in {time.time() - t0:.0f}s")
+    return {"spots": spots, "patches": patches}
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="dispersed")
+    ap.add_argument("--bbox", type=float, nargs=4, metavar=("W", "S", "E", "N"))
+    ap.add_argument("--res", type=float, default=10.0, help="DEM resolution in metres: 10 (default) or 1")
+    ap.add_argument("--max-slope", type=float)
+    ap.add_argument("--min-patch", type=float, help="minimum patch area in m2")
+    ap.add_argument("--purge-dem", action="store_true", help="delete raw DEM tiles after the run")
+    ap.add_argument("--out", help="output directory (default: out/)")
+    a = ap.parse_args()
+    over = {}
+    if a.bbox:
+        over["bbox"] = tuple(a.bbox)
+    if a.max_slope:
+        over["max_slope_pct"] = a.max_slope
+    if a.min_patch:
+        over["min_patch_m2"] = a.min_patch
+    if a.purge_dem:
+        over["purge_dem"] = True
+    if a.out:
+        from pathlib import Path
+        over["out_dir"] = Path(a.out).resolve()
+    run(for_res(a.res, **over))
