@@ -14,7 +14,7 @@
   #panel input[type=range] { width: 100%; }
   .legend { height: 8px; border-radius: 4px; background: linear-gradient(90deg,#d73027,#fee08b,#1a9850); margin: 6px 0 2px; }
   .legend-labels { display: flex; justify-content: space-between; font-size: 11px; color: #555; }
-  .legend.heat { background: linear-gradient(90deg,#fee08b66,#fee08b,#a6d96a,#1a9850); margin-top: 8px; }
+  .legend.heat { background: linear-gradient(90deg,#e3efc0,#b4d98c,#6db35b,#1a7a3a); margin-top: 8px; }
   small { color: #666; }
   #showall { font-size: 12px; margin-left: 4px; }
   .maplibregl-popup-content table td { padding: 1px 6px 1px 0; }
@@ -31,7 +31,7 @@
     <label><input type="radio" name="mode" value="terrain"> terrain only (flat + size)</label>
     <label><input type="radio" name="mode" value="access"> road/trail access only</label></div>
   <label>Max tree canopy: <b id="canopyv">100</b>%<input id="canopy" type="range" min="0" max="100" step="5" value="100"></label>
-  <label><input id="patches" type="checkbox" checked> flat patches &amp; heatmap</label>
+  <label><input id="patches" type="checkbox" checked> flat patches &amp; overview squares</label>
   <label><input id="land" type="checkbox" checked> public land (USFS/BLM)</label>
   <label><input id="roads" type="checkbox" checked> roads &amp; trails</label>
   <label><input id="mvum" type="checkbox" checked> Forest Service MVUM routes</label>
@@ -42,7 +42,7 @@
   <div class="legend"></div>
   <div class="legend-labels"><span id="legl">low combined score</span><span>high</span></div>
   <div class="legend heat"></div>
-  <div class="legend-labels"><span>sparse</span><span>zoomed out: good flat land</span></div>
+  <div class="legend-labels"><span>&lt;0.5 ha</span><span>10+ ha good ground per 600 m square</span></div>
   <small id="count"></small>
   <small><br>Candidates only: check current USFS/BLM orders, fire restrictions and signs. OSM roads may be closed or private.</small>
 </div>
@@ -61,6 +61,14 @@ const MODES = {
 let mode = 'combined';
 const rampExpr = (prop, [a, b, c]) => ['interpolate', ['linear'], ['get', prop], a, '#d73027', b, '#fee08b', c, '#1a9850'];
 let meta, spots, scoreMax = 100;
+// Hectares of good ground per bin. Bins carry c|t|a (combined, terrain, access) + threshold, e.g. c60 = ha of cells scoring >= 60.
+const BIN_TH = [0, 40, 50, 60, 70, 80, 90], BIN_STEPS = [0.5, 2, 5, 10], BIN_COLORS = ['#e3efc0', '#b4d98c', '#6db35b', '#1a7a3a'];
+function binColor() {
+  const tag = { combined: 'c', terrain: 't', access: 'a' }[mode];
+  const min = +document.getElementById('min').value;
+  const th = BIN_TH.filter(t => t <= min).pop();
+  return ['step', ['get', tag + th], 'rgba(0,0,0,0)', ...BIN_STEPS.flatMap((v, i) => [v, BIN_COLORS[i]])];
+}
 
 const map = new maplibregl.Map({
   container: 'map', hash: true,
@@ -101,13 +109,12 @@ map.on('load', async () => {
     'line-color': '#ef6c00', 'line-opacity': 0.85, 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.5, 15, 4] } });
   map.addLayer({ id: 'water', type: 'fill', source: 'water', paint: { 'fill-color': '#1e88e5', 'fill-opacity': 0.45 } });
   map.addLayer({ id: 'streams', type: 'line', source: 'streams', paint: { 'line-color': '#1e88e5', 'line-width': 1.4 } });
-  // Low zoom: density heatmap of good flat land. Fades out as cells fade in.
-  map.addLayer({ id: 'heat', type: 'heatmap', source: 'spots', maxzoom: 13, paint: {
-    'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 8, 10, 12, 40],
-    'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 8, 0.6, 12, 1.4],
-    'heatmap-opacity': ['interpolate', ['linear'], ['zoom'], 10, 0.85, 12, 0],
-    'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'], 0, 'rgba(254,224,139,0)',
-      0.15, 'rgba(254,224,139,0.5)', 0.4, '#fee08b', 0.7, '#a6d96a', 1, '#1a9850'] } });
+  // Low zoom: 600 m squares shaded by hectares of good ground (cells at or above the slider's score). Fades out as patches fade in.
+  map.addSource('bins', { type: 'geojson', data: base + 'bins.geojson' });
+  map.addLayer({ id: 'bins', type: 'fill', source: 'bins', maxzoom: 13, paint: {
+    'fill-color': binColor(),
+    'fill-opacity': ['interpolate', ['linear'], ['zoom'], 9, 0.8, 11.5, 0.7, 12.8, 0],
+    'fill-outline-color': 'rgba(0,0,0,0)' } });
   // High zoom: the flat patches themselves (cells), colored by score.
   map.addLayer({ id: 'patches', type: 'fill', source: 'patches', 'source-layer': 'patches', minzoom: 10.5, maxzoom: 12.5, paint: {
     'fill-color': rampExpr('score', MODES.combined.ramp),
@@ -161,12 +168,9 @@ function applyFilter() {
   const canOk = maxCan >= 100 ? [] : [['any', ['!', ['has', 'canopy_pct']], ['<=', ['get', 'canopy_pct'], maxCan]]];
   const common = [['>=', ['get', 'area_m2'], area], ...canOk];
   const fPatch = ['all', ['>=', ['get', M.pf], min], ...common];
-  map.setFilter('patches', fPatch); map.setFilter('heat', fPatch);
+  map.setFilter('patches', fPatch);
   map.setFilter('cells', ['all', ['>=', ['get', M.cell], min], ...common]);
-  // Heat weight: patch size factor x how far above the cutoff the patch's best value is.
-  const hi = Math.max(meta['score_max'], min + 1);
-  map.setPaintProperty('heat', 'heatmap-weight', ['*', ['get', 'heat_weight'],
-    ['interpolate', ['linear'], ['get', M.pf], min, 0.3, hi, 1]]);
+  map.setPaintProperty('bins', 'fill-color', binColor());
   const n = spots.features.filter(x => x.properties[M.pf] >= min && x.properties.area_m2 >= area
     && (maxCan >= 100 || x.properties.canopy_pct == null || x.properties.canopy_pct <= maxCan)).length;
   document.getElementById('count').textContent = `Showing ${n} of ${spots.features.length} candidate patches (a patch counts if any of its cells passes)`;
@@ -190,7 +194,7 @@ document.getElementById('showall').onclick = e => {
 };
 const toggle = (id, layers) => document.getElementById(id).onchange = e =>
   layers.forEach(l => map.setLayoutProperty(l, 'visibility', e.target.checked ? 'visible' : 'none'));
-document.getElementById('patches').onchange = e => { const v = e.target.checked ? 'visible' : 'none'; for (const l of ['heat', 'patches', 'cells']) map.setLayoutProperty(l, 'visibility', v); }; toggle('land', ['land', 'land-line']); toggle('roads', ['roads', 'trails']); toggle('water', ['water', 'streams']); toggle('mvum', ['mvum']); toggle('inh', ['inh', 'inh-line']); toggle('dev', ['dev']);
+document.getElementById('patches').onchange = e => { const v = e.target.checked ? 'visible' : 'none'; for (const l of ['bins', 'patches', 'cells']) map.setLayoutProperty(l, 'visibility', v); }; toggle('land', ['land', 'land-line']); toggle('roads', ['roads', 'trails']); toggle('water', ['water', 'streams']); toggle('mvum', ['mvum']); toggle('inh', ['inh', 'inh-line']); toggle('dev', ['dev']);
 document.getElementById('sat').onchange = e => map.setLayoutProperty('sat', 'visibility', e.target.checked ? 'visible' : 'none');
 </script>
 </body>
