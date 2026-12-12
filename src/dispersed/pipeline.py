@@ -2,7 +2,9 @@
 import argparse
 import dataclasses
 import json
+import multiprocessing.util
 import time
+from concurrent.futures import ProcessPoolExecutor
 
 import geopandas as gpd
 import numpy as np
@@ -12,6 +14,26 @@ from shapely.geometry import Point, box
 from . import access, bins, blocks, canopy, developed, land, rules, terrain, tiles, water
 from .config import Config, for_res
 from .score import access_score, combine, heat_weight, score_stats, terrain_scores
+
+
+_W = {}
+
+
+def _init_worker(cfg, ctx_args, grid, wanted, halo):
+    """Per worker process: its own copy of the vector data (and nearest-feature indexes) and its own elevation source."""
+    _W.update(cfg=cfg, ctx=blocks.Context(*ctx_args), grid=grid, halo=halo,
+              source=terrain.make_source(cfg, grid, wanted, prefetch_tiles=False))
+    # close remote files before the interpreter tears down (otherwise every worker prints "Error in sys.excepthook")
+    multiprocessing.util.Finalize(None, _W["source"].close, exitpriority=10)
+
+
+def _tile_task(ij):
+    i, j = ij
+    cfg, grid, halo = _W["cfg"], _W["grid"], _W["halo"]
+    bc = grid.bc
+    row0, col0, n = j * bc - halo, i * bc - halo, bc + 2 * halo
+    dem = _W["source"].window(row0, col0, n, n)
+    return blocks.process_block(cfg, _W["ctx"], dem, grid.window_transform(row0, col0), (halo, halo + bc, halo, halo + bc))
 
 
 def run(cfg: Config) -> dict:
@@ -37,32 +59,29 @@ def run(cfg: Config) -> dict:
     rule_list = rules.load_rules(cfg.rules_path)
 
     legal_utm = legal.to_crs(cfg.crs)
-    ctx = blocks.Context(legal_utm, roads.to_crs(cfg.crs), lakes.to_crs(cfg.crs),
-                         streams.to_crs(cfg.crs), rule_list, mvum.to_crs(cfg.crs),
-                         developed.to_mask_polygons(dev.to_crs(cfg.crs), cfg.developed_buffer_m))
-
     grid = terrain.Grid(cfg)
     wanted = set(terrain.wanted_tiles(grid, legal_utm, cfg.halo_m))
     halo = int(np.ceil(cfg.halo_m / cfg.cell_m))
     bc = grid.bc
     print(f"DEM {cfg.cell_m:g} m: {len(wanted)} of {grid.nx * grid.ny} tiles touch legal land", flush=True)
 
-    source = terrain.make_source(cfg, grid, wanted)
-    rows, cell_rows, applied = [], [], set()
+    terrain.make_source(cfg, grid, wanted)  # in the parent: downloads tiles / looks up the 1 m products once, before the workers start
     order = sorted(wanted, key=lambda t: (t[1], t[0]))
-    wins = [(j * bc - halo, i * bc - halo, bc + 2 * halo, bc + 2 * halo) for i, j in order]
+    ctx_args = (legal_utm, roads.to_crs(cfg.crs), lakes.to_crs(cfg.crs), streams.to_crs(cfg.crs), rule_list,
+                mvum.to_crs(cfg.crs), developed.to_mask_polygons(dev.to_crs(cfg.crs), cfg.developed_buffer_m))
+    rows, cell_rows, applied = [], [], set()
     ts = time.time()
-    for k, ((i, j), dem) in enumerate(zip(order, source.stream(wins, workers=cfg.dem_workers)), 1):
-        row0, col0 = j * bc - halo, i * bc - halo
-        out, app, cells = blocks.process_block(cfg, ctx, dem, grid.window_transform(row0, col0),
-                                        (halo, halo + bc, halo, halo + bc))
-        for c in cells:
-            c["pid"] = len(rows) + c["k"] + 1  # global patch id (ids follow row order)
-        cell_rows += cells
-        rows += out
-        applied.update(app)
-        print(f"  tile {k}/{len(wanted)} ({i},{j}): {len(out)} patches, {time.time() - ts:.0f}s", flush=True)
-        ts = time.time()
+    # Tiles are independent (a tile owns the patches whose top-left cell is inside it), so they run in parallel;
+    # results come back in tile order, which keeps patch ids identical to a serial run.
+    with ProcessPoolExecutor(max(1, cfg.workers), initializer=_init_worker, initargs=(cfg, ctx_args, grid, wanted, halo)) as ex:
+        for k, ((i, j), (out, app, cells)) in enumerate(zip(order, ex.map(_tile_task, order, chunksize=1)), 1):
+            for c in cells:
+                c["pid"] = len(rows) + c["k"] + 1  # global patch id (ids follow row order)
+            cell_rows += cells
+            rows += out
+            applied.update(app)
+            print(f"  tile {k}/{len(wanted)} ({i},{j}): {len(out)} patches, {time.time() - ts:.0f}s", flush=True)
+            ts = time.time()
     print(f"  rules in effect: {sorted(applied) or 'none'}", flush=True)
     if cfg.purge_dem:
         print(f"  purged {terrain.purge_tiles(cfg, grid, wanted)} cached DEM tiles", flush=True)
@@ -164,6 +183,8 @@ def main():
     ap.add_argument("--max-slope", type=float)
     ap.add_argument("--min-patch", type=float, help="minimum patch area in m2")
     ap.add_argument("--purge-dem", action="store_true", help="delete raw DEM tiles after the run")
+    ap.add_argument("--no-dem-cache", action="store_true", help="do not keep 1 m elevation windows on disk")
+    ap.add_argument("--workers", type=int, help="tile-processing processes (default: cores minus 2)")
     ap.add_argument("--dem-source", choices=["cog", "service"], help="1 m elevation: COGs on S3 (default, fast) or the 3DEP image service")
     ap.add_argument("--out", help="output directory (default: out/)")
     a = ap.parse_args()
@@ -174,6 +195,10 @@ def main():
         over["max_slope_pct"] = a.max_slope
     if a.min_patch:
         over["min_patch_m2"] = a.min_patch
+    if a.no_dem_cache:
+        over["dem_cache"] = False
+    if a.workers:
+        over["workers"] = a.workers
     if a.dem_source:
         over["dem_source"] = a.dem_source
     if a.purge_dem:

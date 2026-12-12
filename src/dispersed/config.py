@@ -1,4 +1,5 @@
 """All tunable knobs in one place."""
+import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -36,7 +37,8 @@ class Config:
     block_cells: int = 2000  # processing block / DEM tile size in cells
     dem_source: str = "cog"  # "cog": 1 m COGs on S3 (fast, no raw cache); "service": 3DEP ImageServer tiles (cached on disk)
     osm_pbf: Path = field(default_factory=lambda: ROOT / "data" / "osm" / "socal.osm.pbf")  # local extract; if missing, Overpass is used
-    dem_workers: int = 8  # concurrent window reads
+    dem_cache: bool = True  # keep each 1 m elevation window on disk (~10 MB per 2 km tile) so reruns skip the download
+    workers: int = field(default_factory=lambda: max(1, (os.cpu_count() or 2) - 2))  # tile-processing processes
     purge_dem: bool = False  # delete raw DEM tiles after the run (saves GBs; re-run re-downloads)
     halo_m: float = 300.0  # overlap read around each block so slope/opening are valid at seams
 
