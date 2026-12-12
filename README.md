@@ -17,7 +17,7 @@ Outputs go to `out/`: `spots.geojson` (one ranked point per flat patch), `patche
 `land.geojson`, `roads.geojson`. The viewer is static, so these files can feed a hosted web app later.
 
 ## How it works
-- `land.py` PAD-US open-access USFS/BLM polygons minus wilderness/WSA designations.
+- `land.py` PAD-US open-access USFS/BLM polygons plus wilderness/WSA (labelled, on foot only).
 - `terrain.py` 3DEP 10 m DEM, slope %, connected flat patches over a minimum area.
 - `access.py` OSM roads/trails, distance rasters. Access only lowers the score; it never removes a spot.
 - `score.py` weights in `config.py`.
