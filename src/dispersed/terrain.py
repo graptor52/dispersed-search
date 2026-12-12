@@ -179,9 +179,10 @@ def open_mask(mask: np.ndarray, radius_m: float, cell_m: float) -> np.ndarray:
 class TileSource:
     """DEM windows from the 3DEP ImageServer, via 2 km tiles cached on disk (used for coarser resolutions or as a fallback)."""
 
-    def __init__(self, cfg, grid, wanted):
+    def __init__(self, cfg, grid, wanted, prefetch_tiles=True):
         self.cfg, self.grid, self.wanted = cfg, grid, set(wanted)
-        prefetch(cfg, grid, self.wanted)
+        if prefetch_tiles:
+            prefetch(cfg, grid, self.wanted)
 
     def window(self, row0, col0, nrows, ncols):
         return read_window(self.cfg, self.grid, self.wanted, row0, col0, nrows, ncols)
@@ -190,10 +191,14 @@ class TileSource:
         for w in windows:
             yield self.window(*w)
 
+    def close(self):
+        pass
 
-def make_source(cfg, grid, wanted):
-    """1 m runs read the COGs directly (~10x faster than the image service); other resolutions use the service."""
+
+def make_source(cfg, grid, wanted, prefetch_tiles=True):
+    """1 m runs read the COGs directly (~10x faster than the image service); other resolutions use the service.
+    prefetch_tiles=False is for worker processes, which find the tiles the parent already downloaded."""
     if cfg.dem_source == "cog" and cfg.cell_m == 1.0:
         from .dem import CogSource
         return CogSource(cfg, grid)
-    return TileSource(cfg, grid, wanted)
+    return TileSource(cfg, grid, wanted, prefetch_tiles)

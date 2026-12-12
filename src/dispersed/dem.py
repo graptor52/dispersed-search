@@ -12,6 +12,7 @@ Pieces:
     WarpedVRT with nearest-neighbour resampling.
 """
 import json
+import os
 import re
 import threading
 import time
@@ -156,7 +157,41 @@ class CogSource:
         a[a < NODATA_BELOW] = np.nan
         return a
 
+    def close(self):
+        """Close this thread's open datasets (called when a worker process exits, before interpreter teardown)."""
+        for ds in getattr(self._local, "ds", {}).values():
+            ds.close()
+        self._local.ds = OrderedDict()
+
+    def _cache_file(self, row0, col0, nrows, ncols):
+        g = self.grid
+        return cache.path(self.cfg.cache_dir, "dem1m", self.cfg.crs, g.cell, round(g.x0 + col0 * g.cell),
+                          round(g.ytop - row0 * g.cell), nrows, ncols, ext="tif")
+
     def window(self, row0, col0, nrows, ncols) -> np.ndarray:
+        """DEM window, from the disk cache when present (keyed by absolute position, so any run can reuse it)."""
+        if not self.cfg.dem_cache:
+            return self._assemble(row0, col0, nrows, ncols)
+        f = self._cache_file(row0, col0, nrows, ncols)
+        if f.exists():
+            try:
+                with rasterio.open(f) as ds:
+                    a = ds.read(1)
+                a[a < NODATA_BELOW] = np.nan
+                return a
+            except Exception:  # a torn or corrupt file: fall through and rebuild it
+                f.unlink(missing_ok=True)
+        a = self._assemble(row0, col0, nrows, ncols)
+        tmp = f.with_name(f.name + f".{os.getpid()}.part")
+        g = self.grid
+        with rasterio.open(tmp, "w", driver="GTiff", width=ncols, height=nrows, count=1, dtype="float32", nodata=-999999.0,
+                           transform=from_origin(g.x0 + col0 * g.cell, g.ytop - row0 * g.cell, g.cell, g.cell),
+                           crs=self.cfg.crs, compress="deflate", predictor=3, tiled=True, blockxsize=256, blockysize=256) as ds:
+            ds.write(np.where(np.isnan(a), -999999.0, a).astype("float32"), 1)
+        os.replace(tmp, f)
+        return a
+
+    def _assemble(self, row0, col0, nrows, ncols) -> np.ndarray:
         g, cell = self.grid, self.grid.cell
         xmin, ymax = g.x0 + col0 * cell, g.ytop - row0 * cell
         xmax, ymin = xmin + ncols * cell, ymax - nrows * cell
