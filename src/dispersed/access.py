@@ -175,15 +175,23 @@ def fetch_mvum(cfg) -> gpd.GeoDataFrame:
         env = {"xmin": w, "ymin": s, "xmax": e, "ymax": n, "spatialReference": {"wkid": 4326}}
         feats = []
         for layer, kind in ((1, "road"), (2, "trail")):
-            for attempt in range(4):
-                r = requests.get(MVUM_URL.format(layer=layer), params={
-                    "where": "1=1", "geometry": json.dumps(env), "geometryType": "esriGeometryEnvelope",
-                    "spatialRel": "esriSpatialRelIntersects", "outFields": MVUM_FIELDS, "outSR": 4326,
-                    "f": "geojson"}, timeout=120)
-                if r.ok and "features" in r.json():
-                    break
-                time.sleep(3 * (attempt + 1))
-            r.raise_for_status()
+            r = None
+            for attempt in range(6):
+                try:
+                    r = requests.get(MVUM_URL.format(layer=layer), params={
+                        "where": "1=1", "geometry": json.dumps(env), "geometryType": "esriGeometryEnvelope",
+                        # (no spatialRel: intersects is the default, and the server now fails when it is sent explicitly)
+                        "outFields": MVUM_FIELDS, "outSR": 4326,
+                        "f": "geojson"}, timeout=120)
+                    if r.ok and "features" in r.json():
+                        break
+                except (requests.RequestException, ValueError):
+                    r = None
+                time.sleep(5 * (attempt + 1))
+            if r is None or not r.ok or "features" not in r.json():
+                # Not skipped silently: without it every Forest Service road would read "not on the MVUM".
+                raise SystemExit("The Forest Service motor-vehicle-use-map service (apps.fs.usda.gov) is not responding. "
+                                 "Nothing is lost; run the same command again in a few minutes.")
             for f in r.json()["features"]:
                 f["properties"]["kind"] = kind
                 feats.append(f)

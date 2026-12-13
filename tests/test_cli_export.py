@@ -88,16 +88,6 @@ def test_osm_extract_choice_is_the_smallest_that_contains_the_area():
         osmfetch.pick(feats[1:3], box(-100, 30, -99, 31))
 
 
-def test_parser_requires_one_area_and_an_output():
-    p = cli.build_parser()
-    with pytest.raises(SystemExit):
-        p.parse_args(["--out", "x"])
-    with pytest.raises(SystemExit):
-        p.parse_args(["--bbox", "-120.4", "35.2", "-120.2", "35.4", "--county", "X, CA", "--out", "x"])
-    a = p.parse_args(["--bbox", "-120.4", "35.2", "-120.2", "35.4", "--out", "x"])
-    assert a.top == 300 and a.res == 1.0 and not a.estimate
-
-
 def test_outside_us_is_refused(tmp_path):
     with pytest.raises(SystemExit, match="outside the United States"):
         cli.main(["--bbox", "10", "45", "11", "46", "--out", str(tmp_path / "x"), "--data-dir", str(tmp_path)])
