@@ -13,9 +13,24 @@ export const MODES = {
 };
 export const state = { mode: "combined", min: 0, area: 300, canopy: 100, sat: false, wild: false }; // area/canopy stay at defaults in the demo
 export const GROUPS = {
-  flat: ["bins", "patches", "cells"], land: ["land", "land-line"], excl: ["inh", "inh-line", "dev"],
-  roads: ["roads", "trails"], mvum: ["mvum"], wild: ["wild-bins", "wild-patches", "wild-cells"],
+  flat: ["bins", "patches", "cells"], land: ["land", "land-casing", "land-line"], excl: ["inh", "inh-line", "dev"],
+  roads: ["roads", "trails"], mvum: ["mvum"], water: ["water", "streams"], wild: ["wild-bins", "wild-patches", "wild-cells"],
 };
+const LAND_W = { line: 2.2, casing: 5 };
+// The public-land outline "builds in": start thin and clear, then ease to full width and opacity (paint transitions).
+export function buildIn(map, ms = 1800) {
+  const set = (l, k, v) => map.setPaintProperty(l, k, v);
+  const target = { "land": ["fill-opacity", 0.08], "land-casing": ["line-opacity", 0.85], "land-line": ["line-opacity", 1] };
+  for (const [l, [k]] of Object.entries(target)) { set(l, `${k}-transition`, { duration: 0, delay: 0 }); set(l, k, 0); }
+  set("land-line", "line-width-transition", { duration: 0, delay: 0 }); set("land-line", "line-width", 0.5);
+  set("land-casing", "line-width-transition", { duration: 0, delay: 0 }); set("land-casing", "line-width", 1);
+  for (const g of GROUPS.land) map.setLayoutProperty(g, "visibility", "visible");
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    for (const [l, [k, v]] of Object.entries(target)) { set(l, `${k}-transition`, { duration: ms, delay: 0 }); set(l, k, v); }
+    set("land-line", "line-width-transition", { duration: ms, delay: 0 }); set("land-line", "line-width", LAND_W.line);
+    set("land-casing", "line-width-transition", { duration: ms, delay: 0 }); set("land-casing", "line-width", LAND_W.casing);
+  }));
+}
 export const defaultMin = (meta) => Math.round(state.mode === "terrain" ? meta.terrain_p60 : state.mode === "access" ? 0 : meta.score_p60);
 
 // One 4-stop ramp over the useful range (patches below ~40 are filtered out anyway), so the colors spread out.
@@ -31,13 +46,19 @@ export function addLayers(map, meta, spots, base) {
   map.addSource("cells", { type: "vector", minzoom: 13, maxzoom: 14, tiles: [tiles("cells")] });
   map.addSource("roads", { type: "vector", minzoom: 8, maxzoom: 13, tiles: [tiles("roads")] });
   map.addSource("developed", { type: "vector", minzoom: 9, maxzoom: 13, tiles: [tiles("developed")] });
+  map.addSource("streams", { type: "vector", minzoom: 8, maxzoom: 13, tiles: [tiles("streams")] });
+  map.addSource("water", { type: "vector", minzoom: 8, maxzoom: 13, tiles: [tiles("water")] });
   map.addSource("focus", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   const L = (l) => map.addLayer(l);
   L({ id: "land", type: "fill", source: "land", paint: {} });
-  L({ id: "land-line", type: "line", source: "land", paint: { "line-width": 1.5 } });
+  // A light casing under the colored line keeps the boundary readable on both the busy topo and the satellite basemap.
+  L({ id: "land-casing", type: "line", source: "land", layout: { "line-join": "round" }, paint: {} });
+  L({ id: "land-line", type: "line", source: "land", layout: { "line-join": "round" }, paint: {} });
   L({ id: "inh", type: "fill", source: "inholdings", paint: {} });
   L({ id: "inh-line", type: "line", source: "inholdings", paint: { "line-width": 1, "line-dasharray": [3, 2] } });
   L({ id: "dev", type: "fill", source: "developed", "source-layer": "developed", paint: {} });
+  L({ id: "water", type: "fill", source: "water", "source-layer": "water", paint: {} });
+  L({ id: "streams", type: "line", source: "streams", "source-layer": "streams", paint: { "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1, 15, 2.2] } });
   L({ id: "roads", type: "line", source: "roads", "source-layer": "roads", filter: ["!=", ["get", "code"], 3], paint: { "line-width": 1.2 } });
   L({ id: "trails", type: "line", source: "roads", "source-layer": "roads", filter: ["==", ["get", "code"], 3], paint: { "line-width": 1.2, "line-dasharray": [2, 2] } });
   L({ id: "mvum", type: "line", source: "mvum", paint: { "line-opacity": 0.85, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 1.5, 15, 4] } });
@@ -69,7 +90,9 @@ export function paintTheme(map) {
   P("wild-cells", "fill-color", ramp(T.cell, T.ramp, T.pal)); P("wild-patches", "fill-color", ramp(T.patch, T.ramp, T.pal));
   P("wild-patches", "fill-outline-color", tok("--m-wild")); P("wild-cells", "fill-outline-color", rgba(tok("--m-wild"), 0.3));
   P("cells", "fill-outline-color", rgba(tok("--ink"), 0.08));
-  P("land", "fill-color", tok("--m-land")); P("land", "fill-opacity", 0.08); P("land-line", "line-color", tok("--m-land"));
+  P("land", "fill-color", tok("--m-land")); P("land", "fill-opacity", 0.08); P("land-line", "line-color", tok("--m-land")); P("land-line", "line-width", LAND_W.line); P("land-line", "line-opacity", 1);
+  P("land-casing", "line-color", tok("--surface")); P("land-casing", "line-width", LAND_W.casing); P("land-casing", "line-opacity", 0.85);
+  P("water", "fill-color", tok("--m-water")); P("water", "fill-opacity", 0.55); P("streams", "line-color", tok("--m-water"));
   P("inh", "fill-color", tok("--m-excl")); P("inh", "fill-opacity", 0.28); P("inh-line", "line-color", tok("--m-excl"));
   P("dev", "fill-color", tok("--m-dev")); P("dev", "fill-opacity", 0.4);
   P("roads", "line-color", tok("--m-road")); P("trails", "line-color", tok("--m-trail")); P("mvum", "line-color", tok("--m-mvum"));

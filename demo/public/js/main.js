@@ -1,15 +1,15 @@
 import { SNAPSHOT, PAD } from "./config.js";
 import { initTheme, isDark } from "./theme.js";
 import { sourceDef, paintBase, credit, MAX_ZOOM } from "./basemap.js";
-import { MODES, state, GROUPS, addLayers, paintTheme, applyFilter, setVisible, defaultMin } from "./layers.js";
-import { bindPopups } from "./popup.js";
+import { MODES, state, GROUPS, addLayers, paintTheme, applyFilter, setVisible, defaultMin, buildIn } from "./layers.js";
+import { bindPopups, popupNear } from "./popup.js";
 import { STEPS } from "./tour.js";
 
 const $ = (id) => document.getElementById(id);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let map, meta, spots, step = 0, ready = false;
 // Explore has its own state, independent of how far the tour got: flat patches always on plus these layers.
-const explore = { mode: "combined", min: null, layers: { land: true, excl: false, roads: false, mvum: false, wild: false } };
+const explore = { mode: "combined", min: null, layers: { land: true, excl: false, roads: false, mvum: false, water: false, wild: false } };
 
 // The map is full bleed and the cards float above it, so the "free" part of the view is what the camera should center on.
 const wide = () => matchMedia("(min-width: 900px)").matches;
@@ -29,6 +29,7 @@ async function boot() {
     minZoom: 9, maxZoom: MAX_ZOOM, pitchWithRotate: false, dragRotate: false,
     style: { version: 8, sources: { base: sourceDef(state.sat) }, layers: [{ id: "base", type: "raster", source: "base" }] } });
   map.touchZoomRotate.disableRotation();
+  map.setMinZoom(Math.max(9, map.getZoom() - 0.4)); // the area is small on purpose: do not zoom out past it
   // Keep the study area in reach: after a DRAG (never after a zoom, which would cancel the gesture and block zooming)
   // ease the center back inside the padded box if it was dragged out.
   map.on("dragend", () => {
@@ -48,7 +49,7 @@ async function boot() {
     map.on("mouseleave", "bins", () => (map.getCanvas().style.cursor = ""));
     map.on("zoom", syncLegend); syncLegend();
     ready = true;
-    syncControls(); refilter(); showStep(0, { jump: true });
+    syncControls(); refilter(); showStep(0);
     document.body.dataset.ready = "1";
   });
 }
@@ -77,9 +78,18 @@ function syncControls() {
 }
 
 // --- tour -------------------------------------------------------------------------------------------------------
+let run = 0, timers = [];
+const later = (fn, ms) => { const id = setTimeout(fn, ms); timers.push(id); };
+// Resolve when the map has finished moving and loading (or after `max` ms), then run fn. Dropped if the user has moved on.
+function whenSettled(token, fn, max = 3000) {
+  let done = false;
+  const go = () => { if (done || token !== run) return; done = true; fn(); };
+  map.once("idle", go); later(go, max);
+}
 function showStep(i, { jump = false } = {}) {
   step = Math.max(0, Math.min(STEPS.length - 1, i));
-  const S = STEPS[step];
+  const S = STEPS[step], token = ++run;
+  timers.forEach(clearTimeout); timers = [];
   $("step-no").textContent = `${String(step + 1).padStart(2, "0")} / ${String(STEPS.length).padStart(2, "0")}`;
   $("step-title").textContent = S.title; $("step-body").textContent = S.body;
   $("step-note").textContent = S.note || ""; $("step-note").hidden = !S.note;
@@ -88,15 +98,27 @@ function showStep(i, { jump = false } = {}) {
   [...$("dots").children].forEach((b, k) => { b.className = k < step ? "done" : ""; k === step ? b.setAttribute("aria-current", "step") : b.removeAttribute("aria-current"); });
   if (!ready) return;
   document.querySelectorAll(".maplibregl-popup").forEach((p) => p.remove());
-  applyLayers(S.layers);
+  // Groups that "build in" wait for the camera, unless they are already showing (e.g. coming back from the next step).
+  const hold = (S.reveal || []).filter((g) => map.getLayoutProperty(GROUPS[g][0], "visibility") !== "visible");
+  applyLayers(S.layers.filter((g) => !hold.includes(g)));
+  if (S.sat !== undefined && S.sat !== state.sat) { state.sat = S.sat; setBase(); }
   setMode(S.mode); if (S.min !== undefined) { state.min = S.min; syncControls(); refilter(); }
   map.getSource("focus").setData({ type: "FeatureCollection", features: S.focus ? [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: S.focus } }] : [] });
-  const cam = { ...S.camera, padding: pad(), duration: jump || reduced ? 0 : 2400, essential: false };
-  jump || reduced ? map.jumpTo(cam) : map.flyTo(cam);
+  const still = jump || reduced, opts = { padding: pad(), duration: still ? 0 : 2400, essential: false };
+  if (S.camera.bounds) map.fitBounds(S.camera.bounds, opts);
+  else still ? map.jumpTo({ ...S.camera, ...opts }) : map.flyTo({ ...S.camera, ...opts });
+  // After the camera arrives: build in held groups, open the short popup.
+  whenSettled(token, () => {
+    for (const g of hold) { if (g === "land") buildIn(map, reduced ? 0 : 1800); else setVisible(map, g, true); syncCheck(g, true); }
+    if (S.popup) later(() => { if (token === run) popupNear(map, S.popup.at, S.popup.layers); }, hold.length ? 700 : 150);
+  }, still ? 400 : 5000);
+  // Second phase (after the basemap has swapped and its tiles are in): turn these layers on, the rest off.
+  if (S.then) later(() => whenSettled(token, () => later(() => { if (token === run) applyLayers(S.then.layers); }, 500), 3500), reduced ? 0 : 2500);
 }
+const syncCheck = (g, on) => { const cb = document.querySelector(`input[data-layer=${g}]`); if (cb) cb.checked = on; };
 function applyLayers(on) {
-  for (const g of Object.keys(GROUPS)) { setVisible(map, g, on.includes(g));
-    const cb = document.querySelector(`input[data-layer=${g}]`); if (cb) cb.checked = on.includes(g); }
+  for (const g of Object.keys(GROUPS)) { setVisible(map, g, on.includes(g)); syncCheck(g, on.includes(g)); }
+  $("legend").hidden = !on.includes("flat"); // nothing colored yet, nothing to explain
 }
 function enterExplore() {
   applyLayers(["flat", ...Object.keys(explore.layers).filter((g) => explore.layers[g])]);
@@ -104,7 +126,7 @@ function enterExplore() {
   paintTheme(map); syncControls(); refilter();
 }
 function tab(which) {
-  map.stop();
+  map.stop(); run++; timers.forEach(clearTimeout); timers = [];
   for (const t of ["tour", "explore"]) { $(`tab-${t}`).setAttribute("aria-selected", String(t === which)); $(`pane-${t}`).hidden = t !== which; }
   if (which === "explore") { map.getSource("focus").setData({ type: "FeatureCollection", features: [] }); enterExplore(); }
 }

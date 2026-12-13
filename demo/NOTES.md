@@ -1,11 +1,12 @@
 # Demo notes
 
 ## What it is
-A 7-step guided tour over a frozen SLO run (1 m 3DEP lidar DEM, 8% slope limit, per-cell combined score), then free explore (color mode, score/area/canopy filters, layer toggles, map/satellite). The study area is all eligible public land in SLO County (BLM and Forest Service, wilderness included as an optional layer); the map is kept near `meta.bbox`.
+A 7-step guided tour over a frozen SLO run (1 m 3DEP lidar DEM, 8% slope limit, per-cell combined score), then free explore (color mode, score/area/canopy filters, layer toggles, map/satellite). The explorable area is deliberately small: a 28 x 23 km box around Machesna Mountain Wilderness and the tour stops (`DEMO_BBOX` in `tools/freeze_demo.py`, written to `meta.bbox`; the map's minimum zoom and pan clamp come from it). The data behind it is the whole-county run, clipped at freeze time. Wilderness is an optional layer.
 
 ## Files
 - `public/index.html`, `css/{tokens,app}.css`, `js/{main,layers,tour,popup,basemap,theme,config}.js`. Tour copy and camera/layer settings are all in `js/tour.js` (data only).
-- `public/snapshot/`: ~130 MB in ~4,500 files, kept small by `tools/freeze_demo.py`: patch tiles z9-13, cell tiles z13-14 re-cut with six fields, roads and developed land as vector tiles, small GeoJSON for land, inholdings, MVUM and bins, `spots.json` (patch-level fields, columnar) and `meta.json` (snapshot date). Regenerate: `python -m dispersed --res 1 --bbox -121.35 34.89 -119.47 35.80 --out out_county`, then `python tools/freeze_demo.py out_county`. Limits: Workers static assets allow 20,000 files and 25 MiB each (a test checks).
+- `public/snapshot/`: about 10 MB in ~460 files, made by `tools/freeze_demo.py` from a pipeline run: patch tiles z9-13, cell tiles z13-14 re-cut with six fields, roads, streams, water and developed land as vector tiles, small GeoJSON for land, inholdings, MVUM and bins, `spots.json` (patch fields, columnar) and `meta.json`. Regenerate: `python tools/freeze_demo.py out_county` (add `--full` to keep the whole county, ~130 MB / 4,500 files; Workers allow 20,000 files and 25 MiB each).
+- The tour is scripted in `js/tour.js` (steps: camera, layers, color mode, basemap, optional `reveal`, `popup`, `then`); stops are `MACHESNA`, `SITE1`, `SITE2` coordinates.
 - `wrangler.jsonc`: Worker `dispersed-demo`, custom domain `dispersed-demo.nick.burgnon.com`, assets `./public`.
 
 ## Basemap and token

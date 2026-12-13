@@ -67,8 +67,8 @@ test("tour steps reference real modes, layer groups and in-bounds cameras", () =
     assert.ok(st.title && st.body);
     assert.ok(modes.includes(st.mode), st.mode);
     for (const g of st.layers) assert.ok(groups.includes(g), g);
-    const [x, y] = st.camera.center;
-    assert.ok(x > w && x < e && y > s && y < n, `${st.title} camera outside study area`);
+    const pts = st.camera.bounds ?? [st.camera.center];
+    for (const [x, y] of pts) assert.ok(x > w && x < e && y > s && y < n, `${st.title} camera outside study area`);
   }
 });
 

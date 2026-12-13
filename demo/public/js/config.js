@@ -3,4 +3,4 @@
 export const MAPBOX_TOKEN = "pk.eyJ1IjoiZ3JhcHRvcjUyIiwiYSI6ImNteGswbWl1dTBzZ2YyeW9yZnluNmk3NmgifQ.sP1GhjoDtQWBDkLneYEh9Q"; // public pk. token, URL-restricted in Mapbox
 export const SNAPSHOT = "snapshot/";
 export const REPO = "https://github.com/graptor52/dispersed-search";
-export const PAD = 0.06; // degrees of slack around the study area (maxBounds)
+export const PAD = 0.02; // degrees of slack around the study area (maxBounds)
