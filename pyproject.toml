@@ -7,7 +7,10 @@ name = "dispersed"
 version = "0.1.0"
 description = "Find likely dispersed camping spots from public land, terrain and road data"
 requires-python = ">=3.10"
-dependencies = ["numpy", "scipy", "rasterio", "shapely", "geopandas", "pyproj", "requests"]
+dependencies = ["numpy", "scipy", "rasterio", "shapely>=2", "geopandas", "pyogrio", "pyproj", "requests"]
+
+[project.scripts]
+dispersed = "dispersed.cli:main_entry"
 
 [project.optional-dependencies]
 dev = ["pytest"]

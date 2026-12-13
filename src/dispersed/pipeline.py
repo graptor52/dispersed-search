@@ -36,16 +36,35 @@ def _tile_task(ij):
     return blocks.process_block(cfg, _W["ctx"], dem, grid.window_transform(row0, col0), (halo, halo + bc, halo, halo + bc))
 
 
-def run(cfg: Config) -> dict:
+def _legal_land(cfg: Config, boundary=None):
+    """Legal land and inholdings, cut to the boundary polygon (or to the bbox when there is none)."""
+    legal, inholdings = land.fetch_legal_land(cfg)
+    cut = boundary if boundary is not None else box(*cfg.bbox)
+    legal = legal.clip(cut)  # trim giant polygons
+    inholdings = inholdings.assign(geometry=inholdings.geometry.intersection(cut))
+    return legal, inholdings[~inholdings.geometry.is_empty]
+
+
+def estimate(cfg: Config, boundary=None) -> dict:
+    """What a run would have to process, without downloading elevation: area, 2 km tiles and download size."""
+    legal, _ = _legal_land(cfg, boundary)
+    grid = terrain.Grid(cfg)
+    wanted = terrain.wanted_tiles(grid, legal.to_crs(cfg.crs), cfg.halo_m)
+    tiles_n = len(set(wanted))
+    km2 = float(legal.to_crs(cfg.crs).area.sum()) / 1e6
+    per_tile_mb = 15.0 * (cfg.block_cells * cfg.cell_m / 2000) ** 2 if cfg.cell_m <= 2 else 1.0
+    return {"legal_km2": km2, "tiles": tiles_n, "tile_km": cfg.block_cells * cfg.cell_m / 1000, "download_mb": tiles_n * per_tile_mb}
+
+
+def run(cfg: Config, boundary=None, viewer: bool = True) -> dict:
+    """Analyse cfg.bbox (cut to `boundary`, a lon/lat shapely polygon, when given).
+    viewer=True also writes the web viewer's files (tiles, overlays) to cfg.out_dir; the `run` command passes False."""
     t0 = time.time()
-    cfg.out_dir.mkdir(parents=True, exist_ok=True)
+    if viewer:
+        cfg.out_dir.mkdir(parents=True, exist_ok=True)
 
     print("Land (PAD-US + ownership)...", flush=True)
-    legal, inholdings = land.fetch_legal_land(cfg)
-    bb = box(*cfg.bbox)
-    legal = legal.clip(bb)  # trim giant polygons
-    inholdings = inholdings.assign(geometry=inholdings.geometry.intersection(bb))
-    inholdings = inholdings[~inholdings.geometry.is_empty]
+    legal, inholdings = _legal_land(cfg, boundary)
 
     print("Roads/trails (OSM)...", flush=True)
     region = unary_union(list(legal.geometry))  # OSM is fetched only near legal land
@@ -154,6 +173,9 @@ def run(cfg: Config) -> dict:
     cells = cells.merge(spots[["id", "rank", "score", "score_best", "terrain_score", "access_score", "area_m2", "canopy_pct",
                                "land_owner", "land_designation", "wild", "road_status", "elev_m", "dist_water_m"]], on="id")
 
+    if not viewer:
+        print(f"Found {n} flat patches in {time.time() - t0:.0f}s", flush=True)
+        return {"spots": spots, "patches": patches, "cells": cells, "legal": legal}
     out = cfg.out_dir
     spots.to_file(out / "spots.geojson", driver="GeoJSON")
     bins.make_bins(cells, cfg.crs, cfg.bin_m).to_file(out / "bins.geojson", driver="GeoJSON")
