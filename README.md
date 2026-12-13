@@ -1,34 +1,141 @@
-# dispersed-search
+# dispersed
 
-Find likely dispersed-camping spots: legal public land (USFS/BLM, minus wilderness), flat terrain
-(USGS 3DEP slope), and distance to roads/trails (OpenStreetMap). Proof of concept for the SLO backcountry.
+Find flat, legal-by-default places to camp on US public land, anywhere you point it.
 
-## Run
+Give it an area (a county, a boundary file or a box). It finds ground on Forest Service and BLM land that is flat
+enough to pitch a tent, scores each spot on terrain (from 1 m lidar) and on how easy it is to reach by road or trail,
+and writes files you can open in **CalTopo**, **QGIS**, Google Earth, Gaia or on a GPS.
+
+<!-- screenshot of a result in CalTopo goes here -->
+
+## Quick start
+
+You need Python 3.10 or newer. Then:
 
 ```sh
-python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
-.venv/bin/python -m dispersed                 # default bbox; downloads are cached in data/cache
-.venv/bin/python -m dispersed --bbox -120.5 35.2 -120.3 35.4 --max-slope 6
-.venv/bin/pytest
-python3 -m http.server 8000                   # then open http://localhost:8000/viewer/
+pipx install git+https://github.com/graptor52/dispersed-search      # or: pip install ...
+dispersed run --county "San Luis Obispo, CA" --out slo
 ```
 
-Outputs go to `out/`: `spots.geojson` (one ranked point per flat patch), `patches.geojson`,
-`land.geojson`, `roads.geojson`. The viewer is static, so these files can feed a hosted web app later.
+That writes `slo.gpkg`, `slo.kml`, `slo.geojson` and `slo.gpx` in the current folder.
+Check the size of a job first, without downloading anything:
 
-## How it works
-- `land.py` PAD-US open-access USFS/BLM polygons plus wilderness/WSA (labelled, on foot only).
-- `terrain.py` 3DEP 10 m DEM, slope %, connected flat patches over a minimum area.
-- `access.py` OSM roads/trails, distance rasters. Access only lowers the score; it never removes a spot.
-- `score.py` weights in `config.py`.
+```sh
+dispersed run --county "San Luis Obispo, CA" --out slo --estimate
+```
 
-## Caveats
-Candidates only. Check current USFS/BLM orders, fire restrictions and posted signs. OSM roads can be closed or
-private. A 10 m DEM can't resolve patches much under ~300 m², and one large flat area becomes a single spot.
-Roadside-corridor camping rules (e.g. "within X ft of a designated road") are not encoded yet.
+```
+Area: 1,770 km2 of USFS/BLM land, in 846 elevation tiles (2 km square).
+First run: about 12.7 GB of elevation to download and keep in ~/.dispersed/cache (396 GB free).
+           roughly 14 min to 49 min on a fast connection; ground already cached is skipped.
+OpenStreetMap: Southern California extract, ~700 MB to download once.
+```
 
-## Demo
-The `demo` branch holds a frozen, guided walkthrough of the San Luis Obispo run (`demo/`, hosted separately). See `demo/NOTES.md`. The tool on `main` is the run-it-yourself version.
+Start small if you are trying it out: a national forest district or a 20 km box takes a few minutes.
 
-## Adjustable parameters
-Everything the demo hides is adjustable in the tool. In the viewer (`viewer/index.html`): color by combined, terrain or access score; minimum score, minimum patch area and maximum tree canopy; layer toggles for public land, roads and trails, Forest Service MVUM routes, water and streams, developed land and private inholdings; satellite basemap. In the pipeline (`src/dispersed/config.py`): slope limit (`max_slope_pct`, default 8%), smoothing and opening radii, minimum patch size, terrain vs access weights (`w_terrain`, `w_access`), access decay distances for roads and trails, highway and developed-land buffers, and the legal-land managers and excluded designations. The demo ships one frozen configuration of these.
+```sh
+dispersed run --bbox -120.40 35.28 -120.20 35.46 --out test
+dispersed run --boundary my_area.geojson --out my_area
+```
+
+> Tested on macOS. Linux and Windows should work (the dependencies ship their own GDAL, so there is nothing else to
+> install), but have not been tried yet.
+
+## What you get
+
+| File | Contents | Open it in |
+|---|---|---|
+| `NAME.gpkg` | Everything. Layers `patches` (ranked flat areas), `spots` (one point per patch) and `cells` (the 25 m cells with their own scores) | QGIS, ArcGIS, anything GIS |
+| `NAME.kml` | The best candidates as colored shapes in folders by quality, plus a waypoints folder | CalTopo, Google Earth, Gaia GPS |
+| `NAME.geojson` | The same candidates as GeoJSON | CalTopo, QGIS, geojson.io |
+| `NAME.gpx` | The same candidates as waypoints | Phones, GPS units, CalTopo |
+
+The KML, GeoJSON and GPX hold only the best `--top` candidates (300 by default, plus a third as many wilderness ones),
+because a county has tens of thousands of patches and planning tools get slow with that many shapes.
+The GeoPackage always keeps all of them.
+
+**CalTopo:** use CalTopo's Import function and pick the `.kml` or `.gpx` file
+([how import works](https://training.caltopo.com/all_users/import-export/import)). KML is the one to try first: it keeps the
+folders and colors. The GeoJSON carries titles and colors too, but CalTopo's documentation does not spell out which
+styling keys it reads from GeoJSON, so treat its styling as untested.
+
+**QGIS:** Layer, Add Layer, Add Vector Layer, choose `NAME.gpkg`, and add `patches`. Style it by the `score` column.
+
+Each candidate has a name like `#12 score 84` and a description with its terrain and access scores, area, slope,
+elevation, the nearest road and Forest Service motor-vehicle status, who manages the land and the tree canopy.
+Wilderness candidates are named `W3 terrain 71`.
+
+## Options
+
+```
+dispersed run  (--county "NAME, ST" | --boundary FILE | --bbox W S E N)  --out NAME  [options]
+```
+
+| Option | Default | What it does |
+|---|---|---|
+| `--county "San Luis Obispo, CA"` | | Use a US county (Census boundary) |
+| `--boundary FILE` | | Use any polygon file GDAL reads: GeoPackage, GeoJSON, Shapefile, KML |
+| `--bbox W S E N` | | Use a longitude/latitude box |
+| `--out NAME` | required | Output path without an extension, e.g. `~/maps/slo` |
+| `--formats` | `gpkg,kml,geojson,gpx` | Which files to write |
+| `--top N` | 300 | Candidates per group in the KML, GeoJSON and GPX |
+| `--no-cells` | off | Leave the cell layer out of the GeoPackage (much smaller) |
+| `--max-slope PCT` | 8 | Steepest ground that counts as flat |
+| `--min-patch M2` | 150 | Smallest flat patch to keep |
+| `--estimate` | off | Only report download size and time |
+| `--workers N` | cores minus 2 | Processes to use |
+| `--res 1\|10` | 1 | Elevation resolution in metres; 10 m is faster but cannot resolve small flat spots |
+| `--osm-pbf FILE` | auto | Use your own OpenStreetMap extract instead of downloading one |
+| `--data-dir DIR` | `~/.dispersed` | Where downloads are kept (or set `DISPERSED_DATA`) |
+| `--no-dem-cache` | off | Do not keep elevation on disk (saves space; reruns download again) |
+
+The first run over new ground is limited by your connection: 1 m elevation is about 15 MB per 2 km tile.
+It is kept in the data folder, so rerunning, or running an overlapping area, skips what you already have. A run uses
+all cores except two; lower `--workers` if you need the machine for other things.
+
+## How candidates are found
+
+1. **Land.** USFS and BLM land open to the public (PAD-US), with private inholdings carved out using BLM's surface
+   ownership layer, and developed land, highway strips and water removed. Dispersed camping is *generally* allowed on
+   this land; rules vary by district and area. Designated wilderness is included but flagged: it is on foot only, so
+   those candidates are scored on terrain alone and ranked separately.
+2. **Flat ground.** The 1 m elevation model (USGS 3DEP) is smoothed and anything steeper than the slope limit is
+   dropped. What is left are connected flat patches of at least the minimum size and a few metres wide.
+3. **Terrain score** (0 to 100): how flat the ground is, and how big the patch is.
+4. **Access score** (0 to 100) for every 25 m cell: falls smoothly with distance to the nearest road (about 37 at 400 m)
+   or trail (counted at 60%). Poor access lowers a score but never removes a candidate.
+5. **Combined score:** 55% terrain and 45% access per cell. A patch's score is the area-weighted average of its cells;
+   `score_best` is its best cell. Candidates are ranked on the combined score.
+
+## Limits
+
+- **Candidates, not permission.** Fire restrictions, closures, washed-out roads, brush too thick to pitch in and
+  posted signs are out of reach. Check current USFS/BLM orders, then look at the imagery.
+- **United States only** (the land, elevation and road data are US sources).
+- Roads and trails come from OpenStreetMap and can be closed, private or unmapped. The Forest Service motor-vehicle
+  status shown for a road is informational and does not change the score.
+- Roadside-corridor rules ("within 300 ft of a designated road") are not applied.
+- Water gets no setback; the nearest-water distance is in the GeoPackage for you to apply your own.
+
+## Web viewer and demo
+
+A static map viewer for exploring a run lives in `viewer/`. Build its data and serve it:
+
+```sh
+dispersed viewer --bbox -120.40 35.28 -120.20 35.46 --res 1 --out out
+python3 -m http.server 8000      # then open http://localhost:8000/viewer/?data=out
+```
+
+A guided walkthrough built from a frozen run lives on the `demo` branch.
+
+## Development
+
+```sh
+git clone https://github.com/graptor52/dispersed-search && cd dispersed-search
+python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
+.venv/bin/pytest
+```
+
+A source checkout keeps its downloads in `./data` (git-ignored). Code layout: `region.py` (area input),
+`land.py`, `terrain.py` and `dem.py` (elevation), `access.py`, `osmlocal.py` and `osmfetch.py` (roads and OpenStreetMap),
+`score.py`, `pipeline.py` (the run), `export.py` (output files), `cli.py` (the command).

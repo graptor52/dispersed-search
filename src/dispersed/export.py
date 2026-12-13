@@ -1,0 +1,154 @@
+"""Write a run's results for GIS and planning tools.
+
+  <name>.gpkg     everything: layers `patches` (ranked polygons), `spots` (one point per patch), `cells` (25 m cells)
+  <name>.kml      the best candidates, in folders by quality (CalTopo, Google Earth, Gaia)
+  <name>.geojson  the same candidates as GeoJSON (CalTopo, QGIS, geojson.io)
+  <name>.gpx      the same candidates as waypoints (phones, GPS units, CalTopo)
+
+The planning-tool files hold only the top candidates (`top` per group), because a county has tens of thousands of
+patches and those tools are slow with that many shapes. The GeoPackage always keeps everything.
+"""
+import json
+from pathlib import Path
+from xml.sax.saxutils import escape
+
+FORMATS = ("gpkg", "kml", "geojson", "gpx")
+
+# Quality classes by score, with a color each (KML wants AABBGGRR; GeoJSON takes #RRGGBB).
+CLASSES = [(75, "Excellent (75+)", "#1a7a3a"), (60, "Good (60-75)", "#6db35b"), (0, "Fair (under 60)", "#d9c24a")]
+WILD_COLOR = "#7a4bb0"
+
+
+def _ext(out: Path, ext: str) -> Path:
+    return out.parent / f"{out.name}.{ext}"  # not with_suffix: a name like "camping.v2" must keep its dot
+
+
+def _name(r) -> str:
+    return f"W{int(r['rank'])} terrain {r['terrain_score']:.0f}" if r["wild"] == 1 else f"#{int(r['rank'])} score {r['score']:.0f}"
+
+
+def _desc(r) -> str:
+    bits = []
+    if r["wild"] == 1:
+        bits += [f"Wilderness: on foot only, scored on terrain alone ({r['terrain_score']:.0f})"]
+    else:
+        bits += [f"Score {r['score']:.0f} (best cell {r['score_best']:.0f}); terrain {r['terrain_score']:.0f}, access {r['access_score']:.0f}"]
+    bits += [f"{r['area_m2']:,.0f} m2 flat, mean slope {r['mean_slope_pct']:.1f}%, elevation {r['elev_m']:.0f} m"]
+    if r["wild"] != 1 and r["dist_road_m"] == r["dist_road_m"]:
+        bits += [f"nearest road {r['dist_road_m']:.0f} m ({r['road_class']}); {r['road_status']}"]
+    owner = r["land_owner"] + (f" {r['land_designation']}" if r["land_designation"] else "")
+    bits += [f"Land: {owner}" + (f"; canopy {r['canopy_pct']:.0f}%" if r["canopy_pct"] == r["canopy_pct"] else "")]
+    bits += ["Candidate only: check current orders, closures and the ground."]
+    return "\n".join(bits)
+
+
+def _klass(r):
+    if r["wild"] == 1:
+        return "Wilderness (on foot)", WILD_COLOR
+    for lo, label, color in CLASSES:
+        if r["score"] >= lo:
+            return label, color
+
+
+def select(patches, spots, top: int):
+    """Best `top` ordinary patches plus the best top//3 wilderness patches, with names, descriptions and classes."""
+    ranked = patches.sort_values("rank")
+    parts = [ranked[ranked["wild"] == 0].head(top), ranked[ranked["wild"] == 1].head(max(1, top // 3))]
+    sel = patches[patches["id"].isin(set().union(*[set(p["id"]) for p in parts]))].copy()
+    sel = sel.sort_values(["wild", "rank"])
+    sel["name"] = sel.apply(_name, axis=1)
+    sel["description"] = sel.apply(_desc, axis=1)
+    sel["klass"], sel["color"] = zip(*sel.apply(_klass, axis=1)) if len(sel) else ([], [])
+    pts = spots.set_index("id").loc[sel["id"]].reset_index()
+    pts["name"], pts["description"], pts["klass"], pts["color"] = sel["name"].values, sel["description"].values, sel["klass"].values, sel["color"].values
+    return sel, pts
+
+
+def _simp(g):
+    return g.simplify(0.00002, preserve_topology=True)  # about 2 m
+
+
+def _ring(coords) -> str:
+    return " ".join(f"{x:.6f},{y:.6f},0" for x, y in coords)
+
+
+def _poly_kml(g) -> str:
+    polys = [g] if g.geom_type == "Polygon" else list(g.geoms)
+    out = []
+    for p in polys:
+        inner = "".join(f"<innerBoundaryIs><LinearRing><coordinates>{_ring(i.coords)}</coordinates></LinearRing></innerBoundaryIs>" for i in p.interiors)
+        out.append(f"<Polygon><outerBoundaryIs><LinearRing><coordinates>{_ring(p.exterior.coords)}</coordinates></LinearRing></outerBoundaryIs>{inner}</Polygon>")
+    return out[0] if len(out) == 1 else f"<MultiGeometry>{''.join(out)}</MultiGeometry>"
+
+
+def _kml_color(hex_, alpha) -> str:
+    r, g, b = hex_[1:3], hex_[3:5], hex_[5:7]
+    return f"{alpha:02x}{b}{g}{r}"
+
+
+def write_kml(path: Path, sel, pts, title: str):
+    colors = {k: c for k, c in zip(sel["klass"], sel["color"])}
+    styles = "".join(
+        f'<Style id="{i}"><PolyStyle><color>{_kml_color(c, 0x99)}</color></PolyStyle><LineStyle><color>{_kml_color(c, 0xff)}</color><width>2</width></LineStyle>'
+        f'<IconStyle><color>{_kml_color(c, 0xff)}</color></IconStyle></Style>' for i, c in enumerate(colors.values()))
+    sid = {k: f"s{i}" for i, k in enumerate(colors)}
+    body = []
+    for k in colors:
+        items = "".join(f"<Placemark><name>{escape(r['name'])}</name><description>{escape(r['description'])}</description>"
+                        f"<styleUrl>#{sid[k]}</styleUrl>{_poly_kml(_simp(r.geometry))}</Placemark>" for _, r in sel[sel["klass"] == k].iterrows())
+        body.append(f"<Folder><name>{escape(k)}</name>{items}</Folder>")
+    wpts = "".join(f"<Placemark><name>{escape(r['name'])}</name><description>{escape(r['description'])}</description>"
+                   f"<styleUrl>#{sid[r['klass']]}</styleUrl><Point><coordinates>{r.geometry.x:.6f},{r.geometry.y:.6f},0</coordinates></Point></Placemark>"
+                   for _, r in pts.iterrows())
+    body.append(f"<Folder><name>Waypoints</name>{wpts}</Folder>")
+    path.write_text(f'<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>{escape(title)}</name>'
+                    f"{styles}{''.join(body)}</Document></kml>\n", encoding="utf-8")
+
+
+def write_geojson(path: Path, sel, pts):
+    """`title`/`description` are what CalTopo reads for labels; `stroke`/`fill`/`marker-color` are the common simplestyle keys."""
+    feats = []
+    for _, r in sel.iterrows():
+        feats.append({"type": "Feature", "properties": {"title": r["name"], "description": r["description"], "group": r["klass"], "stroke": r["color"],
+                      "stroke-width": 2, "fill": r["color"], "fill-opacity": 0.4, "rank": int(r["rank"]), "score": float(r["score"]), "wild": int(r["wild"])},
+                      "geometry": json.loads(json.dumps(_simp(r.geometry).__geo_interface__))})
+    for _, r in pts.iterrows():
+        feats.append({"type": "Feature", "properties": {"title": r["name"], "description": r["description"], "group": r["klass"], "marker-color": r["color"],
+                      "rank": int(r["rank"]), "score": float(r["score"]), "wild": int(r["wild"])},
+                      "geometry": {"type": "Point", "coordinates": [round(r.geometry.x, 6), round(r.geometry.y, 6)]}})
+    path.write_text(json.dumps({"type": "FeatureCollection", "features": feats}, separators=(",", ":")))
+
+
+def write_gpx(path: Path, pts, title: str):
+    wpts = "".join(f'<wpt lat="{r.geometry.y:.6f}" lon="{r.geometry.x:.6f}"><ele>{r["elev_m"]:.0f}</ele><name>{escape(r["name"])}</name>'
+                   f'<desc>{escape(r["description"])}</desc><sym>Campground</sym><type>{escape(r["klass"])}</type></wpt>' for _, r in pts.iterrows())
+    path.write_text(f'<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="dispersed" xmlns="http://www.topografix.com/GPX/1/1">'
+                    f"<metadata><name>{escape(title)}</name></metadata>{wpts}</gpx>\n", encoding="utf-8")
+
+
+def write_gpkg(path: Path, patches, spots, cells):
+    path.unlink(missing_ok=True)
+    patches.to_file(path, layer="patches", driver="GPKG")
+    spots.to_file(path, layer="spots", driver="GPKG", mode="a")
+    if cells is not None:
+        cells.to_file(path, layer="cells", driver="GPKG", mode="a")
+
+
+def write_all(out: Path, result: dict, formats=FORMATS, top: int = 300, cells: bool = True) -> list:
+    """Write the chosen formats next to `out` (a path without extension); returns the files written."""
+    out = Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    title = out.name
+    written = []
+    if "gpkg" in formats:
+        write_gpkg(_ext(out, "gpkg"), result["patches"], result["spots"], result["cells"] if cells else None)
+        written.append(_ext(out, "gpkg"))
+    if {"kml", "geojson", "gpx"} & set(formats):
+        sel, pts = select(result["patches"], result["spots"], top)
+        if "kml" in formats:
+            write_kml(_ext(out, "kml"), sel, pts, title); written.append(_ext(out, "kml"))
+        if "geojson" in formats:
+            write_geojson(_ext(out, "geojson"), sel, pts); written.append(_ext(out, "geojson"))
+        if "gpx" in formats:
+            write_gpx(_ext(out, "gpx"), pts, title); written.append(_ext(out, "gpx"))
+    return written

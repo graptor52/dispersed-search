@@ -6,6 +6,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def data_dir() -> Path:
+    """Where downloads live (elevation windows, OSM extracts, caches).
+    $DISPERSED_DATA if set; a source checkout uses its own ./data; an installed copy uses ~/.dispersed."""
+    if os.environ.get("DISPERSED_DATA"):
+        return Path(os.environ["DISPERSED_DATA"]).expanduser()
+    return ROOT / "data" if (ROOT / "pyproject.toml").exists() else Path.home() / ".dispersed"
+
+
 @dataclass(frozen=True)
 class Config:
     # (west, south, east, north) in lon/lat. Default: Santa Lucia Ranger District
@@ -36,7 +44,7 @@ class Config:
     road_half_width_m: float = 3.0  # cells this close to a road/trail centerline are the roadbed
     block_cells: int = 2000  # processing block / DEM tile size in cells
     dem_source: str = "cog"  # "cog": 1 m COGs on S3 (fast, no raw cache); "service": 3DEP ImageServer tiles (cached on disk)
-    osm_pbf: Path = field(default_factory=lambda: ROOT / "data" / "osm" / "socal.osm.pbf")  # local extract; if missing, Overpass is used
+    osm_pbf: Path = field(default_factory=lambda: data_dir() / "osm" / "socal.osm.pbf")  # local extract; the `run` command picks and downloads the right one
     dem_cache: bool = True  # keep each 1 m elevation window on disk (~10 MB per 2 km tile) so reruns skip the download
     workers: int = field(default_factory=lambda: max(1, (os.cpu_count() or 2) - 2))  # tile-processing processes
     purge_dem: bool = False  # delete raw DEM tiles after the run (saves GBs; re-run re-downloads)
@@ -54,7 +62,7 @@ class Config:
     trail_factor: float = 0.6  # trail-only access counts less than a vehicle road
 
     rules_path: Path = field(default_factory=lambda: ROOT / "rules" / "dispersed_rules.json")
-    cache_dir: Path = field(default_factory=lambda: ROOT / "data" / "cache")
+    cache_dir: Path = field(default_factory=lambda: data_dir() / "cache")
     out_dir: Path = field(default_factory=lambda: ROOT / "out")
 
 
