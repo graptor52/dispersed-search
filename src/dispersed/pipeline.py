@@ -36,18 +36,22 @@ def _tile_task(ij):
     return blocks.process_block(cfg, _W["ctx"], dem, grid.window_transform(row0, col0), (halo, halo + bc, halo, halo + bc))
 
 
-def _legal_land(cfg: Config, boundary=None):
-    """Legal land and inholdings, cut to the boundary polygon (or to the bbox when there is none)."""
+def _legal_land(cfg: Config, boundary=None, exclude=None):
+    """Legal land and inholdings, cut to the boundary polygon (or to the bbox when there is none).
+    `exclude` (a lon/lat polygon) is ground the user rules out: it is removed from the legal land."""
     legal, inholdings = land.fetch_legal_land(cfg)
     cut = boundary if boundary is not None else box(*cfg.bbox)
     legal = legal.clip(cut)  # trim giant polygons
+    if exclude is not None and not exclude.is_empty:
+        legal = legal.assign(geometry=legal.geometry.difference(exclude))
+        legal = legal[~legal.geometry.is_empty]
     inholdings = inholdings.assign(geometry=inholdings.geometry.intersection(cut))
     return legal, inholdings[~inholdings.geometry.is_empty]
 
 
-def estimate(cfg: Config, boundary=None) -> dict:
+def estimate(cfg: Config, boundary=None, exclude=None) -> dict:
     """What a run would have to process, without downloading elevation: area, 2 km tiles and download size."""
-    legal, _ = _legal_land(cfg, boundary)
+    legal, _ = _legal_land(cfg, boundary, exclude)
     grid = terrain.Grid(cfg)
     wanted = terrain.wanted_tiles(grid, legal.to_crs(cfg.crs), cfg.halo_m)
     tiles_n = len(set(wanted))
@@ -56,7 +60,7 @@ def estimate(cfg: Config, boundary=None) -> dict:
     return {"legal_km2": km2, "tiles": tiles_n, "tile_km": cfg.block_cells * cfg.cell_m / 1000, "download_mb": tiles_n * per_tile_mb}
 
 
-def run(cfg: Config, boundary=None, viewer: bool = True) -> dict:
+def run(cfg: Config, boundary=None, viewer: bool = True, exclude=None) -> dict:
     """Analyse cfg.bbox (cut to `boundary`, a lon/lat shapely polygon, when given).
     viewer=True also writes the web viewer's files (tiles, overlays) to cfg.out_dir; the `run` command passes False."""
     t0 = time.time()
@@ -64,7 +68,7 @@ def run(cfg: Config, boundary=None, viewer: bool = True) -> dict:
         cfg.out_dir.mkdir(parents=True, exist_ok=True)
 
     print("Land (PAD-US + ownership)...", flush=True)
-    legal, inholdings = _legal_land(cfg, boundary)
+    legal, inholdings = _legal_land(cfg, boundary, exclude)
 
     print("Roads/trails (OSM)...", flush=True)
     region = unary_union(list(legal.geometry))  # OSM is fetched only near legal land

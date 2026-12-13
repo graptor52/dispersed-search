@@ -4,6 +4,7 @@ import zipfile
 from pathlib import Path
 
 import geopandas as gpd
+import pandas as pd
 import pyogrio
 import requests
 from shapely.geometry import box
@@ -26,6 +27,31 @@ def load_boundary(path) -> object:
     if polys.empty:
         raise SystemExit(f"{p.name} has no polygons. Provide an area, not lines or points.")
     return unary_union(list(polys.make_valid()))
+
+
+def parse_distance(text: str) -> float:
+    """'500m', '2km', '1.5 mi' -> metres."""
+    m = re.match(r"^\s*([0-9]*\.?[0-9]+)\s*(m|km|mi|ft)?\s*$", str(text).lower())
+    if not m:
+        raise SystemExit(f'Distance should look like "500m", "2km" or "1mi", got {text!r}.')
+    return float(m.group(1)) * {"m": 1, "km": 1000, "mi": 1609.344, "ft": 0.3048, None: 1000}[m.group(2)]
+
+
+def route_buffer(path, within_m: float):
+    """A trail or route (GPX track/route, or any line file) widened by `within_m` each side -> one lon/lat polygon."""
+    p = Path(path).expanduser()
+    if not p.exists():
+        raise SystemExit(f"Route file not found: {p}")
+    lines = []
+    for name, gtype in pyogrio.list_layers(p):
+        if gtype and "LineString" in str(gtype):
+            df = pyogrio.read_dataframe(p, layer=name)
+            lines.append((df if df.crs is not None else df.set_crs(4326)).to_crs(4326).geometry)  # GPX/GeoJSON/KML are lon/lat
+    if not lines:
+        raise SystemExit(f"{p.name} has no lines. Give a GPX track or route, or a line layer.")
+    g = gpd.GeoSeries(pd.concat(lines, ignore_index=True), crs=4326)
+    utm = g.estimate_utm_crs()
+    return unary_union(list(g.to_crs(utm).buffer(within_m).to_crs(4326))).simplify(0.0001)
 
 
 def bbox_polygon(w, s, e, n):

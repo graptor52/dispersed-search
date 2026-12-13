@@ -36,7 +36,11 @@ Start small if you are trying it out: a national forest district or a 20 km box 
 ```sh
 dispersed run --bbox -120.40 35.28 -120.20 35.46 --out test
 dispersed run --boundary my_area.geojson --out my_area
+dispersed run --route my_trek.gpx --within 2km --out trek        # camps within 2 km of a planned route
 ```
+
+Prefer questions to flags? `dispersed wizard` asks where, how flat, what matters, then shows the size of the job,
+saves your answers as a settings file and runs it.
 
 > Tested on macOS. Linux and Windows should work (the dependencies ship their own GDAL, so there is nothing else to
 > install), but have not been tried yet.
@@ -76,18 +80,55 @@ dispersed run  (--county "NAME, ST" | --boundary FILE | --bbox W S E N)  --out N
 | `--county "San Luis Obispo, CA"` | | Use a US county (Census boundary) |
 | `--boundary FILE` | | Use any polygon file GDAL reads: GeoPackage, GeoJSON, Shapefile, KML |
 | `--bbox W S E N` | | Use a longitude/latitude box |
+| `--route FILE` | | Search near a trail or route (a GPX track or route, or any line file) |
+| `--within DIST` | 2km | With `--route`: how far from it to look, e.g. `500m`, `2km`, `1mi` |
 | `--out NAME` | required | Output path without an extension, e.g. `~/maps/slo` |
 | `--formats` | `gpkg,kml,geojson,gpx` | Which files to write |
 | `--top N` | 300 | Candidates per group in the KML, GeoJSON and GPX |
 | `--no-cells` | off | Leave the cell layer out of the GeoPackage (much smaller) |
 | `--max-slope PCT` | 8 | Steepest ground that counts as flat |
 | `--min-patch M2` | 150 | Smallest flat patch to keep |
+| `--exclude FILE` | | Polygon file of ground to rule out (closure, private land); repeat for several |
+| `--wilderness` / `--no-wilderness` | include | Include designated wilderness (on foot, scored on terrain alone) |
+| `--settings FILE` | | Read options from a settings file (below) |
 | `--estimate` | off | Only report download size and time |
 | `--workers N` | cores minus 2 | Processes to use |
 | `--res 1\|10` | 1 | Elevation resolution in metres; 10 m is faster but cannot resolve small flat spots |
 | `--osm-pbf FILE` | auto | Use your own OpenStreetMap extract instead of downloading one |
 | `--data-dir DIR` | `~/.dispersed` | Where downloads are kept (or set `DISPERSED_DATA`) |
 | `--no-dem-cache` | off | Do not keep elevation on disk (saves space; reruns download again) |
+
+## Settings file
+
+Everything above, plus the scoring knobs that have no flag (how fast access falls off, the terrain/access weights,
+road and developed-land buffers), can live in a TOML file you keep, edit and share:
+
+```sh
+dispersed settings > my.toml           # every setting with its default, commented out
+dispersed run --settings my.toml       # options on the command line override the file
+```
+
+```toml
+[area]
+route = "my_trek.gpx"      # paths are relative to this file
+within = "1.5km"
+
+[output]
+name = "trek"
+
+[terrain]
+max_slope_pct = 6
+
+[score]
+terrain = 3                # only the ratio matters: 3 and 7 means 30% terrain, 70% access
+access = 7
+
+[land]
+wilderness = false
+exclude = ["fire_closure.geojson"]
+```
+
+A mistyped name is an error with a suggestion, and out-of-range values say what the range is.
 
 The first run over new ground is limited by your connection: 1 m elevation is about 15 MB per 2 km tile.
 It is kept in the data folder, so rerunning, or running an overlapping area, skips what you already have. A run uses
@@ -114,6 +155,7 @@ all cores except two; lower `--workers` if you need the machine for other things
 - **United States only** (the land, elevation and road data are US sources).
 - Roads and trails come from OpenStreetMap and can be closed, private or unmapped. The Forest Service motor-vehicle
   status shown for a road is informational and does not change the score.
+- A flat patch that crosses the edge of your area (or an excluded polygon) is cut there, so it is reported smaller than the whole meadow.
 - Roadside-corridor rules ("within 300 ft of a designated road") are not applied.
 - Water gets no setback; the nearest-water distance is in the GeoPackage for you to apply your own.
 
@@ -138,4 +180,4 @@ python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 
 A source checkout keeps its downloads in `./data` (git-ignored). Code layout: `region.py` (area input),
 `land.py`, `terrain.py` and `dem.py` (elevation), `access.py`, `osmlocal.py` and `osmfetch.py` (roads and OpenStreetMap),
-`score.py`, `pipeline.py` (the run), `export.py` (output files), `cli.py` (the command).
+`score.py`, `pipeline.py` (the run), `export.py` (output files), `settings.py` (settings file), `wizard.py`, `cli.py` (the command).
