@@ -1,0 +1,9 @@
+# Only very flat ground (5% instead of 8%). Compare candidate counts with the default.
+[area]
+boundary = "../boundaries/small_box_hi_mountain_4km.geojson"
+
+[terrain]
+max_slope_pct = 5.0
+
+[land]
+wilderness = false

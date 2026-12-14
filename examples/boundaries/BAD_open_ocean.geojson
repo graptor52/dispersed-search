@@ -1,0 +1,1 @@
+{"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"name": "Open ocean"}, "geometry": {"type": "Polygon", "coordinates": [[[-121.4, 35.0], [-121.4, 35.2], [-121.6, 35.2], [-121.6, 35.0], [-121.4, 35.0]]]}}]}

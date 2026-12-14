@@ -1,0 +1,7 @@
+# Car camping near a road, a small quick area. Run from the examples folder:
+#   dispersed run --settings settings/drive_up_small_box.toml --out out/drive_up
+[area]
+boundary = "../boundaries/small_box_hi_mountain_4km.geojson"
+
+[land]
+wilderness = false          # drive-in spots only

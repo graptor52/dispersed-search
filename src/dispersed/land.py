@@ -124,6 +124,10 @@ def fetch_legal_land(cfg):
         empty = gpd.GeoDataFrame({"owner": [], "geometry": []}, geometry="geometry", crs="EPSG:4326")
         return empty, gpd.GeoDataFrame({"agency": [], "geometry": []}, geometry="geometry", crs="EPSG:4326")
     if not sma_fc["features"]:
+        if not any(f["properties"].get("Mang_Name") in ("USFS", "BLM") for f in fc["features"]):
+            # nothing here is Forest Service or BLM land (open water, a protected marine area...): an honest empty answer
+            return (gpd.GeoDataFrame({"owner": [], "designation": [], "geometry": []}, geometry="geometry", crs="EPSG:4326"),
+                    gpd.GeoDataFrame({"agency": [], "geometry": []}, geometry="geometry", crs="EPSG:4326"))
         raise SystemExit("The BLM land-ownership service returned nothing for this area (it does this when it is overloaded). "
                          "Run the same command again in a few minutes.")
     pad = gpd.GeoDataFrame.from_features(fc["features"], crs="EPSG:4326")

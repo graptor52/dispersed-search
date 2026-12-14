@@ -98,7 +98,7 @@ def wanted_tiles(grid, legal_utm, halo_m) -> list:
     """Tiles that touch legal land (+halo); only these are downloaded."""
     from shapely.geometry import box
     from shapely.ops import unary_union
-    zone = unary_union(list(legal_utm.geometry)).buffer(halo_m)
+    zone = unary_union(list(legal_utm.geometry.make_valid())).buffer(halo_m)  # reprojected or clipped shapes can come out self-touching
     return [(i, j) for j in range(grid.ny) for i in range(grid.nx)
             if zone.intersects(box(*grid.tile_bounds(i, j)))]
 

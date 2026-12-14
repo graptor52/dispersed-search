@@ -1,0 +1,1 @@
+{"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"name": "Outside the United States"}, "geometry": {"type": "Polygon", "coordinates": [[[-115.5, 30.4], [-115.5, 30.5], [-115.6, 30.5], [-115.6, 30.4], [-115.5, 30.4]]]}}]}

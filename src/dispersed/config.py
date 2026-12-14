@@ -70,6 +70,10 @@ class Config:
     cache_dir: Path = field(default_factory=lambda: data_dir() / "cache")
     out_dir: Path = field(default_factory=lambda: ROOT / "out")
 
+    def __hash__(self):
+        # dict fields (wilderness_designations) are unhashable, but a Config is used as a cache key for 10 m elevation tiles
+        return hash(tuple((k, tuple(sorted(v.items())) if isinstance(v, dict) else v) for k, v in vars(self).items()))
+
 
 def utm_crs(bbox) -> str:
     """EPSG code of the UTM zone (northern hemisphere) containing the bbox centre."""

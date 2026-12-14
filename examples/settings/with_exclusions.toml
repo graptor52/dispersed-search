@@ -1,0 +1,9 @@
+# Rule out a pretend fire closure and a pretend private parcel. Nothing in the results should touch them.
+#   dispersed run --settings settings/with_exclusions.toml --out out/excluded
+[area]
+route = "../traces/hi_mountain_road_30S11.gpx"
+within = "1km"
+
+[land]
+wilderness = false
+exclude = ["../boundaries/exclude_fire_closure_circle_2km_hi_mountain.geojson", "../boundaries/exclude_private_parcel_strip.geojson"]

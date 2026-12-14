@@ -1,0 +1,12 @@
+# The same area as turnout_hunting.toml with the roadside rule off: one 150 m2 minimum everywhere.
+# Run both and use Compare in the app.
+#   dispersed run --settings settings/turnouts_off_for_comparison.toml --out out/turnouts_off
+[area]
+route = "../traces/hi_mountain_road_30S11.gpx"
+within = "120m"
+
+[terrain]
+roadside_min_patch_m2 = 0
+
+[land]
+wilderness = false
