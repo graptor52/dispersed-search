@@ -102,3 +102,20 @@ def test_tuned_export_leaves_originals_alone(served, tmp_path):
     out = json.loads(urllib.request.urlopen(req).read())
     assert set(out["files"]) == {"t_tuned.kml", "t_tuned.gpx"} and (tmp_path / "t_tuned.kml").exists()
     assert (tmp_path / "t.gpkg").read_bytes() == before
+
+
+def test_sniff_tells_a_trail_from_an_area(tmp_path):
+    from shapely.geometry import LineString
+    from dispersed import region
+    gpd.GeoDataFrame(geometry=[LineString([(-120.3, 35.3), (-120.29, 35.31)])], crs=4326).to_file(tmp_path / "t.geojson", driver="GeoJSON")
+    gpd.GeoDataFrame(geometry=[box(-120.3, 35.3, -120.29, 35.31)], crs=4326).to_file(tmp_path / "a.geojson", driver="GeoJSON")
+    gpd.GeoDataFrame(geometry=[box(-120.3, 35.3, -120.29, 35.31).centroid], crs=4326).to_file(tmp_path / "p.geojson", driver="GeoJSON")
+    assert region.sniff(tmp_path / "t.geojson") == "route" and region.sniff(tmp_path / "a.geojson") == "boundary"
+    with pytest.raises(SystemExit, match="no lines or areas"):
+        region.sniff(tmp_path / "p.geojson")
+
+
+def test_points_endpoint_has_one_dot_per_candidate(served):
+    base, app = served
+    pts = json.loads(get(base, app, "/api/results/r1/points")[1])["features"]
+    assert len(pts) == 12 and pts[0]["geometry"]["type"] == "Point"

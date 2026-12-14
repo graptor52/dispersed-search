@@ -29,6 +29,26 @@ def load_boundary(path) -> object:
     return unary_union(list(polys.make_valid()))
 
 
+def sniff(path) -> str:
+    """'boundary' if the file holds areas, 'route' if it holds lines (a GPX track, a trail), else a plain-language error."""
+    p = Path(path)
+    kinds = set()
+    for name, gtype in pyogrio.list_layers(p):
+        g = str(gtype or "")
+        if "Polygon" in g:
+            kinds.add("boundary")
+        elif "LineString" in g:
+            kinds.add("route")
+        elif g in ("Unknown", "None", ""):  # mixed or untyped layer: look at the features
+            types = set(pyogrio.read_dataframe(p, layer=name, read_geometry=True).geom_type.dropna())
+            kinds |= {"boundary" for t in types if "Polygon" in t} | {"route" for t in types if "LineString" in t}
+    if "boundary" in kinds:
+        return "boundary"
+    if "route" in kinds:
+        return "route"
+    raise SystemExit(f"{p.name} has no lines or areas in it (points alone are not enough). Use a GPX track, a trail line or a boundary polygon.")
+
+
 def parse_distance(text: str) -> float:
     """'500m', '2km', '1.5 mi' -> metres."""
     m = re.match(r"^\s*([0-9]*\.?[0-9]+)\s*(m|km|mi|ft)?\s*$", str(text).lower())

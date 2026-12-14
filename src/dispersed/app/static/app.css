@@ -46,3 +46,23 @@ footer{font-size:.72rem;color:var(--muted);margin-top:auto;padding-top:8px}
 #tip{position:absolute;left:12px;bottom:12px;background:var(--surface);border:1.5px solid var(--line2);padding:6px 10px;font-size:.85rem;border-radius:2px}
 @media (max-width:760px){body{grid-template-columns:1fr;grid-template-rows:55vh 45vh;height:100vh}#panel{max-height:none;order:2}main{order:1}}
 @media (prefers-reduced-motion:reduce){#bar-fill{transition:none}}
+
+/* guided layout */
+#steps{list-style:none;margin:0;padding:0;display:flex;gap:4px;counter-reset:s}
+#steps li{flex:1;text-align:center;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border-top:3px solid var(--line);padding-top:5px}
+#steps li.done{border-color:var(--green);color:var(--ink)}#steps li.now{border-color:var(--green);color:var(--green);font-weight:700}
+#body{display:flex;flex-direction:column;gap:12px}
+.page h2{font-size:1.15rem;letter-spacing:0;text-transform:none;color:var(--ink);font-weight:700}
+.choice{border:1.5px solid var(--line);border-radius:2px;padding:10px;background:var(--bg);display:flex;flex-direction:column;gap:8px}
+.choice.on{border-color:var(--green);box-shadow:inset 3px 0 0 var(--green)}
+.file span small{display:block;font-weight:400;color:var(--muted);margin-top:4px;font-size:.8rem}
+.btn.wide{width:100%}
+#nav{display:flex;gap:8px;position:sticky;bottom:0;background:var(--bg);padding:8px 0;border-top:1.5px solid var(--line)}#nav .btn{flex:1}
+.callout{border-left:3px solid var(--green);background:var(--bg);padding:8px 10px;font-size:.85rem;line-height:1.6}.callout .btn{display:flex;margin-top:6px;width:100%}
+.callout code{background:var(--surface);padding:0 4px;border:1px solid var(--line)}
+.recap{margin:0;padding-left:18px;font-size:.9rem}
+.files{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.files li{border:1.5px solid var(--line);padding:8px 10px;background:var(--bg)}.files a{color:var(--green);font-weight:600}.files small{display:block;color:var(--muted)}
+#mute{position:absolute;left:10px;top:10px;background:var(--surface);border:1.5px solid var(--line2);padding:6px 10px;font-size:.85rem;border-radius:2px;display:flex;gap:6px;align-items:center;cursor:pointer}
+.drawing #map canvas{cursor:crosshair}
+[hidden]{display:none!important}
