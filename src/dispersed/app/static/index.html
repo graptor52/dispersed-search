@@ -35,7 +35,11 @@
       <p class="hint" id="draw-hint" hidden>Click and drag on the map. Draw again to replace it.</p>
     </div>
     <p id="area-info" class="info" hidden></p>
-    <details class="open-old"><summary>Open an earlier result instead</summary>
+    <div id="recent-box" hidden>
+      <h3>Recent searches</h3>
+      <ul id="recent" class="files"></ul>
+    </div>
+    <details class="open-old"><summary>Open a result by path</summary>
       <label>Path to a .gpkg <input type="text" id="open-path" placeholder="/path/to/camping.gpkg"></label>
       <button type="button" id="open-btn" class="btn">Open</button>
     </details>
@@ -87,6 +91,7 @@
     <div class="bar"><div id="bar-fill"></div></div>
     <p id="stage" class="stage">Starting</p>
     <p id="elapsed" class="hint"></p>
+    <p id="quiet" class="hint" hidden></p>
     <p class="hint">You can leave this tab open and come back. Keep the terminal running.</p>
     <details><summary>Details</summary><pre id="log"></pre></details>
     <button id="cancel" class="btn">Cancel</button>
@@ -99,15 +104,38 @@
     <div class="legend"><i style="background:#1a7a3a"></i>75+ <i style="background:#6db35b"></i>60 to 75 <i style="background:#d9c24a"></i>under 60 <i style="background:#7a4bb0"></i>wilderness</div>
     <p class="hint">Click any shape for details. Zoom in to see the 25 m squares scored inside it.</p>
     <div class="callout"><b>This page is a preview.</b> The result is the set of files in <span id="where-files"></span>. Open them in CalTopo, QGIS, Gaia or Google Earth to plan with them.</div>
-    <details id="tune" open>
-      <summary>Adjust how spots are scored</summary>
+    <div class="tabs" id="rtabs" role="tablist">
+      <button role="tab" data-t="tune" aria-selected="true">Adjust scoring</button>
+      <button role="tab" data-t="list" aria-selected="false">List</button>
+      <button role="tab" data-t="short" aria-selected="false">Shortlist <span id="short-n">0</span></button>
+      <button role="tab" data-t="compare" aria-selected="false">Compare</button>
+    </div>
+    <div class="rt" id="rt-tune">
       <p class="hint">The map recolors as you drag. Slope, patch size and excluded areas need a new run.</p>
       <label>Flat ground vs access <output id="o-tw"></output><input type="range" id="s-tw" min="0" max="1" step="0.05"><span class="scale"><span>Easy access</span><span>Flat ground</span></span></label>
       <label>Road access fades over <output id="o-rd"></output><input type="range" id="s-rd" min="50" max="3000" step="50"></label>
       <label>Trail access fades over <output id="o-td"></output><input type="range" id="s-td" min="50" max="5000" step="50"></label>
       <label>Trail counts as <output id="o-tf"></output><input type="range" id="s-tf" min="0" max="1" step="0.05"></label>
       <button class="btn" id="reset">Back to the values used in the run</button>
-    </details>
+    </div>
+    <div class="rt" id="rt-list" hidden>
+      <div class="inline wrap"><label>Show <select id="l-scope"><option value="ordinary">Drive-in candidates</option><option value="wild">Wilderness</option><option value="all">All</option></select></label>
+        <a class="btn" id="csv" download>CSV</a></div>
+      <div class="tbl"><table id="tbl"><thead><tr><th></th><th data-k="rank">#</th><th data-k="score">Score</th><th data-k="area_m2">Area m²</th><th data-k="dist_road_m">Road m</th><th data-k="elev_m">Elev m</th></tr></thead><tbody></tbody></table></div>
+      <p class="hint" id="l-note"></p>
+    </div>
+    <div class="rt" id="rt-short" hidden>
+      <p class="hint">Star candidates in the list or on the map. They are saved with your results and written as a small named set.</p>
+      <ul id="short" class="files"></ul>
+      <button class="btn" id="short-write">Write shortlist files (KML, GPX, GeoJSON)</button>
+      <p id="short-done" class="hint" hidden></p>
+    </div>
+    <div class="rt" id="rt-compare" hidden>
+      <p class="hint">Lay another search over this one: blue outlines are the other search.</p>
+      <label>Compare with <select id="cmp-with"></select></label>
+      <div class="row"><button class="btn" id="cmp-go">Compare</button><button class="btn" id="cmp-clear">Clear</button></div>
+      <div id="cmp-out"></div>
+    </div>
   </section>
 
   <!-- 5 FILES -->
@@ -119,6 +147,13 @@
       <b>CalTopo:</b> Import, then choose the <code>.kml</code> (or <code>.geojson</code>) file. Candidates appear as folders by score.<br>
       <b>QGIS:</b> drag the <code>.gpkg</code> in; it is already styled.<br>
       <b>Phone or GPS:</b> the <code>.gpx</code> file holds one waypoint per candidate.
+    </div>
+    <div class="callout" id="short-callout" hidden>
+      <b>Your shortlist</b> has <span id="short-n2">0</span> candidates.
+      <button class="btn" id="short-write2">Write shortlist files</button>
+    </div>
+    <div class="callout">
+      <b>Spreadsheet:</b> <a id="csv2" download>download every candidate as CSV</a>, to sort and filter yourself.
     </div>
     <div id="tuned" class="callout">
       <b>Changed the sliders?</b> The files above use the run's own scores. Write copies that use your slider values:

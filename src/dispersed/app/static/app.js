@@ -27,7 +27,7 @@ const ready = new Promise((res) => map.on("load", res));
 const EMPTY = { type: "FeatureCollection", features: [] };
 
 // ---- state ----------------------------------------------------------------------------------------------------
-const st = { kind: null, path: null, bbox: null, excl: [], area: null, est: null, estSeq: 0, job: null, rid: null, info: null, scores: null, base: null, cellSeq: 0, page: "where", drawing: false };
+const st = { kind: null, path: null, bbox: null, excl: [], area: null, est: null, estSeq: 0, job: null, rid: null, info: null, scores: null, base: null, cellSeq: 0, short: [], page: "where", drawing: false };
 const PAGES = ["where", "rules", "run", "working", "review", "export"];
 const STEP_OF = { where: "where", rules: "rules", run: "run", working: "run", review: "review", export: "export" };
 const ORDER = ["where", "rules", "run", "review", "export"];
@@ -44,9 +44,11 @@ function go(page) {
   next.textContent = page === "review" ? "Get the files" : "Continue";
   next.disabled = page === "where" && !st.area;
   const results = ["review", "export"].includes(page) ? "visible" : "none", setup = results === "visible" ? "none" : "visible";
-  for (const id of ["pts", "cand-case", "cand-fill", "cand-line", "cell-fill"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", results);
+  for (const id of ["pts", "cand-case", "cand-fill", "cand-line", "cell-fill", "short-line", "short-ring", "cmp-line"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", results);
   for (const id of ["area-line", "area-fill"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", setup);
   if (page === "run") { recap(); estimate(); }
+  if (page === "where") loadRecent();
+  if (page === "export") exportExtras();
   $("#panel").scrollTop = 0;
 }
 $("#back").addEventListener("click", () => go(page_back()));
@@ -199,6 +201,8 @@ async function poll() {
   $("#bar-fill").style.width = Math.round(s.frac * 100) + "%";
   $("#stage").textContent = s.stage;
   $("#elapsed").textContent = `${Math.floor(s.seconds / 60)}m ${s.seconds % 60}s elapsed`;
+  $("#quiet").hidden = s.quiet_s < 45;
+  $("#quiet").textContent = `Nothing new for ${s.quiet_s} s. That is normal while a large file downloads or a server is slow to answer. It is still working.`;
   $("#log").textContent = s.log.join("\n");
   if (s.state === "done") return openResult({ job: st.job });
   if (s.state === "failed") { go("run"); notice("The run stopped: " + (s.error || "unknown error")); return; }
@@ -226,13 +230,14 @@ async function openResult({ job, rid, info }) {
   } catch (err) { notice(err.message); go("where"); return; }
   const i = st.info; st.base = i.base;
   for (const [k, [id]] of Object.entries(SLIDERS)) { const el = $("#" + id); if (+el.max < i.base[k]) el.max = i.base[k] * 2; el.value = i.base[k]; }
-  $("#tune").hidden = !i.has_cells;
+  $("#rtabs [data-t=tune]").hidden = !i.has_cells;
   $("#where-files").textContent = i.folder; $("#folder-out").textContent = i.folder;
   $("#summary").innerHTML = `<b>${fmt(i.n - i.n_wild)}</b> candidates` + (i.n_wild ? ` and <b>${fmt(i.n_wild)}</b> in wilderness` : "") + `, ${i.km2.toFixed(1)} km² of flat ground.` + (i.best != null ? ` Best score ${i.best.toFixed(0)}.` : "");
   $("#files").innerHTML = i.files.map(fileItem).join("");
   $("#exported").hidden = true;
   await ready; go("review");
   await loadCandidates();
+  await loadShort(); clearCompare(); showTab("tune");
   const [w, s, e, n] = i.bounds; map.fitBounds([[w, s], [e, n]], { padding: 50, duration: 800 });
   await applyScores();
 }
@@ -249,6 +254,8 @@ async function loadCandidates() {
   map.addLayer({ id: "cand-fill", type: "fill", source: "cands", minzoom: 11, paint: { "fill-color": COLORS.fair, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 11, 0.9, 14.5, 0.1] } });
   map.addLayer({ id: "cell-fill", type: "fill", source: "cells", minzoom: 12.5, paint: { "fill-color": "#888", "fill-opacity": 0.85, "fill-outline-color": "rgba(255,255,255,0.4)" } });
   map.addLayer({ id: "cand-line", type: "line", source: "cands", minzoom: 11, paint: { "line-color": COLORS.fair, "line-width": ["interpolate", ["linear"], ["zoom"], 11, 1, 15, 2.5] } });
+  map.addLayer({ id: "short-line", type: "line", source: "cands", filter: ["in", ["get", "id"], ["literal", []]], paint: { "line-color": "#B5452B", "line-width": 4 } });
+  map.addLayer({ id: "short-ring", type: "circle", source: "ptsrc", filter: ["in", ["get", "id"], ["literal", []]], paint: { "circle-color": "rgba(0,0,0,0)", "circle-radius": ["interpolate", ["linear"], ["zoom"], 6, 8, 13, 13], "circle-stroke-color": "#B5452B", "circle-stroke-width": 3 } });
   map.addLayer({ id: "pts", type: "circle", source: "ptsrc", maxzoom: 13, paint: { "circle-color": COLORS.fair, "circle-radius": ["interpolate", ["linear"], ["zoom"], 6, 3.5, 11, 5.5, 13, 8], "circle-stroke-color": "#fff", "circle-stroke-width": 1.6, "circle-opacity": 0.95 } });
 }
 function classColor(scoreExpr, wildExpr) {
@@ -267,6 +274,7 @@ async function applyScores() {
   map.setPaintProperty("pts", "circle-color", color);
   for (const [k, [id, out, f]] of Object.entries(SLIDERS)) $("#" + out).textContent = f(+$("#" + id).value);
   loadCells();
+  if (!$("#rt-list").hidden) loadList();
 }
 const applyScoresSoon = debounce(applyScores, 120);
 for (const [, [id]] of Object.entries(SLIDERS)) $("#" + id).addEventListener("input", () => { for (const [k, [i2, o, f]] of Object.entries(SLIDERS)) $("#" + o).textContent = f(+$("#" + i2).value); applyScoresSoon(); });
@@ -290,19 +298,26 @@ async function loadCells() {
 map.on("moveend", debounce(loadCells, 250));
 
 // click a candidate (or a cell inside one) for details
-map.on("click", async (e) => {
-  if (!st.rid || !["review", "export"].includes(st.page) || st.drawing) return;
-  const f = map.queryRenderedFeatures(e.point, { layers: ["pts"] })[0] || map.queryRenderedFeatures(e.point, { layers: ["cand-fill"] })[0] || map.queryRenderedFeatures(e.point, { layers: ["cell-fill"] })[0];
-  if (!f) return;
-  const id = f.properties.id ?? f.properties.candidate_id;
+const isShort = (id) => st.short.some((x) => x.id === id);
+async function showCandidate(id, lngLat) {
   try {
     const d = await api(`/api/results/${st.rid}/candidate/${id}?` + new URLSearchParams(params()));
     const el = document.createElement("div"); el.className = "pop";
     const h = document.createElement("h3"); h.textContent = d.name; el.append(h);
     d.description.split("\n").forEach((line) => { const p = document.createElement("p"); p.textContent = line; el.append(p); });
+    const star = document.createElement("button"); star.className = "star";
+    const paint = () => (star.textContent = isShort(id) ? "★ On your shortlist (remove)" : "☆ Add to shortlist");
+    paint(); star.onclick = () => { toggleShort(id); paint(); }; el.append(star);
+    el.append(document.createElement("br"));
     const a = document.createElement("a"); a.href = `https://www.google.com/maps/search/?api=1&query=${d.lat},${d.lng}`; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Open in Google Maps"; el.append(a);
-    new maplibregl.Popup({ maxWidth: "300px" }).setLngLat(e.lngLat).setDOMContent(el).addTo(map);
+    new maplibregl.Popup({ maxWidth: "300px" }).setLngLat(lngLat || [d.lng, d.lat]).setDOMContent(el).addTo(map);
   } catch (err) { notice(err.message); }
+}
+map.on("click", (e) => {
+  if (!st.rid || !["review", "export"].includes(st.page) || st.drawing) return;
+  const q = (l) => map.queryRenderedFeatures(e.point, { layers: [l] })[0];
+  const f = q("pts") || q("cand-fill") || q("cell-fill");
+  if (f) showCandidate(f.properties.id ?? f.properties.candidate_id, e.lngLat);
 });
 map.on("mousemove", (e) => { if (["review", "export"].includes(st.page)) map.getCanvas().style.cursor = map.queryRenderedFeatures(e.point, { layers: ["cand-fill", "pts"] }).length ? "pointer" : ""; });
 
@@ -327,6 +342,128 @@ $("#again").addEventListener("click", () => {
   go("rules");
 });
 $("#new").addEventListener("click", () => { go("where"); });
+
+// ---- review tabs ---------------------------------------------------------------------------------------------
+function showTab(t) {
+  $$("#rtabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.t === t));
+  for (const x of ["tune", "list", "short", "compare"]) $("#rt-" + x).hidden = x !== t;
+  if (t === "list") loadList();
+  if (t === "short") renderShort();
+  if (t === "compare") loadCompareChoices();
+}
+$$("#rtabs button").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.t)));
+
+// ---- list -----------------------------------------------------------------------------------------------------
+const lst = { sort: "rank", dir: "asc", seq: 0 };
+$$("#tbl th[data-k]").forEach((th) => th.addEventListener("click", () => {
+  const k = th.dataset.k;
+  lst.dir = lst.sort === k ? (lst.dir === "asc" ? "desc" : "asc") : (k === "rank" || k === "dist_road_m" ? "asc" : "desc"); lst.sort = k; loadList();
+}));
+$("#l-scope").addEventListener("change", loadList);
+async function loadList() {
+  const seq = ++lst.seq, scope = $("#l-scope").value;
+  const q = { ...params(), sort: lst.sort, dir: lst.dir, scope, limit: 300 };
+  const t = await api(`/api/results/${st.rid}/table?` + new URLSearchParams(q));
+  if (seq !== lst.seq) return;
+  $$("#tbl th[data-k]").forEach((th) => th.classList.toggle("on", th.dataset.k === lst.sort));
+  const body = $("#tbl tbody"); body.innerHTML = "";
+  for (const r of t.rows) {
+    const tr = document.createElement("tr");
+    const star = document.createElement("button"); star.className = "star" + (isShort(r.id) ? " on" : ""); star.textContent = isShort(r.id) ? "★" : "☆"; star.setAttribute("aria-label", "Toggle shortlist");
+    star.onclick = (e) => { e.stopPropagation(); toggleShort(r.id); star.className = "star" + (isShort(r.id) ? " on" : ""); star.textContent = isShort(r.id) ? "★" : "☆"; };
+    const c0 = document.createElement("td"); c0.append(star); tr.append(c0);
+    for (const v of [r.wild ? "W" + r.rank : r.rank, r.wild ? r.terrain_score : r.score, r.area_m2, r.dist_road_m, r.elev_m]) { const td = document.createElement("td"); td.textContent = v == null ? "-" : fmt(v); tr.append(td); }
+    tr.onclick = () => { map.flyTo({ center: [r.lng, r.lat], zoom: Math.max(map.getZoom(), 15.5), duration: 700 }); setTimeout(() => showCandidate(r.id, [r.lng, r.lat]), 800); };
+    body.append(tr);
+  }
+  $("#l-note").textContent = t.total > t.rows.length ? `Showing ${t.rows.length} of ${fmt(t.total)}. Download the CSV for all of them.` : `${fmt(t.total)} candidates.` + (scope === "wild" ? " Wilderness is scored on terrain alone." : "");
+  $("#csv").href = withT(`/api/results/${st.rid}/csv`, { ...params(), scope: "all" });
+  $("#csv2").href = $("#csv").href;
+}
+
+// ---- shortlist ------------------------------------------------------------------------------------------------
+const saveShort = debounce(() => api(`/api/results/${st.rid}/shortlist`, { items: st.short }).catch((e) => notice(e.message)), 400);
+async function loadShort() { st.short = (await api(`/api/results/${st.rid}/shortlist`)).items; shortChanged(false); }
+function toggleShort(id) {
+  const i = st.short.findIndex((x) => x.id === id);
+  if (i >= 0) st.short.splice(i, 1); else st.short.push({ id, label: "", note: "" });
+  shortChanged(true);
+}
+function shortChanged(save) {
+  const ids = st.short.map((x) => x.id);
+  for (const l of ["short-line", "short-ring"]) if (map.getLayer(l)) map.setFilter(l, ["in", ["get", "id"], ["literal", ids]]);
+  $("#short-n").textContent = $("#short-n2").textContent = ids.length;
+  $("#short-callout").hidden = !ids.length;
+  if (save) saveShort();
+  if (!$("#rt-short").hidden) renderShort();
+}
+function renderShort() {
+  const ul = $("#short"); ul.innerHTML = "";
+  if (!st.short.length) { ul.innerHTML = '<li class="hint">Nothing yet. Use the ☆ in the List tab or in a candidate\'s popup.</li>'; return; }
+  st.short.forEach((x, i) => {
+    const li = document.createElement("li");
+    const inp = document.createElement("input"); inp.type = "text"; inp.value = x.label; inp.placeholder = `Camp ${i + 1} (candidate ${x.id})`; inp.setAttribute("aria-label", "Name for candidate " + x.id);
+    inp.oninput = () => { x.label = inp.value; saveShort(); };
+    const go2 = document.createElement("button"); go2.className = "btn"; go2.textContent = "Show"; go2.onclick = async () => { const d = await api(`/api/results/${st.rid}/candidate/${x.id}?` + new URLSearchParams(params())); map.flyTo({ center: [d.lng, d.lat], zoom: 16, duration: 700 }); setTimeout(() => showCandidate(x.id, [d.lng, d.lat]), 800); };
+    const rm = document.createElement("button"); rm.className = "star on"; rm.textContent = "★"; rm.setAttribute("aria-label", "Remove from shortlist"); rm.onclick = () => toggleShort(x.id);
+    li.append(rm, inp, go2); ul.append(li);
+  });
+}
+async function writeShort(msgEl) {
+  try {
+    const r = await api(`/api/results/${st.rid}/shortlistfiles`, { params: params(), formats: ["kml", "geojson", "gpx"] });
+    msgEl.hidden = false; msgEl.textContent = `Wrote ${r.files.join(", ")} to ${r.folder}.`;
+    const have = new Set($$("#files a").map((a) => a.textContent));
+    r.files.filter((f) => !have.has(f)).forEach((f) => $("#files").insertAdjacentHTML("beforeend", fileItem(f)));
+  } catch (err) { notice(err.message); }
+}
+$("#short-write").addEventListener("click", () => { notice(""); writeShort($("#short-done")); });
+$("#short-write2").addEventListener("click", () => { notice(""); writeShort($("#exported")); });
+function exportExtras() { $("#csv2").href = withT(`/api/results/${st.rid}/csv`, { ...params(), scope: "all" }); shortChanged(false); }
+
+// ---- compare --------------------------------------------------------------------------------------------------
+async function loadCompareChoices() {
+  const items = (await api("/api/recent")).items.filter((i) => i.path !== (st.info && st.info.path));
+  const sel = $("#cmp-with"); sel.innerHTML = "";
+  if (!items.length) sel.innerHTML = "<option value=''>No other searches yet</option>";
+  items.forEach((i) => { const o = document.createElement("option"); o.value = i.path; o.textContent = `${i.name} (${fmt(i.n || 0)} candidates)`; sel.append(o); });
+}
+function clearCompare() { ["cmp-line"].forEach((id) => map.getLayer(id) && map.removeLayer(id)); map.getSource("cmp") && map.removeSource("cmp"); $("#cmp-out").innerHTML = ""; }
+$("#cmp-clear").addEventListener("click", clearCompare);
+$("#cmp-go").addEventListener("click", async () => {
+  const path = $("#cmp-with").value; if (!path) return;
+  try {
+    notice(""); clearCompare(); $("#cmp-out").textContent = "Comparing...";
+    const o = await api("/api/open", { path });
+    const [geo, c] = await Promise.all([
+      fetch(withT(`/api/results/${o.rid}/candidates`), { headers: { "X-Token": TOKEN } }).then((r) => r.json()),
+      api(`/api/results/${st.rid}/compare?other=${o.rid}`)]);
+    map.addSource("cmp", { type: "geojson", data: geo });
+    map.addLayer({ id: "cmp-line", type: "line", source: "cmp", paint: { "line-color": "#1f5fd1", "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1.5, 15, 3], "line-dasharray": [2, 1.5] } });
+    const row = (l, a, b) => `<tr><td>${l}</td><td>${a ?? "-"}</td><td>${b ?? "-"}</td></tr>`;
+    const f = (v, d = 0) => (v == null ? null : fmt(v, d));
+    $("#cmp-out").innerHTML = `<table class="cmp"><thead><tr><th></th><th>This (${c.a.name})</th><th style="color:#1f5fd1">Other (${c.b.name})</th></tr></thead><tbody>` +
+      row("Candidates", f(c.a.n), f(c.b.n)) + row("Score 75+", f(c.a.excellent), f(c.b.excellent)) + row("Best score", f(c.a.best), f(c.b.best)) + row("Typical score", f(c.a.typical), f(c.b.typical)) +
+      row("Flat ground km²", f(c.a.km2, 2), f(c.b.km2, 2)) + row("Wilderness", f(c.a.wild), f(c.b.wild)) + `</tbody></table>` +
+      `<p class="hint">${fmt(c.a_in_b)} of this search's ${fmt(c.n_a)} candidates overlap one in the other search; ${fmt(c.b_in_a)} of the other's ${fmt(c.n_b)} overlap one here. Scores are the stored ones from each run.</p>`;
+  } catch (err) { $("#cmp-out").textContent = ""; notice(err.message); }
+});
+
+// ---- recent searches ------------------------------------------------------------------------------------------
+async function loadRecent() {
+  let items = [];
+  try { items = (await api("/api/recent")).items; } catch { return; }
+  $("#recent-box").hidden = !items.length;
+  const ul = $("#recent"); ul.innerHTML = "";
+  for (const i of items.slice(0, 6)) {
+    const li = document.createElement("li");
+    const b = document.createElement("button"); b.className = "btn wide"; b.style.justifyContent = "space-between";
+    const d = new Date(i.when * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+    b.innerHTML = ""; const n = document.createElement("b"); n.textContent = i.name; const m = document.createElement("small"); m.textContent = `${fmt(i.n || 0)} candidates, ${d}`; b.append(n, m);
+    b.onclick = async () => { try { const r = await api("/api/open", { path: i.path }); openResult({ rid: r.rid, info: r.info }); } catch (err) { notice(err.message); } };
+    li.append(b); ul.append(li);
+  }
+}
 
 // ---- start ----------------------------------------------------------------------------------------------------
 const openId = new URLSearchParams(location.search).get("open");

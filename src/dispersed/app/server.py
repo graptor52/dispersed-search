@@ -18,7 +18,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 from .. import cli, region, settings
 from ..config import data_dir
-from . import jobs
+from . import jobs, recent
 from .results import Results, clean
 
 STATIC = Path(__file__).parent / "static"
@@ -61,7 +61,11 @@ class App:
             if not j or not j.gpkg.exists():
                 raise ApiError("Unknown result.", 404)
             self.results[rid] = Results(j.gpkg)
+            self.remember(self.results[rid])
         return self.results[rid]
+
+    def remember(self, r: Results):
+        recent.add(r.path, n=int(len(r.cand)), folder=str(r.folder))
 
 
 def make_handler(app: App):
@@ -188,7 +192,10 @@ def make_handler(app: App):
                 rid = uuid.uuid4().hex[:10]
                 r = Results(p)
                 app.results[rid] = r
+                app.remember(r)
                 return self._json({"rid": rid, "info": r.info()})
+            if method == "GET" and path == "/api/recent":
+                return self._json({"items": recent.load()})
             if method == "POST" and path == "/api/reveal":
                 p = Path(self.jbody().get("path", "")).expanduser()
                 if p.exists():
@@ -201,6 +208,24 @@ def make_handler(app: App):
                     return self._json(r.info())
                 if method == "GET" and what == "candidates":
                     return self._send(200, r.candidates_geojson())
+                if what == "shortlist":
+                    if method == "POST":
+                        return self._json({"items": r.set_shortlist(self.jbody().get("items", []))})
+                    return self._json({"items": r.shortlist()})
+                if method == "POST" and what == "shortlistfiles":
+                    b = self.jbody()
+                    files = r.shortlist_files(b.get("params", {}), b.get("formats") or ["kml", "geojson", "gpx"])
+                    return self._json({"files": [f.name for f in files], "folder": str(r.folder)})
+                if method == "GET" and what == "table":
+                    return self._json(r.table(q, q.get("sort", "rank"), q.get("dir") == "desc", q.get("scope", "ordinary"), min(int(q.get("limit", 300)), 5000)))
+                if method == "GET" and what == "csv":
+                    return self._send(200, r.csv(q, q.get("scope", "all")), "text/csv; charset=utf-8",
+                                      {"Content-Disposition": f'attachment; filename="{r.name}.candidates.csv"'})
+                if method == "GET" and what == "compare":
+                    other = app.results.get(q.get("other", ""))
+                    if not other:
+                        raise ApiError("Open the other result first.", 404)
+                    return self._json(r.compare(other))
                 if method == "GET" and what == "points":
                     return self._send(200, r.points_geojson())
                 if method == "GET" and what == "scores":

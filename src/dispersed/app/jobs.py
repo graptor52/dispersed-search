@@ -14,6 +14,7 @@ from .. import settings
 
 TILE = re.compile(r"^\s+tile (\d+)/(\d+)")
 PCT = re.compile(r"^\s+(\d+)%$")
+DL = re.compile(r"^\s+download (\d+)/(\d+) \((\d+) MB\)")
 # (line prefix, progress when it appears, what to tell the user)
 STAGES = [("Downloading OpenStreetMap", 0.02, "Downloading the OpenStreetMap extract (once)"), ("Land (", 0.03, "Finding public land"),
           ("Roads/trails", 0.06, "Reading roads and trails"), ("Water", 0.10, "Reading water"), ("Developed", 0.12, "Reading developed land"),
@@ -66,6 +67,9 @@ class Job:
         self.outdir, self.name = outdir, name
         self.state, self.frac, self.stage, self.lines = "starting", 0.0, "Starting", []
         self.error, self.started, self.proc = None, time.time(), None
+        self.dl = self.comp = None  # (done, total[, MB]) for the elevation download and for the tile analysis
+        self.dl_started = None
+        self.last_activity = time.time()
         outdir.mkdir(parents=True, exist_ok=True)
         self.settings_file = outdir / f"{name}.settings.toml"
         # inputs are referenced relative to the settings file, results by absolute path
@@ -94,12 +98,40 @@ class Job:
             tail = [l for l in self.lines if l.strip() and not l.lstrip().startswith(("tile ", "Traceback", "File ", "~", "^"))]
             self.error = tail[-1] if tail else "The run stopped without a result."
 
+    def _tiles(self):
+        """Progress through the elevation work: downloading runs ahead of analysing, so show both and estimate the time left."""
+        dl, comp = self.dl, self.comp
+        n = (dl or comp)[1]
+        dlf = dl[0] / max(dl[1], 1) if dl else 1.0
+        cf = comp[0] / max(n, 1) if comp else 0.0
+        self.frac = 0.18 + 0.74 * (0.65 * dlf + 0.35 * cf) if dl else 0.18 + 0.74 * cf
+        parts = []
+        if dl and dl[0] < dl[1]:
+            parts.append(f"Downloading elevation: {dl[0]} of {dl[1]} tiles ({dl[2] / 1000:.1f} GB so far)")
+        elif dl:
+            parts.append(f"Elevation downloaded ({dl[1]} tiles)")
+        if comp:
+            parts.append(f"Analysed {comp[0]} of {comp[1]} tiles")
+        done = 0.65 * dlf + 0.35 * cf if dl else cf
+        if self.dl_started and 0.03 < done < 1:
+            left = (time.time() - self.dl_started) * (1 - done) / done
+            parts.append(f"about {left / 60:.0f} min left" if left >= 90 else "under 2 min left")
+        self.stage = ". ".join(parts) if parts else "Preparing elevation tiles"
+
     def _line(self, line: str):
         self.lines.append(line)
+        self.last_activity = time.time()
+        m = DL.match(line)
+        if m:
+            self.dl_started = self.dl_started or self.started
+            self.dl = (int(m.group(1)), int(m.group(2)), int(m.group(3)))
+            self._tiles()
+            return
         m = TILE.match(line)
         if m:
-            k, n = int(m.group(1)), int(m.group(2))
-            self.frac, self.stage = 0.18 + 0.74 * k / max(n, 1), f"Analysing ground: tile {k} of {n}"
+            self.dl_started = self.dl_started or time.time()
+            self.comp = (int(m.group(1)), int(m.group(2)))
+            self._tiles()
             return
         m = PCT.match(line)
         if m and self.stage.startswith("Downloading"):
@@ -120,4 +152,4 @@ class Job:
 
     def status(self) -> dict:
         return {"id": self.id, "state": self.state, "frac": round(self.frac, 3), "stage": self.stage, "error": self.error,
-                "log": self.lines[-12:], "seconds": round(time.time() - self.started), "gpkg": str(self.gpkg) if self.state == "done" else None}
+                "log": self.lines[-12:], "quiet_s": round(time.time() - self.last_activity), "seconds": round(time.time() - self.started), "gpkg": str(self.gpkg) if self.state == "done" else None}

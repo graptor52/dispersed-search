@@ -33,7 +33,7 @@ from . import cache
 TNM = "https://tnmaccess.nationalmap.gov/api/v1/products"
 DATASET = "Digital Elevation Model (DEM) 1 meter"
 GDAL_ENV = dict(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif", GDAL_HTTP_MULTIPLEX="YES",
-                GDAL_HTTP_MAX_RETRY="4", GDAL_HTTP_RETRY_DELAY="1", VSI_CACHE="TRUE", GDAL_CACHEMAX=256 * 1024 * 1024)
+                GDAL_HTTP_MAX_RETRY="8", GDAL_HTTP_RETRY_DELAY="1", VSI_CACHE="TRUE", GDAL_CACHEMAX=256 * 1024 * 1024)
 NODATA_BELOW = -500.0  # 3DEP nodata is -999999; anything this low is "no data"
 
 
@@ -190,6 +190,22 @@ class CogSource:
             ds.write(np.where(np.isnan(a), -999999.0, a).astype("float32"), 1)
         os.replace(tmp, f)
         return a
+
+    def ensure(self, row0, col0, nrows, ncols, tries=3) -> int:
+        """Make sure a window is in the disk cache, downloading it if not. Returns the bytes written (0 when it was already there).
+        Transient failures (a busy server) are retried with a growing pause rather than failing the run."""
+        f = self._cache_file(row0, col0, nrows, ncols)
+        if f.exists():
+            return 0
+        for k in range(tries):
+            try:
+                self.window(row0, col0, nrows, ncols)
+                return f.stat().st_size if f.exists() else 0
+            except Exception:  # noqa: BLE001
+                if k == tries - 1:
+                    raise
+                time.sleep(3 * (k + 1))
+        return 0
 
     def _assemble(self, row0, col0, nrows, ncols) -> np.ndarray:
         g, cell = self.grid, self.grid.cell

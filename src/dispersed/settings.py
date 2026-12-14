@@ -3,7 +3,7 @@
     dispersed settings > my.toml        # a commented template with every setting and its default
     dispersed run --settings my.toml    # command-line options override the file
 
-The table below is the single source for validation, the template, the wizard and the README's option list.
+The table below is the single source for validation, the template and the README's option list.
 """
 import difflib
 import json
@@ -59,6 +59,7 @@ SCHEMA = [
     S("land", "secondary_road_buffer_m", "float", 60.0, "No candidates this close to a secondary road.", 0, 5000),
     S("land", "developed_buffer_m", "float", 25.0, "Buffer around developed land mapped as points or lines.", 0, 1000),
     S("run", "workers", "int", None, "Processes to use (default: cores minus 2).", 1, 256),
+    S("run", "downloads", "int", 12, "Elevation tiles to download at once, ahead of the processing. More is faster until the server or your connection pushes back.", 1, 64),
     S("run", "osm_pbf", "path", None, "Use this OpenStreetMap extract instead of downloading one."),
     S("run", "data_dir", "path", None, "Where downloads are kept (default ~/.dispersed)."),
     S("run", "dem_cache", "bool", True, "Keep elevation on disk so reruns skip the download."),
@@ -71,7 +72,7 @@ CONFIG_FIELD = {
     "access.road_decay_m": "road_decay_m", "access.trail_decay_m": "trail_decay_m", "access.trail_factor": "trail_factor",
     "score.terrain": "w_terrain", "score.access": "w_access", "score.flat": "w_flat", "score.size": "w_size",
     "land.highway_buffer_m": "major_road_buffer_m", "land.secondary_road_buffer_m": "secondary_road_buffer_m",
-    "land.developed_buffer_m": "developed_buffer_m", "run.workers": "workers", "run.dem_cache": "dem_cache",
+    "land.developed_buffer_m": "developed_buffer_m", "run.workers": "workers", "run.downloads": "downloads", "run.dem_cache": "dem_cache",
 }
 
 
