@@ -160,3 +160,22 @@ def test_wizard_stores_absolute_paths_so_saved_settings_work_from_anywhere(tmp_p
     text = (tmp_path / "out" / "trip.settings.toml").read_text()
     assert str(tmp_path.resolve() / "a.geojson") in text   # absolute, so it still resolves when run from another folder
     assert settings.load(tmp_path / "out" / "trip.settings.toml")["area.boundary"] == str((tmp_path / "a.geojson").resolve())
+
+
+def test_area_with_no_legal_land_gets_a_plain_message(monkeypatch):
+    from dispersed import land, pipeline
+    from dispersed.config import for_res
+    pad = gpd.GeoDataFrame({"Mang_Name": ["SPR", "SFW"], "Des_Tp": ["SP", "MPA"], "Pub_Access": ["OA", "OA"]},
+                           geometry=[box(-120.9, 35.2, -120.8, 35.3)] * 2, crs=4326)
+    sma = gpd.GeoDataFrame({"ADMIN_AGENCY_CODE": ["ST", "UND"]}, geometry=[box(-120.9, 35.2, -120.8, 35.3)] * 2, crs=4326)
+    cfg = for_res(1, bbox=(-120.95, 35.15, -120.75, 35.35))
+    legal, inh = land.build_legal(pad, sma, cfg)       # used to raise "Unknown column geometry"
+    assert legal.empty and list(legal.columns[:2]) == ["owner", "designation"]
+    monkeypatch.setattr(land, "fetch_legal_land", lambda c: (legal, inh))
+    with pytest.raises(SystemExit, match="No Forest Service or BLM land"):
+        pipeline._legal_land(cfg, None, None)
+    # everything excluded is its own message
+    ok = gpd.GeoDataFrame({"owner": ["USFS"], "designation": [""]}, geometry=[box(-120.9, 35.2, -120.8, 35.3)], crs=4326)
+    monkeypatch.setattr(land, "fetch_legal_land", lambda c: (ok, inh))
+    with pytest.raises(SystemExit, match="excluded areas cover all"):
+        pipeline._legal_land(cfg, None, box(-121, 35, -120, 36))
