@@ -1,0 +1,416 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>onx-markups-2026-12-14</name><Style id="0"><PolyStyle><color>993a7a1a</color></PolyStyle><LineStyle><color>ff3a7a1a</color><width>2</width></LineStyle><IconStyle><color>ff3a7a1a</color></IconStyle></Style><Style id="1"><PolyStyle><color>995bb36d</color></PolyStyle><LineStyle><color>ff5bb36d</color><width>2</width></LineStyle><IconStyle><color>ff5bb36d</color></IconStyle></Style><Style id="2"><PolyStyle><color>994ac2d9</color></PolyStyle><LineStyle><color>ff4ac2d9</color><width>2</width></LineStyle><IconStyle><color>ff4ac2d9</color></IconStyle></Style><Style id="3"><PolyStyle><color>99b04b7a</color></PolyStyle><LineStyle><color>ffb04b7a</color><width>2</width></LineStyle><IconStyle><color>ffb04b7a</color></IconStyle></Style><Folder><name>Excellent (75+)</name><Placemark><name>#1 score 81</name><description>Score 81 (best cell 82); terrain 65, access 99
+262 m2 flat, mean slope 1.4%, elevation 783 m
+nearest road 3 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 20%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s0</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.452936,35.265588,0 -120.453060,35.265491,0 -120.453106,35.265402,0 -120.453109,35.265321,0 -120.453054,35.265320,0 -120.452997,35.265373,0 -120.452893,35.265551,0 -120.452936,35.265588,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark></Folder><Folder><name>Good (60-75)</name><Placemark><name>#2 score 74</name><description>Score 74 (best cell 80); terrain 54, access 99
+1,260 m2 flat, mean slope 4.8%, elevation 726 m
+nearest road 4 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 12%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.476776,35.278636,0 -120.476856,35.278547,0 -120.476793,35.278447,0 -120.476728,35.278418,0 -120.476730,35.278364,0 -120.476798,35.278284,0 -120.476789,35.278212,0 -120.476667,35.278255,0 -120.476654,35.278326,0 -120.476577,35.278334,0 -120.476544,35.278333,0 -120.476502,35.278269,0 -120.476229,35.278209,0 -120.476259,35.278309,0 -120.476410,35.278393,0 -120.476473,35.278503,0 -120.476658,35.278561,0 -120.476776,35.278636,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#3 score 73</name><description>Score 73 (best cell 78); terrain 54, access 99
+698 m2 flat, mean slope 3.9%, elevation 879 m
+nearest road 4 m (dirt road/track); MVUM 30S11 HI MOUNTAIN OHV: Roads open to all Vehicles, Seasonal
+Land: USFS; canopy 44%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.440019,35.264270,0 -120.440549,35.264209,0 -120.440726,35.264149,0 -120.440728,35.264086,0 -120.440375,35.264151,0 -120.440287,35.264149,0 -120.440189,35.264093,0 -120.440132,35.264164,0 -120.439987,35.264233,0 -120.440019,35.264270,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#4 score 71</name><description>Score 71 (best cell 72); terrain 49, access 99
+241 m2 flat, mean slope 3.5%, elevation 787 m
+nearest road 4 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 17%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.461013,35.270535,0 -120.461104,35.270438,0 -120.461119,35.270312,0 -120.461088,35.270267,0 -120.461009,35.270319,0 -120.460981,35.270526,0 -120.461013,35.270535,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#5 score 69</name><description>Score 69 (best cell 72); terrain 47, access 99
+841 m2 flat, mean slope 5.0%, elevation 717 m
+nearest road 4 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 12%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.474733,35.277890,0 -120.474767,35.277845,0 -120.474650,35.277726,0 -120.474782,35.277738,0 -120.474824,35.277783,0 -120.474822,35.277847,0 -120.474931,35.277876,0 -120.474993,35.277670,0 -120.474904,35.277686,0 -120.474576,35.277634,0 -120.474476,35.277659,0 -120.474475,35.277713,0 -120.474539,35.277778,0 -120.474536,35.277850,0 -120.474612,35.277887,0 -120.474733,35.277890,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#6 score 69</name><description>Score 69 (best cell 74); terrain 45, access 99
+484 m2 flat, mean slope 4.6%, elevation 793 m
+nearest road 4 m (dirt road/track); MVUM 30S11 HI MOUNTAIN OHV: Roads open to all Vehicles, Seasonal
+Land: USFS; canopy 18%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.458974,35.268618,0 -120.459008,35.268582,0 -120.458957,35.268464,0 -120.458841,35.268281,0 -120.458786,35.268280,0 -120.458774,35.268343,0 -120.458717,35.268387,0 -120.458737,35.268459,0 -120.458811,35.268542,0 -120.458974,35.268618,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#7 score 69</name><description>Score 69 (best cell 73); terrain 64, access 74
+1,877 m2 flat, mean slope 4.3%, elevation 487 m
+nearest road 119 m (paved road); n/a (not Forest Service land; no MVUM)
+Land: BLM; canopy 38%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.479846,35.294132,0 -120.480100,35.294119,0 -120.480246,35.293996,0 -120.480215,35.293959,0 -120.480239,35.293887,0 -120.480022,35.293793,0 -120.479845,35.293834,0 -120.479681,35.293804,0 -120.479627,35.293776,0 -120.479489,35.293592,0 -120.479390,35.293590,0 -120.479379,35.293617,0 -120.479453,35.293709,0 -120.479462,35.293781,0 -120.479571,35.293783,0 -120.479569,35.293864,0 -120.479645,35.293902,0 -120.479676,35.293966,0 -120.479661,35.294074,0 -120.479727,35.294075,0 -120.479762,35.294022,0 -120.479872,35.294015,0 -120.479915,35.294043,0 -120.479827,35.294050,0 -120.479804,35.294086,0 -120.479846,35.294132,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#8 score 68</name><description>Score 68 (best cell 69); terrain 43, access 99
+389 m2 flat, mean slope 4.7%, elevation 919 m
+nearest road 4 m (dirt road/track); MVUM 30S11 HI MOUNTAIN OHV: Roads open to all Vehicles, Seasonal
+Land: USFS; canopy 32%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.435958,35.262354,0 -120.435992,35.262336,0 -120.435993,35.262291,0 -120.435943,35.262137,0 -120.435888,35.262127,0 -120.435707,35.262285,0 -120.435958,35.262354,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#9 score 66</name><description>Score 66 (best cell 68); terrain 40, access 98
+552 m2 flat, mean slope 5.4%, elevation 688 m
+nearest road 9 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 6%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.477272,35.277177,0 -120.477318,35.277132,0 -120.477373,35.277134,0 -120.477374,35.277089,0 -120.477255,35.277023,0 -120.477150,35.276877,0 -120.477062,35.276857,0 -120.477007,35.276883,0 -120.476984,35.276918,0 -120.477003,35.276991,0 -120.477143,35.277093,0 -120.477264,35.277104,0 -120.477207,35.277148,0 -120.477272,35.277177,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#10 score 65</name><description>Score 65 (best cell 67); terrain 49, access 76
+882 m2 flat, mean slope 4.9%, elevation 513 m
+nearest road 107 m (paved road); n/a (not Forest Service land; no MVUM)
+Land: BLM; canopy 21%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.476126,35.291449,0 -120.476171,35.291405,0 -120.476117,35.291386,0 -120.476107,35.291349,0 -120.476184,35.291342,0 -120.476175,35.291261,0 -120.475988,35.291275,0 -120.475899,35.291327,0 -120.475833,35.291326,0 -120.475712,35.291314,0 -120.475474,35.291192,0 -120.475429,35.291218,0 -120.475460,35.291273,0 -120.475482,35.291282,0 -120.475516,35.291265,0 -120.475527,35.291265,0 -120.475537,35.291274,0 -120.475503,35.291319,0 -120.475577,35.291410,0 -120.475798,35.291379,0 -120.475873,35.291435,0 -120.476126,35.291449,0</coordinates></LinearRing></outerBoundaryIs><innerBoundaryIs><LinearRing><coordinates>-120.475538,35.291247,0 -120.475527,35.291265,0 -120.475527,35.291247,0 -120.475538,35.291247,0</coordinates></LinearRing></innerBoundaryIs></Polygon></Placemark><Placemark><name>#11 score 65</name><description>Score 65 (best cell 66); terrain 38, access 98
+231 m2 flat, mean slope 4.7%, elevation 737 m
+nearest road 9 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 35%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.472910,35.277122,0 -120.473111,35.277018,0 -120.473124,35.276946,0 -120.472992,35.276952,0 -120.472867,35.277085,0 -120.472910,35.277122,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#12 score 65</name><description>Score 65 (best cell 66); terrain 37, access 99
+518 m2 flat, mean slope 5.6%, elevation 758 m
+nearest road 4 m (dirt road/track); MVUM 30S11 HI MOUNTAIN OHV: Roads open to all Vehicles, Seasonal
+Land: USFS; canopy 8%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.465074,35.273181,0 -120.465310,35.273032,0 -120.465336,35.272916,0 -120.465281,35.272887,0 -120.465103,35.272956,0 -120.465091,35.273019,0 -120.465014,35.273008,0 -120.465042,35.273171,0 -120.465074,35.273181,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#13 score 63</name><description>Score 63 (best cell 66); terrain 45, access 87
+243 m2 flat, mean slope 4.0%, elevation 757 m
+nearest road 57 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 33%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.473318,35.276382,0 -120.473650,35.276317,0 -120.473661,35.276290,0 -120.473629,35.276262,0 -120.473475,35.276259,0 -120.473319,35.276337,0 -120.473318,35.276382,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#14 score 63</name><description>Score 63 (best cell 69); terrain 36, access 97
+246 m2 flat, mean slope 5.0%, elevation 733 m
+nearest road 11 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 29%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.471616,35.276680,0 -120.471869,35.276658,0 -120.471840,35.276522,0 -120.471786,35.276521,0 -120.471606,35.276653,0 -120.471616,35.276680,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#15 score 63</name><description>Score 63 (best cell 63); terrain 37, access 94
+265 m2 flat, mean slope 5.0%, elevation 800 m
+nearest road 26 m (dirt road/track); MVUM 30S11 HI MOUNTAIN OHV: Roads open to all Vehicles, Seasonal
+Land: USFS; canopy 33%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.458741,35.269748,0 -120.458808,35.269714,0 -120.458789,35.269596,0 -120.458678,35.269630,0 -120.458647,35.269575,0 -120.458546,35.269636,0 -120.458588,35.269691,0 -120.458665,35.269693,0 -120.458741,35.269748,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#16 score 62</name><description>Score 62 (best cell 63); terrain 42, access 87
+178 m2 flat, mean slope 4.1%, elevation 731 m
+nearest road 55 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 21%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.472034,35.275958,0 -120.472058,35.275896,0 -120.472030,35.275715,0 -120.471998,35.275705,0 -120.471953,35.275740,0 -120.471950,35.275821,0 -120.472001,35.275949,0 -120.472034,35.275958,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#17 score 62</name><description>Score 62 (best cell 63); terrain 37, access 95
+337 m2 flat, mean slope 5.2%, elevation 724 m
+nearest road 19 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 7%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.475535,35.277546,0 -120.475747,35.277460,0 -120.475899,35.277490,0 -120.475934,35.277455,0 -120.475716,35.277387,0 -120.475548,35.277483,0 -120.475339,35.277497,0 -120.475349,35.277524,0 -120.475535,35.277546,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#18 score 61</name><description>Score 61 (best cell 63); terrain 30, access 99
+328 m2 flat, mean slope 6.0%, elevation 715 m
+nearest road 4 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 7%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.475499,35.277996,0 -120.475555,35.277952,0 -120.475557,35.277907,0 -120.475382,35.277867,0 -120.475117,35.277925,0 -120.475170,35.277962,0 -120.475313,35.277956,0 -120.475499,35.277996,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#19 score 61</name><description>Score 61 (best cell 63); terrain 30, access 99
+187 m2 flat, mean slope 5.6%, elevation 811 m
+nearest road 4 m (dirt road/track); MVUM 30S11 HI MOUNTAIN OHV: Roads open to all Vehicles, Seasonal
+Land: USFS; canopy 10%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.447504,35.265302,0 -120.447757,35.265290,0 -120.447769,35.265263,0 -120.447694,35.265207,0 -120.447617,35.265205,0 -120.447494,35.265275,0 -120.447504,35.265302,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#20 score 60</name><description>Score 60 (best cell 61); terrain 38, access 87
+305 m2 flat, mean slope 4.9%, elevation 676 m
+nearest road 56 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 8%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.476286,35.276029,0 -120.476353,35.275968,0 -120.476333,35.275904,0 -120.476237,35.275821,0 -120.476138,35.275819,0 -120.476126,35.275864,0 -120.476209,35.276019,0 -120.476286,35.276029,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark></Folder><Folder><name>Fair (under 60)</name><Placemark><name>#21 score 60</name><description>Score 60 (best cell 62); terrain 37, access 87
+432 m2 flat, mean slope 5.5%, elevation 695 m
+nearest road 56 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 23%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.477658,35.276788,0 -120.477659,35.276743,0 -120.477758,35.276754,0 -120.477792,35.276728,0 -120.477782,35.276700,0 -120.477674,35.276617,0 -120.477565,35.276615,0 -120.477522,35.276569,0 -120.477477,35.276586,0 -120.477440,35.276720,0 -120.477483,35.276748,0 -120.477583,35.276732,0 -120.477581,35.276777,0 -120.477658,35.276788,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#22 score 56</name><description>Score 56 (best cell 60); terrain 26, access 94
+155 m2 flat, mean slope 5.9%, elevation 611 m
+nearest road 26 m (dirt road/track); MVUM 30S11 HI MOUNTAIN OHV: Roads open to all Vehicles, Seasonal
+Land: USFS; canopy 6%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.481779,35.277523,0 -120.481968,35.277473,0 -120.481969,35.277428,0 -120.481782,35.277424,0 -120.481759,35.277486,0 -120.481779,35.277523,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#23 score 56</name><description>Score 56 (best cell 58); terrain 22, access 98
+157 m2 flat, mean slope 6.6%, elevation 719 m
+nearest road 7 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 17%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.475833,35.278580,0 -120.475966,35.278546,0 -120.475859,35.278427,0 -120.475804,35.278426,0 -120.475812,35.278543,0 -120.475833,35.278580,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#24 score 55</name><description>Score 55 (best cell 59); terrain 23, access 96
+188 m2 flat, mean slope 6.5%, elevation 883 m
+nearest road 15 m (dirt road/track); MVUM 30S11 HI MOUNTAIN OHV: Roads open to all Vehicles, Seasonal
+Land: USFS; canopy 34%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.439938,35.264061,0 -120.439918,35.263997,0 -120.439767,35.263895,0 -120.439712,35.263894,0 -120.439742,35.263984,0 -120.439817,35.264040,0 -120.439938,35.264061,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#25 score 54</name><description>Score 54 (best cell 57); terrain 49, access 60
+1,273 m2 flat, mean slope 5.5%, elevation 662 m
+nearest road 249 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 37%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.480044,35.284572,0 -120.480067,35.284545,0 -120.480144,35.284547,0 -120.480191,35.284431,0 -120.480108,35.284294,0 -120.479966,35.284246,0 -120.479913,35.284172,0 -120.479880,35.284181,0 -120.479856,35.284252,0 -120.479767,35.284287,0 -120.479765,35.284359,0 -120.479622,35.284338,0 -120.479566,35.284382,0 -120.479609,35.284428,0 -120.479784,35.284458,0 -120.479847,35.284541,0 -120.479925,35.284524,0 -120.479967,35.284570,0 -120.480044,35.284572,0</coordinates></LinearRing></outerBoundaryIs><innerBoundaryIs><LinearRing><coordinates>-120.479841,35.284369,0 -120.479830,35.284378,0 -120.479830,35.284369,0 -120.479841,35.284369,0</coordinates></LinearRing></innerBoundaryIs></Polygon></Placemark><Placemark><name>#26 score 54</name><description>Score 54 (best cell 57); terrain 49, access 60
+1,422 m2 flat, mean slope 5.7%, elevation 833 m
+nearest road 472 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 23%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.431780,35.266249,0 -120.431945,35.266226,0 -120.431958,35.266172,0 -120.432014,35.266128,0 -120.432028,35.266047,0 -120.432106,35.266013,0 -120.432152,35.265942,0 -120.432109,35.265905,0 -120.431989,35.265893,0 -120.432034,35.265849,0 -120.432015,35.265758,0 -120.431839,35.265755,0 -120.431753,35.265717,0 -120.431718,35.265770,0 -120.431618,35.265786,0 -120.431616,35.265849,0 -120.431659,35.265895,0 -120.431687,35.266058,0 -120.431774,35.266078,0 -120.431767,35.265943,0 -120.431825,35.265872,0 -120.431924,35.265847,0 -120.431865,35.265981,0 -120.431941,35.266009,0 -120.431972,35.266064,0 -120.431808,35.266061,0 -120.431806,35.266115,0 -120.431750,35.266158,0 -120.431780,35.266249,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#27 score 53</name><description>Score 53 (best cell 58); terrain 49, access 59
+836 m2 flat, mean slope 4.8%, elevation 674 m
+nearest road 249 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 54%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.480510,35.283707,0 -120.480880,35.283832,0 -120.480871,35.283769,0 -120.480763,35.283721,0 -120.480809,35.283650,0 -120.480725,35.283540,0 -120.480760,35.283469,0 -120.480730,35.283360,0 -120.480643,35.283340,0 -120.480619,35.283385,0 -120.480586,35.283384,0 -120.480595,35.283448,0 -120.480561,35.283483,0 -120.480605,35.283511,0 -120.480661,35.283476,0 -120.480670,35.283512,0 -120.480592,35.283556,0 -120.480591,35.283601,0 -120.480510,35.283707,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#28 score 52</name><description>Score 52 (best cell 55); terrain 37, access 66
+223 m2 flat, mean slope 4.9%, elevation 974 m
+nearest road 165 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 11%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.426108,35.260008,0 -120.426142,35.259991,0 -120.426144,35.259919,0 -120.426083,35.259746,0 -120.426029,35.259718,0 -120.425995,35.259762,0 -120.426015,35.259835,0 -120.426078,35.259917,0 -120.426054,35.259971,0 -120.426108,35.260008,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#29 score 52</name><description>Score 52 (best cell 52); terrain 42, access 62
+174 m2 flat, mean slope 4.0%, elevation 619 m
+nearest road 188 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 15%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.479087,35.286715,0 -120.479135,35.286590,0 -120.479103,35.286544,0 -120.478969,35.286632,0 -120.478989,35.286677,0 -120.479087,35.286715,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#30 score 51</name><description>Score 51 (best cell 52); terrain 32, access 73
+167 m2 flat, mean slope 5.3%, elevation 494 m
+nearest road 127 m (paved road); n/a (not Forest Service land; no MVUM)
+Land: BLM; canopy 37%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.478939,35.293247,0 -120.478973,35.293221,0 -120.478963,35.293185,0 -120.478878,35.293102,0 -120.478779,35.293091,0 -120.478766,35.293154,0 -120.478810,35.293155,0 -120.478820,35.293200,0 -120.478939,35.293247,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#31 score 51</name><description>Score 51 (best cell 51); terrain 28, access 79
+312 m2 flat, mean slope 6.3%, elevation 519 m
+nearest road 97 m (dirt road/track); n/a (not Forest Service land; no MVUM)
+Land: BLM; canopy 36%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.480034,35.292333,0 -120.480080,35.292289,0 -120.479974,35.292160,0 -120.479808,35.292166,0 -120.479806,35.292238,0 -120.479849,35.292284,0 -120.480034,35.292333,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#32 score 50</name><description>Score 50 (best cell 52); terrain 44, access 59
+386 m2 flat, mean slope 4.5%, elevation 834 m
+nearest road 465 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 22%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.432315,35.266702,0 -120.432382,35.266659,0 -120.432307,35.266603,0 -120.432057,35.266508,0 -120.431990,35.266542,0 -120.432150,35.266690,0 -120.432315,35.266702,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#33 score 50</name><description>Score 50 (best cell 53); terrain 34, access 71
+269 m2 flat, mean slope 5.5%, elevation 500 m
+nearest road 139 m (paved road); n/a (not Forest Service land; no MVUM)
+Land: BLM; canopy 33%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.478211,35.292628,0 -120.478245,35.292602,0 -120.478216,35.292475,0 -120.478140,35.292428,0 -120.478018,35.292453,0 -120.478017,35.292516,0 -120.478093,35.292527,0 -120.478092,35.292572,0 -120.478211,35.292628,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#34 score 50</name><description>Score 50 (best cell 58); terrain 53, access 51
+4,951 m2 flat, mean slope 5.9%, elevation 632 m
+nearest road 272 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 32%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.466635,35.279199,0 -120.466668,35.279181,0 -120.466728,35.279038,0 -120.466708,35.278957,0 -120.466631,35.278964,0 -120.466665,35.278938,0 -120.466668,35.278839,0 -120.466625,35.278811,0 -120.466683,35.278713,0 -120.466641,35.278649,0 -120.466707,35.278632,0 -120.466721,35.278542,0 -120.466572,35.278395,0 -120.466494,35.278420,0 -120.466485,35.278366,0 -120.466584,35.278341,0 -120.466565,35.278251,0 -120.466456,35.278239,0 -120.466446,35.278203,0 -120.466402,35.278202,0 -120.466446,35.278185,0 -120.466504,35.278096,0 -120.466351,35.278084,0 -120.466282,35.278182,0 -120.466249,35.278181,0 -120.466257,35.278262,0 -120.466323,35.278273,0 -120.466364,35.278346,0 -120.466319,35.278390,0 -120.466327,35.278480,0 -120.466435,35.278563,0 -120.466433,35.278618,0 -120.466291,35.278596,0 -120.466248,35.278551,0 -120.466170,35.278594,0 -120.466128,35.278521,0 -120.466183,35.278522,0 -120.466184,35.278477,0 -120.466130,35.278449,0 -120.466185,35.278468,0 -120.466219,35.278433,0 -120.466198,35.278396,0 -120.466111,35.278367,0 -120.466112,35.278331,0 -120.466145,35.278323,0 -120.466148,35.278242,0 -120.466094,35.278196,0 -120.466097,35.278115,0 -120.466143,35.278044,0 -120.466100,35.278007,0 -120.466034,35.278005,0 -120.465977,35.278076,0 -120.465881,35.278354,0 -120.465835,35.278407,0 -120.465845,35.278443,0 -120.465778,35.278478,0 -120.465764,35.278567,0 -120.465785,35.278595,0 -120.465906,35.278588,0 -120.465949,35.278634,0 -120.466037,35.278636,0 -120.466093,35.278601,0 -120.466158,35.278612,0 -120.466222,35.278685,0 -120.466227,35.278884,0 -120.466404,35.278842,0 -120.466368,35.278941,0 -120.466383,35.279157,0 -120.466635,35.279199,0</coordinates></LinearRing></outerBoundaryIs><innerBoundaryIs><LinearRing><coordinates>-120.466631,35.278964,0 -120.466620,35.278973,0 -120.466620,35.278964,0 -120.466631,35.278964,0</coordinates></LinearRing></innerBoundaryIs><innerBoundaryIs><LinearRing><coordinates>-120.466462,35.278735,0 -120.466397,35.278725,0 -120.466387,35.278689,0 -120.466431,35.278690,0 -120.466462,35.278735,0</coordinates></LinearRing></innerBoundaryIs><innerBoundaryIs><LinearRing><coordinates>-120.466170,35.278594,0 -120.466158,35.278612,0 -120.466159,35.278594,0 -120.466170,35.278594,0</coordinates></LinearRing></innerBoundaryIs><innerBoundaryIs><LinearRing><coordinates>-120.466543,35.278602,0 -120.466501,35.278565,0 -120.466514,35.278484,0 -120.466578,35.278557,0 -120.466543,35.278602,0</coordinates></LinearRing></innerBoundaryIs></Polygon></Placemark><Placemark><name>#35 score 49</name><description>Score 49 (best cell 55); terrain 52, access 48
+1,429 m2 flat, mean slope 5.4%, elevation 775 m
+nearest road 369 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 41%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.434684,35.267888,0 -120.434873,35.267829,0 -120.434897,35.267776,0 -120.434941,35.267777,0 -120.434939,35.267822,0 -120.435104,35.267825,0 -120.435161,35.267754,0 -120.435153,35.267655,0 -120.435232,35.267594,0 -120.435234,35.267548,0 -120.435036,35.267553,0 -120.435043,35.267680,0 -120.434977,35.267669,0 -120.434915,35.267560,0 -120.434870,35.267568,0 -120.434768,35.267674,0 -120.434681,35.267663,0 -120.434727,35.267592,0 -120.434695,35.267546,0 -120.434640,35.267545,0 -120.434540,35.267606,0 -120.434538,35.267651,0 -120.434635,35.267716,0 -120.434545,35.267768,0 -120.434684,35.267888,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#36 score 48</name><description>Score 48 (best cell 49); terrain 24, access 75
+160 m2 flat, mean slope 6.2%, elevation 493 m
+nearest road 115 m (paved road); n/a (not Forest Service land; no MVUM)
+Land: BLM; canopy 38%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.479034,35.293385,0 -120.479068,35.293358,0 -120.479058,35.293331,0 -120.478970,35.293320,0 -120.478885,35.293237,0 -120.478840,35.293254,0 -120.478838,35.293308,0 -120.478881,35.293354,0 -120.479034,35.293385,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#37 score 46</name><description>Score 46 (best cell 46); terrain 32, access 62
+287 m2 flat, mean slope 5.8%, elevation 497 m
+nearest road 189 m (dirt road/track); n/a (not Forest Service land; no MVUM)
+Land: BLM; canopy 36%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.480384,35.293476,0 -120.480473,35.293433,0 -120.480452,35.293405,0 -120.480477,35.293288,0 -120.480434,35.293261,0 -120.480401,35.293269,0 -120.480388,35.293323,0 -120.480267,35.293329,0 -120.480244,35.293356,0 -120.480286,35.293420,0 -120.480384,35.293476,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#38 score 45</name><description>Score 45 (best cell 48); terrain 36, access 57
+318 m2 flat, mean slope 5.3%, elevation 665 m
+nearest road 227 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 45%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.464668,35.276354,0 -120.464669,35.276309,0 -120.464583,35.276262,0 -120.464489,35.276080,0 -120.464413,35.276069,0 -120.464409,35.276177,0 -120.464440,35.276241,0 -120.464506,35.276260,0 -120.464558,35.276343,0 -120.464668,35.276354,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#39 score 45</name><description>Score 45 (best cell 45); terrain 33, access 59
+250 m2 flat, mean slope 5.5%, elevation 928 m
+nearest road 209 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 29%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.427394,35.258963,0 -120.427504,35.258956,0 -120.427518,35.258866,0 -120.427278,35.258807,0 -120.427276,35.258879,0 -120.427394,35.258963,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#40 score 45</name><description>Score 45 (best cell 45); terrain 37, access 51
+200 m2 flat, mean slope 4.8%, elevation 824 m
+nearest road 267 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 37%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.434273,35.266302,0 -120.434437,35.266315,0 -120.434441,35.266207,0 -120.434264,35.266221,0 -120.434273,35.266302,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#41 score 44</name><description>Score 44 (best cell 45); terrain 31, access 60
+397 m2 flat, mean slope 6.1%, elevation 637 m
+nearest road 304 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 53%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.480378,35.285859,0 -120.480423,35.285824,0 -120.480413,35.285796,0 -120.480272,35.285712,0 -120.480210,35.285612,0 -120.480144,35.285611,0 -120.480118,35.285718,0 -120.480161,35.285755,0 -120.480170,35.285827,0 -120.480378,35.285859,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#42 score 43</name><description>Score 43 (best cell 44); terrain 32, access 57
+249 m2 flat, mean slope 5.6%, elevation 640 m
+nearest road 224 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 33%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.479594,35.285599,0 -120.479661,35.285582,0 -120.479707,35.285520,0 -120.479599,35.285437,0 -120.479511,35.285435,0 -120.479508,35.285552,0 -120.479594,35.285599,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#43 score 43</name><description>Score 43 (best cell 50); terrain 30, access 59
+282 m2 flat, mean slope 6.0%, elevation 623 m
+nearest road 241 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 25%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.479414,35.286821,0 -120.479484,35.286687,0 -120.479594,35.286690,0 -120.479619,35.286564,0 -120.479564,35.286563,0 -120.479475,35.286624,0 -120.479409,35.286614,0 -120.479381,35.286812,0 -120.479414,35.286821,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#44 score 39</name><description>Score 39 (best cell 40); terrain 19, access 64
+162 m2 flat, mean slope 6.9%, elevation 664 m
+nearest road 178 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 50%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.479527,35.284219,0 -120.479595,35.284166,0 -120.479672,35.284167,0 -120.479673,35.284122,0 -120.479532,35.284074,0 -120.479486,35.284137,0 -120.479495,35.284209,0 -120.479527,35.284219,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#45 score 38</name><description>Score 38 (best cell 40); terrain 39, access 38
+232 m2 flat, mean slope 4.7%, elevation 655 m
+nearest road 383 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 47%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.464275,35.278022,0 -120.464572,35.278002,0 -120.464585,35.277939,0 -120.464498,35.277928,0 -120.464221,35.277985,0 -120.464275,35.278022,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#46 score 37</name><description>Score 37 (best cell 38); terrain 32, access 43
+527 m2 flat, mean slope 6.3%, elevation 671 m
+nearest road 338 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 42%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.463167,35.276548,0 -120.463234,35.276504,0 -120.463246,35.276459,0 -120.463153,35.276286,0 -120.463021,35.276292,0 -120.462986,35.276355,0 -120.462932,35.276318,0 -120.462865,35.276343,0 -120.462852,35.276415,0 -120.463050,35.276428,0 -120.463103,35.276465,0 -120.463123,35.276538,0 -120.463167,35.276548,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#47 score 36</name><description>Score 36 (best cell 38); terrain 34, access 39
+227 m2 flat, mean slope 5.2%, elevation 667 m
+nearest road 380 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 38%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.463109,35.276988,0 -120.463123,35.276899,0 -120.462973,35.276760,0 -120.462918,35.276759,0 -120.462927,35.276822,0 -120.463043,35.276978,0 -120.463109,35.276988,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>#48 score 30</name><description>Score 30 (best cell 31); terrain 24, access 38
+257 m2 flat, mean slope 6.6%, elevation 666 m
+nearest road 393 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 35%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.462390,35.276441,0 -120.462468,35.276407,0 -120.462491,35.276362,0 -120.462439,35.276271,0 -120.462340,35.276278,0 -120.462261,35.276349,0 -120.462390,35.276441,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark></Folder><Folder><name>Wilderness (on foot)</name><Placemark><name>W1 terrain 51</name><description>Wilderness: on foot only, scored on terrain alone (51)
+1,090 m2 flat, mean slope 4.9%, elevation 651 m
+Land: USFS Wilderness; canopy 35%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s3</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.457701,35.264318,0 -120.457757,35.264292,0 -120.457792,35.263869,0 -120.457575,35.263784,0 -120.457541,35.263819,0 -120.457622,35.264028,0 -120.457597,35.264127,0 -120.457543,35.264117,0 -120.457481,35.263989,0 -120.457426,35.263988,0 -120.457424,35.264033,0 -120.457465,35.264142,0 -120.457571,35.264261,0 -120.457701,35.264318,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>W2 terrain 49</name><description>Wilderness: on foot only, scored on terrain alone (49)
+1,134 m2 flat, mean slope 5.3%, elevation 919 m
+Land: USFS Wilderness; canopy 46%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s3</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.425942,35.257255,0 -120.425935,35.257147,0 -120.425870,35.257128,0 -120.425846,35.257172,0 -120.425814,35.257162,0 -120.425815,35.257108,0 -120.425849,35.257082,0 -120.425763,35.257035,0 -120.425787,35.256955,0 -120.425703,35.256827,0 -120.425442,35.256749,0 -120.425430,35.256785,0 -120.425472,35.256831,0 -120.425446,35.256956,0 -120.425565,35.257013,0 -120.425531,35.257057,0 -120.425552,35.257103,0 -120.425605,35.257140,0 -120.425683,35.257106,0 -120.425692,35.257178,0 -120.425942,35.257255,0</coordinates></LinearRing></outerBoundaryIs><innerBoundaryIs><LinearRing><coordinates>-120.425685,35.257052,0 -120.425663,35.257051,0 -120.425653,35.257033,0 -120.425675,35.257024,0 -120.425685,35.257052,0</coordinates></LinearRing></innerBoundaryIs></Polygon></Placemark><Placemark><name>W3 terrain 42</name><description>Wilderness: on foot only, scored on terrain alone (42)
+222 m2 flat, mean slope 4.3%, elevation 936 m
+Land: USFS Wilderness; canopy 32%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s3</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.425138,35.258031,0 -120.425238,35.257980,0 -120.425252,35.257890,0 -120.425087,35.257886,0 -120.425062,35.257976,0 -120.425138,35.258031,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>W4 terrain 36</name><description>Wilderness: on foot only, scored on terrain alone (36)
+870 m2 flat, mean slope 6.5%, elevation 917 m
+Land: USFS Wilderness; canopy 38%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s3</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.425968,35.257148,0 -120.426068,35.257114,0 -120.426080,35.257060,0 -120.426213,35.257054,0 -120.426214,35.257000,0 -120.426280,35.257001,0 -120.426315,35.256930,0 -120.426392,35.256931,0 -120.426417,35.256833,0 -120.426319,35.256822,0 -120.426254,35.256775,0 -120.426122,35.256781,0 -120.426141,35.256881,0 -120.426217,35.256928,0 -120.426193,35.256972,0 -120.425897,35.256948,0 -120.425841,35.256992,0 -120.425871,35.257092,0 -120.425968,35.257148,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Placemark><name>W5 terrain 32</name><description>Wilderness: on foot only, scored on terrain alone (32)
+169 m2 flat, mean slope 5.2%, elevation 729 m
+Land: USFS Wilderness; canopy 29%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s3</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>-120.449466,35.262684,0 -120.449467,35.262639,0 -120.449361,35.262502,0 -120.449307,35.262501,0 -120.449283,35.262536,0 -120.449304,35.262591,0 -120.449411,35.262683,0 -120.449466,35.262684,0</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark></Folder><Folder><name>Waypoints</name><Placemark><name>#1 score 81</name><description>Score 81 (best cell 82); terrain 65, access 99
+262 m2 flat, mean slope 1.4%, elevation 783 m
+nearest road 3 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 20%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s0</styleUrl><Point><coordinates>-120.452898,35.265556,0</coordinates></Point></Placemark><Placemark><name>#2 score 74</name><description>Score 74 (best cell 80); terrain 54, access 99
+1,260 m2 flat, mean slope 4.8%, elevation 726 m
+nearest road 4 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 12%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Point><coordinates>-120.476793,35.278622,0</coordinates></Point></Placemark><Placemark><name>#3 score 73</name><description>Score 73 (best cell 78); terrain 54, access 99
+698 m2 flat, mean slope 3.9%, elevation 879 m
+nearest road 4 m (dirt road/track); MVUM 30S11 HI MOUNTAIN OHV: Roads open to all Vehicles, Seasonal
+Land: USFS; canopy 44%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Point><coordinates>-120.440004,35.264220,0</coordinates></Point></Placemark><Placemark><name>#4 score 71</name><description>Score 71 (best cell 72); terrain 49, access 99
+241 m2 flat, mean slope 3.5%, elevation 787 m
+nearest road 4 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 17%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Point><coordinates>-120.461030,35.270522,0</coordinates></Point></Placemark><Placemark><name>#5 score 69</name><description>Score 69 (best cell 72); terrain 47, access 99
+841 m2 flat, mean slope 5.0%, elevation 717 m
+nearest road 4 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 12%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Point><coordinates>-120.474963,35.277746,0</coordinates></Point></Placemark><Placemark><name>#6 score 69</name><description>Score 69 (best cell 74); terrain 45, access 99
+484 m2 flat, mean slope 4.6%, elevation 793 m
+nearest road 4 m (dirt road/track); MVUM 30S11 HI MOUNTAIN OHV: Roads open to all Vehicles, Seasonal
+Land: USFS; canopy 18%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Point><coordinates>-120.458941,35.268450,0</coordinates></Point></Placemark><Placemark><name>#7 score 69</name><description>Score 69 (best cell 73); terrain 64, access 74
+1,877 m2 flat, mean slope 4.3%, elevation 487 m
+nearest road 119 m (paved road); n/a (not Forest Service land; no MVUM)
+Land: BLM; canopy 38%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Point><coordinates>-120.479484,35.293597,0</coordinates></Point></Placemark><Placemark><name>#8 score 68</name><description>Score 68 (best cell 69); terrain 43, access 99
+389 m2 flat, mean slope 4.7%, elevation 919 m
+nearest road 4 m (dirt road/track); MVUM 30S11 HI MOUNTAIN OHV: Roads open to all Vehicles, Seasonal
+Land: USFS; canopy 32%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Point><coordinates>-120.435942,35.262349,0</coordinates></Point></Placemark><Placemark><name>#9 score 66</name><description>Score 66 (best cell 68); terrain 40, access 98
+552 m2 flat, mean slope 5.4%, elevation 688 m
+nearest road 9 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 6%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Point><coordinates>-120.477012,35.276887,0</coordinates></Point></Placemark><Placemark><name>#10 score 65</name><description>Score 65 (best cell 67); terrain 49, access 76
+882 m2 flat, mean slope 4.9%, elevation 513 m
+nearest road 107 m (paved road); n/a (not Forest Service land; no MVUM)
+Land: BLM; canopy 21%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Point><coordinates>-120.476170,35.291265,0</coordinates></Point></Placemark><Placemark><name>#11 score 65</name><description>Score 65 (best cell 66); terrain 38, access 98
+231 m2 flat, mean slope 4.7%, elevation 737 m
+nearest road 9 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 35%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Point><coordinates>-120.473119,35.276950,0</coordinates></Point></Placemark><Placemark><name>#12 score 65</name><description>Score 65 (best cell 66); terrain 37, access 99
+518 m2 flat, mean slope 5.6%, elevation 758 m
+nearest road 4 m (dirt road/track); MVUM 30S11 HI MOUNTAIN OHV: Roads open to all Vehicles, Seasonal
+Land: USFS; canopy 8%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Point><coordinates>-120.465109,35.272960,0</coordinates></Point></Placemark><Placemark><name>#13 score 63</name><description>Score 63 (best cell 66); terrain 45, access 87
+243 m2 flat, mean slope 4.0%, elevation 757 m
+nearest road 57 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 33%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Point><coordinates>-120.473345,35.276387,0</coordinates></Point></Placemark><Placemark><name>#14 score 63</name><description>Score 63 (best cell 69); terrain 36, access 97
+246 m2 flat, mean slope 5.0%, elevation 733 m
+nearest road 11 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 29%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Point><coordinates>-120.471813,35.276517,0</coordinates></Point></Placemark><Placemark><name>#15 score 63</name><description>Score 63 (best cell 63); terrain 37, access 94
+265 m2 flat, mean slope 5.0%, elevation 800 m
+nearest road 26 m (dirt road/track); MVUM 30S11 HI MOUNTAIN OHV: Roads open to all Vehicles, Seasonal
+Land: USFS; canopy 33%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Point><coordinates>-120.458784,35.269601,0</coordinates></Point></Placemark><Placemark><name>#16 score 62</name><description>Score 62 (best cell 63); terrain 42, access 87
+178 m2 flat, mean slope 4.1%, elevation 731 m
+nearest road 55 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 21%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Point><coordinates>-120.472028,35.275954,0</coordinates></Point></Placemark><Placemark><name>#17 score 62</name><description>Score 62 (best cell 63); terrain 37, access 95
+337 m2 flat, mean slope 5.2%, elevation 724 m
+nearest road 19 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 7%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Point><coordinates>-120.475344,35.277501,0</coordinates></Point></Placemark><Placemark><name>#18 score 61</name><description>Score 61 (best cell 63); terrain 30, access 99
+328 m2 flat, mean slope 6.0%, elevation 715 m
+nearest road 4 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 7%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Point><coordinates>-120.475176,35.277958,0</coordinates></Point></Placemark><Placemark><name>#19 score 61</name><description>Score 61 (best cell 63); terrain 30, access 99
+187 m2 flat, mean slope 5.6%, elevation 811 m
+nearest road 4 m (dirt road/track); MVUM 30S11 HI MOUNTAIN OHV: Roads open to all Vehicles, Seasonal
+Land: USFS; canopy 10%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Point><coordinates>-120.447565,35.265299,0</coordinates></Point></Placemark><Placemark><name>#20 score 60</name><description>Score 60 (best cell 61); terrain 38, access 87
+305 m2 flat, mean slope 4.9%, elevation 676 m
+nearest road 56 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 8%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s1</styleUrl><Point><coordinates>-120.476348,35.275963,0</coordinates></Point></Placemark><Placemark><name>#21 score 60</name><description>Score 60 (best cell 62); terrain 37, access 87
+432 m2 flat, mean slope 5.5%, elevation 695 m
+nearest road 56 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 23%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Point><coordinates>-120.477494,35.276582,0</coordinates></Point></Placemark><Placemark><name>#22 score 56</name><description>Score 56 (best cell 60); terrain 26, access 94
+155 m2 flat, mean slope 5.9%, elevation 611 m
+nearest road 26 m (dirt road/track); MVUM 30S11 HI MOUNTAIN OHV: Roads open to all Vehicles, Seasonal
+Land: USFS; canopy 6%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Point><coordinates>-120.481964,35.277432,0</coordinates></Point></Placemark><Placemark><name>#23 score 56</name><description>Score 56 (best cell 58); terrain 22, access 98
+157 m2 flat, mean slope 6.6%, elevation 719 m
+nearest road 7 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 17%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Point><coordinates>-120.475854,35.278431,0</coordinates></Point></Placemark><Placemark><name>#24 score 55</name><description>Score 55 (best cell 59); terrain 23, access 96
+188 m2 flat, mean slope 6.5%, elevation 883 m
+nearest road 15 m (dirt road/track); MVUM 30S11 HI MOUNTAIN OHV: Roads open to all Vehicles, Seasonal
+Land: USFS; canopy 34%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Point><coordinates>-120.439932,35.264056,0</coordinates></Point></Placemark><Placemark><name>#25 score 54</name><description>Score 54 (best cell 57); terrain 49, access 60
+1,273 m2 flat, mean slope 5.5%, elevation 662 m
+nearest road 249 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 37%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Point><coordinates>-120.480186,35.284435,0</coordinates></Point></Placemark><Placemark><name>#26 score 54</name><description>Score 54 (best cell 57); terrain 49, access 60
+1,422 m2 flat, mean slope 5.7%, elevation 833 m
+nearest road 472 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 23%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Point><coordinates>-120.431682,35.266026,0</coordinates></Point></Placemark><Placemark><name>#27 score 53</name><description>Score 53 (best cell 58); terrain 49, access 59
+836 m2 flat, mean slope 4.8%, elevation 674 m
+nearest road 249 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 54%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Point><coordinates>-120.480537,35.283730,0</coordinates></Point></Placemark><Placemark><name>#28 score 52</name><description>Score 52 (best cell 55); terrain 37, access 66
+223 m2 flat, mean slope 4.9%, elevation 974 m
+nearest road 165 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 11%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Point><coordinates>-120.426012,35.259731,0</coordinates></Point></Placemark><Placemark><name>#29 score 52</name><description>Score 52 (best cell 52); terrain 42, access 62
+174 m2 flat, mean slope 4.0%, elevation 619 m
+nearest road 188 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 15%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Point><coordinates>-120.478995,35.286673,0</coordinates></Point></Placemark><Placemark><name>#30 score 51</name><description>Score 51 (best cell 52); terrain 32, access 73
+167 m2 flat, mean slope 5.3%, elevation 494 m
+nearest road 127 m (paved road); n/a (not Forest Service land; no MVUM)
+Land: BLM; canopy 37%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Point><coordinates>-120.478851,35.293097,0</coordinates></Point></Placemark><Placemark><name>#31 score 51</name><description>Score 51 (best cell 51); terrain 28, access 79
+312 m2 flat, mean slope 6.3%, elevation 519 m
+nearest road 97 m (dirt road/track); n/a (not Forest Service land; no MVUM)
+Land: BLM; canopy 36%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Point><coordinates>-120.480062,35.292311,0</coordinates></Point></Placemark><Placemark><name>#32 score 50</name><description>Score 50 (best cell 52); terrain 44, access 59
+386 m2 flat, mean slope 4.5%, elevation 834 m
+nearest road 465 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 22%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Point><coordinates>-120.431995,35.266556,0</coordinates></Point></Placemark><Placemark><name>#33 score 50</name><description>Score 50 (best cell 53); terrain 34, access 71
+269 m2 flat, mean slope 5.5%, elevation 500 m
+nearest road 139 m (paved road); n/a (not Forest Service land; no MVUM)
+Land: BLM; canopy 33%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Point><coordinates>-120.478162,35.292614,0</coordinates></Point></Placemark><Placemark><name>#34 score 50</name><description>Score 50 (best cell 58); terrain 53, access 51
+4,951 m2 flat, mean slope 5.9%, elevation 632 m
+nearest road 272 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 32%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Point><coordinates>-120.466488,35.278082,0</coordinates></Point></Placemark><Placemark><name>#35 score 49</name><description>Score 49 (best cell 55); terrain 52, access 48
+1,429 m2 flat, mean slope 5.4%, elevation 775 m
+nearest road 369 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 41%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Point><coordinates>-120.434551,35.267764,0</coordinates></Point></Placemark><Placemark><name>#36 score 48</name><description>Score 48 (best cell 49); terrain 24, access 75
+160 m2 flat, mean slope 6.2%, elevation 493 m
+nearest road 115 m (paved road); n/a (not Forest Service land; no MVUM)
+Land: BLM; canopy 38%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Point><coordinates>-120.478879,35.293242,0</coordinates></Point></Placemark><Placemark><name>#37 score 46</name><description>Score 46 (best cell 46); terrain 32, access 62
+287 m2 flat, mean slope 5.8%, elevation 497 m
+nearest road 189 m (dirt road/track); n/a (not Forest Service land; no MVUM)
+Land: BLM; canopy 36%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Point><coordinates>-120.480372,35.293327,0</coordinates></Point></Placemark><Placemark><name>#38 score 45</name><description>Score 45 (best cell 48); terrain 36, access 57
+318 m2 flat, mean slope 5.3%, elevation 665 m
+nearest road 227 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 45%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Point><coordinates>-120.464484,35.276084,0</coordinates></Point></Placemark><Placemark><name>#39 score 45</name><description>Score 45 (best cell 45); terrain 33, access 59
+250 m2 flat, mean slope 5.5%, elevation 928 m
+nearest road 209 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 29%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Point><coordinates>-120.427443,35.258968,0</coordinates></Point></Placemark><Placemark><name>#40 score 45</name><description>Score 45 (best cell 45); terrain 37, access 51
+200 m2 flat, mean slope 4.8%, elevation 824 m
+nearest road 267 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 37%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Point><coordinates>-120.434268,35.266280,0</coordinates></Point></Placemark><Placemark><name>#41 score 44</name><description>Score 44 (best cell 45); terrain 31, access 60
+397 m2 flat, mean slope 6.1%, elevation 637 m
+nearest road 304 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 53%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Point><coordinates>-120.480395,35.285846,0</coordinates></Point></Placemark><Placemark><name>#42 score 43</name><description>Score 43 (best cell 44); terrain 32, access 57
+249 m2 flat, mean slope 5.6%, elevation 640 m
+nearest road 224 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 33%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Point><coordinates>-120.479504,35.285503,0</coordinates></Point></Placemark><Placemark><name>#43 score 43</name><description>Score 43 (best cell 50); terrain 30, access 59
+282 m2 flat, mean slope 6.0%, elevation 623 m
+nearest road 241 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 25%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Point><coordinates>-120.479588,35.286685,0</coordinates></Point></Placemark><Placemark><name>#44 score 39</name><description>Score 39 (best cell 40); terrain 19, access 64
+162 m2 flat, mean slope 6.9%, elevation 664 m
+nearest road 178 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 50%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Point><coordinates>-120.479537,35.284079,0</coordinates></Point></Placemark><Placemark><name>#45 score 38</name><description>Score 38 (best cell 40); terrain 39, access 38
+232 m2 flat, mean slope 4.7%, elevation 655 m
+nearest road 383 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 47%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Point><coordinates>-120.464580,35.277943,0</coordinates></Point></Placemark><Placemark><name>#46 score 37</name><description>Score 37 (best cell 38); terrain 32, access 43
+527 m2 flat, mean slope 6.3%, elevation 671 m
+nearest road 338 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 42%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Point><coordinates>-120.463158,35.276300,0</coordinates></Point></Placemark><Placemark><name>#47 score 36</name><description>Score 36 (best cell 38); terrain 34, access 39
+227 m2 flat, mean slope 5.2%, elevation 667 m
+nearest road 380 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 38%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Point><coordinates>-120.463117,35.276903,0</coordinates></Point></Placemark><Placemark><name>#48 score 30</name><description>Score 30 (best cell 31); terrain 24, access 38
+257 m2 flat, mean slope 6.6%, elevation 666 m
+nearest road 393 m (dirt road/track); Not on the MVUM (county, private or unmapped road; or not open to motor vehicles)
+Land: USFS; canopy 35%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s2</styleUrl><Point><coordinates>-120.462466,35.276294,0</coordinates></Point></Placemark><Placemark><name>W1 terrain 51</name><description>Wilderness: on foot only, scored on terrain alone (51)
+1,090 m2 flat, mean slope 4.9%, elevation 651 m
+Land: USFS Wilderness; canopy 35%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s3</styleUrl><Point><coordinates>-120.457685,35.264313,0</coordinates></Point></Placemark><Placemark><name>W2 terrain 49</name><description>Wilderness: on foot only, scored on terrain alone (49)
+1,134 m2 flat, mean slope 5.3%, elevation 919 m
+Land: USFS Wilderness; canopy 46%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s3</styleUrl><Point><coordinates>-120.425435,35.256780,0</coordinates></Point></Placemark><Placemark><name>W3 terrain 42</name><description>Wilderness: on foot only, scored on terrain alone (42)
+222 m2 flat, mean slope 4.3%, elevation 936 m
+Land: USFS Wilderness; canopy 32%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s3</styleUrl><Point><coordinates>-120.425121,35.258027,0</coordinates></Point></Placemark><Placemark><name>W4 terrain 36</name><description>Wilderness: on foot only, scored on terrain alone (36)
+870 m2 flat, mean slope 6.5%, elevation 917 m
+Land: USFS Wilderness; canopy 38%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s3</styleUrl><Point><coordinates>-120.425846,35.256996,0</coordinates></Point></Placemark><Placemark><name>W5 terrain 32</name><description>Wilderness: on foot only, scored on terrain alone (32)
+169 m2 flat, mean slope 5.2%, elevation 729 m
+Land: USFS Wilderness; canopy 29%
+Candidate only: check current orders, closures and the ground.</description><styleUrl>#s3</styleUrl><Point><coordinates>-120.449416,35.262679,0</coordinates></Point></Placemark></Folder></Document></kml>

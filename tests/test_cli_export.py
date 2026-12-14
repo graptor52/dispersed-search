@@ -42,13 +42,13 @@ def test_write_all_makes_valid_files(tmp_path):
     assert wpts and all(-90 < float(w.get("lat")) < 90 for w in wpts)
     gj = json.loads((tmp_path / "camp.v2.geojson").read_text())
     assert all("title" in f["properties"] and shape(f["geometry"]).is_valid for f in gj["features"])
-    assert set(gpd.list_layers(tmp_path / "camp.v2.gpkg")["name"]) == {"patches", "spots", "cells"}
+    assert set(gpd.list_layers(tmp_path / "camp.v2.gpkg")["name"]) - {"layer_styles"} == {"candidates", "candidate_points", "cell_detail"}
 
 
 def test_gpkg_without_cells_and_format_subset(tmp_path):
     files = export.write_all(tmp_path / "a", _result(), formats=["gpkg", "gpx"], cells=False)
     assert {f.suffix for f in files} == {".gpkg", ".gpx"}
-    assert set(gpd.list_layers(tmp_path / "a.gpkg")["name"]) == {"patches", "spots"}
+    assert set(gpd.list_layers(tmp_path / "a.gpkg")["name"]) - {"layer_styles"} == {"candidates", "candidate_points"}
 
 
 def test_special_characters_are_escaped(tmp_path):
@@ -91,3 +91,22 @@ def test_osm_extract_choice_is_the_smallest_that_contains_the_area():
 def test_outside_us_is_refused(tmp_path):
     with pytest.raises(SystemExit, match="outside the United States"):
         cli.main(["--bbox", "10", "45", "11", "46", "--out", str(tmp_path / "x"), "--data-dir", str(tmp_path)])
+
+
+def test_gpkg_carries_descriptions_and_a_default_qgis_style_per_layer(tmp_path):
+    import sqlite3
+    export.write_all(tmp_path / "s", _result(), formats=["gpkg"])
+    con = sqlite3.connect(tmp_path / "s.gpkg")
+    styles = {r[0]: r for r in con.execute("SELECT f_table_name, f_geometry_column, useAsDefault, styleQML, update_time FROM layer_styles")}
+    assert set(styles) == {"candidates", "candidate_points", "cell_detail"}
+    for name, (_, geom, default, qml, ts) in styles.items():
+        assert default == 1 and qml.lstrip().startswith("<!DOCTYPE qgis") and "<qgis" in qml and "T" in ts and ts.endswith("Z")
+        assert geom == con.execute("SELECT column_name FROM gpkg_geometry_columns WHERE table_name=?", (name,)).fetchone()[0]
+    desc = dict(con.execute("SELECT table_name, description FROM gpkg_contents"))
+    assert "ranked" in desc["candidates"] and "25 m" in desc["cell_detail"]
+    cols = [c[1] for c in con.execute("PRAGMA table_info(cell_detail)")]
+    assert "candidate_id" in cols and "id" not in cols and "heat_weight" not in cols   # cells say whose cells they are
+
+
+def test_style_files_ship_with_the_package():
+    assert {p.name for p in export.STYLES.glob("*.qml")} == {"candidates.qml", "candidate_points.qml", "cell_detail.qml"}
