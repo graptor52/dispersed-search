@@ -46,6 +46,7 @@ class Config:
     dem_source: str = "cog"  # "cog": 1 m COGs on S3 (fast, no raw cache); "service": 3DEP ImageServer tiles (cached on disk)
     osm_pbf: Path = field(default_factory=lambda: data_dir() / "osm" / "socal.osm.pbf")  # local extract; the `run` command picks and downloads the right one
     dem_cache: bool = True  # keep each 1 m elevation window on disk (~10 MB per 2 km tile) so reruns skip the download
+    downloads: int = 12  # elevation tiles fetched at once, ahead of the processing
     workers: int = field(default_factory=lambda: max(1, (os.cpu_count() or 2) - 2))  # tile-processing processes
     purge_dem: bool = False  # delete raw DEM tiles after the run (saves GBs; re-run re-downloads)
     halo_m: float = 300.0  # overlap read around each block so slope/opening are valid at seams

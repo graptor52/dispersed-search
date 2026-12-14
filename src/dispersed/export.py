@@ -126,6 +126,43 @@ def write_gpx(path: Path, pts, title: str):
                     f"<metadata><name>{escape(title)}</name></metadata>{wpts}</gpx>\n", encoding="utf-8")
 
 
+def write_shortlist(out: Path, patches, spots, items: list, formats=("kml", "geojson", "gpx")) -> list:
+    """The candidates the user starred, with their own labels, as one small set for a planning tool.
+    items: [{"id": 5, "label": "Camp 1", "note": "near the creek"}, ...] in the order to keep."""
+    import geopandas as gpd  # noqa: F401  (patches/spots are GeoDataFrames)
+    order = {int(i["id"]): k for k, i in enumerate(items)}
+    info = {int(i["id"]): i for i in items}
+    sel = patches[patches["id"].isin(order)].copy()
+    sel["_o"] = sel["id"].map(order)
+    sel = sel.sort_values("_o")
+
+    def label(r):
+        it = info[int(r["id"])]
+        return f"{it['label'].strip()} ({_name(r)})" if (it.get("label") or "").strip() else _name(r)
+
+    def text(r):
+        note = (info[int(r["id"])].get("note") or "").strip()
+        return (note + "\n" if note else "") + _desc(r)
+    sel["name"] = sel.apply(label, axis=1)
+    sel["description"] = sel.apply(text, axis=1)
+    sel["klass"], sel["color"] = "Shortlist", "#B5452B"
+    pts = spots.set_index("id").loc[sel["id"]].reset_index()
+    for c in ("name", "description", "klass", "color"):
+        pts[c] = sel[c].values
+    out = Path(out)
+    made = []
+    if "kml" in formats:
+        write_kml(_ext(out, "kml"), sel, pts, out.name)
+        made.append(_ext(out, "kml"))
+    if "geojson" in formats:
+        write_geojson(_ext(out, "geojson"), sel, pts)
+        made.append(_ext(out, "geojson"))
+    if "gpx" in formats:
+        write_gpx(_ext(out, "gpx"), pts, out.name)
+        made.append(_ext(out, "gpx"))
+    return made
+
+
 # GeoPackage layers: table name -> (what it is, in plain words). Styles for each ship in dispersed/styles/<name>.qml.
 LAYERS = {
     "candidates": "Flat areas on legal land, one polygon each, ranked best first. `score` is the candidate's typical combined "

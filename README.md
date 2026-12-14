@@ -29,7 +29,20 @@ dispersed
    settings file. "Change rules and rerun" goes back to step 2 (slope, patch size and excluded areas change *which*
    ground qualifies, so they need a new run; the sliders only change how it is scored).
 
-Reopen a finished result later with `dispersed open slo.gpkg`.
+In the review step, besides the score sliders:
+
+- **List** sorts every candidate by score, size, distance to a road or elevation. Click a row to fly to it; download it all as CSV.
+- **Shortlist** (star candidates in the list or on the map) is saved with your results. Name them ("Camp 1") and write just
+  those as a small KML/GPX/GeoJSON set to carry into CalTopo or a phone.
+- **Compare** lays another search over this one (blue outlines) with side-by-side counts, for example the same trail at 1 km
+  and 3 km, or with and without wilderness.
+
+The start page lists your recent searches. Reopen one later with `dispersed open slo.gpkg`.
+
+**Speed.** The slow part of a first run is downloading elevation. It is fetched 12 tiles at a time while earlier tiles are
+already being analysed (`--downloads N`, or `run.downloads` in the settings file; 12 was the sweet spot on one connection:
+a 49-tile test took 138 s against about twice that when the download and analysis competed for time). The progress bar shows
+tiles downloaded, tiles analysed and a time left.
 
 ### From the command line
 
@@ -60,9 +73,6 @@ dispersed run --bbox -120.40 35.28 -120.20 35.46 --out test
 dispersed run --boundary my_area.geojson --out my_area
 dispersed run --route my_trek.gpx --within 2km --out trek        # camps within 2 km of a planned route
 ```
-
-Prefer questions in the terminal? `dispersed wizard` asks where, how flat and what matters, saves your answers as a
-settings file and runs it.
 
 > Tested on macOS. Linux and Windows should work (the dependencies ship their own GDAL, so there is nothing else to
 > install), but have not been tried yet.
@@ -214,4 +224,4 @@ python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 
 A source checkout keeps its downloads in `./data` (git-ignored). Code layout: `region.py` (area input),
 `land.py`, `terrain.py` and `dem.py` (elevation), `access.py`, `osmlocal.py` and `osmfetch.py` (roads and OpenStreetMap),
-`score.py`, `pipeline.py` (the run), `export.py` (output files), `settings.py` (settings file), `wizard.py`, `cli.py` (the command).
+`score.py`, `pipeline.py` (the run), `export.py` (output files), `settings.py` (settings file), `cli.py` (the command).

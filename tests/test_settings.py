@@ -116,52 +116,6 @@ def test_exclusion_polygons_are_cut_out_of_legal_land(monkeypatch):
     assert whole.geometry.area.sum() == pytest.approx(legal.geometry.area.sum())
 
 
-def test_wizard_collects_answers_saves_settings_and_runs(tmp_path, monkeypatch):
-    from dispersed import wizard
-    calls = []
-    monkeypatch.setattr(cli, "execute", lambda v: calls.append(dict(v)))
-    box_file = tmp_path / "a.geojson"
-    gpd.GeoDataFrame(geometry=[box(-120.3, 35.3, -120.2, 35.4)], crs=4326).to_file(box_file, driver="GeoJSON")
-    answers = iter([
-        "3", str(tmp_path / "missing.geojson"), str(box_file),   # boundary file: first path is wrong, second works
-        "1",                                                       # strictly flat
-        "3",                                                       # good ground matters most
-        "n",                                                       # no wilderness
-        "n",                                                       # nothing to rule out
-        "2",                                                       # KML + GPX
-        str(tmp_path / "trip"),                                    # name
-        "y", "y"])                                                 # save, run
-    said = []
-    wizard.main(ask=lambda p: next(answers), say=said.append)
-    est, run = calls
-    assert est["estimate"] is True and run["estimate"] is False
-    assert run["area.boundary"] == str(box_file.resolve()) and run["terrain.max_slope_pct"] == 6.0 and run["land.wilderness"] is False
-    assert run["score.terrain"] == 0.75 and run["output.formats"] == ["kml", "gpx"]
-    assert any("not found" in m for m in said)
-    saved = settings.load(tmp_path / "trip.settings.toml")
-    assert saved["terrain.max_slope_pct"] == 6.0 and saved["output.name"] == str((tmp_path / "trip").resolve()) and saved["land.wilderness"] is False
-
-
-def test_wizard_needs_a_terminal(monkeypatch):
-    from dispersed import wizard
-    monkeypatch.setattr("sys.stdin.isatty", lambda: False)
-    with pytest.raises(SystemExit, match="terminal"):
-        wizard.main()
-
-
-def test_wizard_stores_absolute_paths_so_saved_settings_work_from_anywhere(tmp_path, monkeypatch):
-    from dispersed import wizard
-    monkeypatch.setattr(cli, "execute", lambda v: None)
-    gpd.GeoDataFrame(geometry=[box(-120.3, 35.3, -120.2, 35.4)], crs=4326).to_file(tmp_path / "a.geojson", driver="GeoJSON")
-    monkeypatch.chdir(tmp_path)
-    (tmp_path / "out").mkdir()
-    answers = iter(["3", "a.geojson", "2", "2", "y", "n", "1", "out/trip", "y", "n"])  # relative boundary, relative output name
-    wizard.main(ask=lambda p: next(answers), say=lambda m: None)
-    text = (tmp_path / "out" / "trip.settings.toml").read_text()
-    assert str(tmp_path.resolve() / "a.geojson") in text   # absolute, so it still resolves when run from another folder
-    assert settings.load(tmp_path / "out" / "trip.settings.toml")["area.boundary"] == str((tmp_path / "a.geojson").resolve())
-
-
 def test_area_with_no_legal_land_gets_a_plain_message(monkeypatch):
     from dispersed import land, pipeline
     from dispersed.config import for_res

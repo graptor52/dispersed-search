@@ -119,3 +119,58 @@ def test_points_endpoint_has_one_dot_per_candidate(served):
     base, app = served
     pts = json.loads(get(base, app, "/api/results/r1/points")[1])["features"]
     assert len(pts) == 12 and pts[0]["geometry"]["type"] == "Point"
+
+
+def post(base, app, path, body):
+    req = urllib.request.Request(base + path, data=json.dumps(body).encode(), headers={"X-Token": app.token, "Content-Type": "application/json"})
+    with urllib.request.urlopen(req) as r:
+        return json.loads(r.read())
+
+
+def test_shortlist_is_saved_beside_the_results_and_exported_with_labels(served, tmp_path):
+    base, app = served
+    assert json.loads(get(base, app, "/api/results/r1/shortlist")[1])["items"] == []
+    items = [{"id": 3, "label": "Camp 1", "note": "near the creek"}, {"id": 999, "label": "nope"}, {"id": 5, "label": ""}, {"id": 3, "label": "dup"}]
+    saved = post(base, app, "/api/results/r1/shortlist", {"items": items})["items"]
+    assert [i["id"] for i in saved] == [3, 5]  # unknown ids and duplicates dropped, order kept
+    assert (tmp_path / "t.shortlist.json").exists()
+    assert [i["id"] for i in json.loads(get(base, app, "/api/results/r1/shortlist")[1])["items"]] == [3, 5]
+    out = post(base, app, "/api/results/r1/shortlistfiles", {"params": {"tw": 0.9}, "formats": ["kml", "gpx", "geojson"]})
+    assert set(out["files"]) == {"t_shortlist.kml", "t_shortlist.gpx", "t_shortlist.geojson"}
+    kml = (tmp_path / "t_shortlist.kml").read_text()
+    assert "Camp 1 (" in kml and "near the creek" in kml and kml.count("<Placemark>") == 4  # two polygons + two waypoints
+    gj = json.loads((tmp_path / "t_shortlist.geojson").read_text())
+    assert len(gj["features"]) == 4
+
+
+def test_table_sorts_filters_and_exports_csv(served):
+    base, app = served
+    t = json.loads(get(base, app, "/api/results/r1/table?sort=area_m2&dir=desc&scope=ordinary&limit=4")[1])
+    assert t["total"] == 9 and len(t["rows"]) == 4
+    areas = [r["area_m2"] for r in t["rows"]]
+    assert areas == sorted(areas, reverse=True) and all(r["wild"] == 0 for r in t["rows"])
+    w = json.loads(get(base, app, "/api/results/r1/table?scope=wild")[1])
+    assert w["total"] == 3
+    assert json.loads(get(base, app, "/api/results/r1/table?sort=evil;drop")[1])["total"] == 9  # unknown sort keys fall back, never reach pandas
+    csv_ = get(base, app, "/api/results/r1/csv")[1].decode().splitlines()
+    assert csv_[0].startswith("rank,id,wild,score") and len(csv_) == 13
+
+
+def test_compare_counts_candidates_that_overlap(served, tmp_path):
+    base, app = served
+    app.results["r2"] = Results(tmp_path / "t.gpkg")
+    c = json.loads(get(base, app, "/api/results/r1/compare?other=r2")[1])
+    assert c["a_in_b"] == 12 and c["b_in_a"] == 12 and c["a"]["n"] == 9
+    assert get(base, app, "/api/results/r1/compare?other=zzz")[0] == 404
+
+
+def test_recent_searches_remember_what_you_opened(tmp_path, monkeypatch):
+    from dispersed.app import recent
+    monkeypatch.setenv("DISPERSED_DATA", str(tmp_path / "data"))
+    f = tmp_path / "a.gpkg"
+    f.write_text("x")
+    recent.add(f, n=5)
+    recent.add(f, n=6)  # again: moved to the front, not duplicated
+    assert [(i["name"], i["n"]) for i in recent.load()] == [("a", 6)]
+    f.unlink()
+    assert recent.load() == []  # files that are gone drop out

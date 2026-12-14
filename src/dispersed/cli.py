@@ -39,6 +39,7 @@ def build_parser() -> argparse.ArgumentParser:
     run = ap.add_argument_group("running")
     run.add_argument("--estimate", action="store_true", help="only report how much would be downloaded and how long it might take")
     run.add_argument("--workers", type=int, help="processes to use (default: your cores minus 2)")
+    run.add_argument("--downloads", type=int, help="elevation tiles to download at once (default 12)")
     run.add_argument("--res", type=int, choices=[1, 10], help="elevation resolution in metres (default 1)")
     run.add_argument("--osm-pbf", metavar="FILE", help="use this OpenStreetMap extract instead of downloading one")
     run.add_argument("--data-dir", metavar="DIR", help="where downloads are kept (default ~/.dispersed, or $DISPERSED_DATA)")
@@ -49,7 +50,7 @@ def build_parser() -> argparse.ArgumentParser:
 # command-line option -> settings name
 FLAGS = {"county": "area.county", "boundary": "area.boundary", "bbox": "area.bbox", "route": "area.route", "within": "area.within",
          "out": "output.name", "top": "output.top", "cells": "output.cells", "max_slope": "terrain.max_slope_pct",
-         "min_patch": "terrain.min_patch_m2", "res": "terrain.resolution_m", "wilderness": "land.wilderness", "workers": "run.workers",
+         "min_patch": "terrain.min_patch_m2", "res": "terrain.resolution_m", "wilderness": "land.wilderness", "workers": "run.workers", "downloads": "run.downloads",
          "osm_pbf": "run.osm_pbf", "data_dir": "run.data_dir", "dem_cache": "run.dem_cache"}
 AREA = ("area.county", "area.boundary", "area.bbox", "area.route")
 
@@ -147,7 +148,7 @@ def report_estimate(cfg, area, excl, data, have_pbf: bool):
 
 
 def execute(v: dict):
-    """Run (or estimate) resolved settings. Shared by `dispersed run` and `dispersed wizard`."""
+    """Run (or estimate) resolved settings. Used by `dispersed run`."""
     cfg, area, excl, formats = plan(v)
     data = data_dir()
     if v.get("estimate"):
@@ -201,9 +202,6 @@ def main_entry():
     if args[:1] == ["settings"]:
         sys.stdout.write(settings.template())
         return 0
-    if args[:1] == ["wizard"]:
-        from . import wizard
-        return wizard.main()
     if args[:1] == ["viewer"]:
         from .pipeline import main as viewer_main
         sys.argv = ["dispersed viewer"] + args[1:]
@@ -211,7 +209,6 @@ def main_entry():
     print("usage: dispersed                  open the app in your browser (pick an area, run, explore the result)\n"
           "       dispersed open RESULT.gpkg  explore a finished result in the app\n"
           "       dispersed run (--county \"NAME, ST\" | --boundary FILE | --route FILE | --bbox W S E N) --out NAME [options]\n"
-          "       dispersed wizard          answer a few questions, then run\n"
           "       dispersed settings        print a settings file template (use: dispersed run --settings FILE)\n"
           "       dispersed run --help      all options\n"
           "       dispersed viewer --help   data for the web viewer (advanced)")

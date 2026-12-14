@@ -3,8 +3,10 @@ import argparse
 import dataclasses
 import json
 import multiprocessing.util
+import queue
+import threading
 import time
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
 import geopandas as gpd
 import numpy as np
@@ -34,6 +36,45 @@ def _tile_task(ij):
     row0, col0, n = j * bc - halo, i * bc - halo, bc + 2 * halo
     dem = _W["source"].window(row0, col0, n, n)
     return blocks.process_block(cfg, _W["ctx"], dem, grid.window_transform(row0, col0), (halo, halo + bc, halo, halo + bc))
+
+
+def pipelined(keys, fetch, submit, downloads: int):
+    """Yield (key, result) in key order. `fetch(key)` (downloading) runs `downloads` at a time in threads, ahead of the
+    work; `submit(key)` starts the compute for a key whose fetch has finished and returns a future. Downloading is
+    network-bound and compute is CPU-bound, so overlapping them keeps both busy. A fetch that keeps failing is not fatal
+    here: the compute step will try the download itself and report the real error."""
+    keys = list(keys)
+    q, stop = queue.Queue(), threading.Event()
+
+    def feeder():
+        dl = ThreadPoolExecutor(max(1, downloads))
+        try:
+            futs = [dl.submit(fetch, k) for k in keys]  # queued in order
+            for k, f in zip(keys, futs):
+                try:
+                    f.result()
+                except Exception:  # noqa: BLE001
+                    pass
+                if stop.is_set():
+                    return
+                q.put((k, submit(k)))
+            q.put(None)
+        except BaseException as e:  # noqa: BLE001
+            q.put(e)
+        finally:
+            dl.shutdown(wait=False, cancel_futures=True)
+
+    threading.Thread(target=feeder, daemon=True).start()
+    try:
+        while True:
+            item = q.get()
+            if item is None:
+                return
+            if isinstance(item, BaseException):
+                raise item
+            yield item[0], item[1].result()
+    finally:
+        stop.set()
 
 
 def _legal_land(cfg: Config, boundary=None, exclude=None):
@@ -93,7 +134,7 @@ def run(cfg: Config, boundary=None, viewer: bool = True, exclude=None) -> dict:
     bc = grid.bc
     print(f"DEM {cfg.cell_m:g} m: {len(wanted)} of {grid.nx * grid.ny} tiles touch legal land", flush=True)
 
-    terrain.make_source(cfg, grid, wanted)  # in the parent: downloads tiles / looks up the 1 m products once, before the workers start
+    src = terrain.make_source(cfg, grid, wanted)  # in the parent: downloads tiles / looks up the 1 m products once, before the workers start
     order = sorted(wanted, key=lambda t: (t[1], t[0]))
     ctx_args = (legal_utm, roads.to_crs(cfg.crs), lakes.to_crs(cfg.crs), streams.to_crs(cfg.crs), rule_list,
                 mvum.to_crs(cfg.crs), developed.to_mask_polygons(dev.to_crs(cfg.crs), cfg.developed_buffer_m))
@@ -101,8 +142,25 @@ def run(cfg: Config, boundary=None, viewer: bool = True, exclude=None) -> dict:
     ts = time.time()
     # Tiles are independent (a tile owns the patches whose top-left cell is inside it), so they run in parallel;
     # results come back in tile order, which keeps patch ids identical to a serial run.
+    n_tiles, got, mb, last = len(order), [0], [0.0], [0.0]
+    lock = threading.Lock()
+
+    def fetch(ij):
+        """Download one tile's elevation into the disk cache (in the parent, many at a time); print progress."""
+        if not (cfg.dem_cache and hasattr(src, "ensure")):
+            return
+        i, j = ij
+        row0, col0, n = j * bc - halo, i * bc - halo, bc + 2 * halo
+        size = src.ensure(row0, col0, n, n)
+        with lock:
+            got[0] += 1
+            mb[0] += size / 1e6
+            if got[0] == n_tiles or time.time() - last[0] > 2:
+                last[0] = time.time()
+                print(f"  download {got[0]}/{n_tiles} ({mb[0]:.0f} MB)", flush=True)
+
     with ProcessPoolExecutor(max(1, cfg.workers), initializer=_init_worker, initargs=(cfg, ctx_args, grid, wanted, halo)) as ex:
-        for k, ((i, j), (out, app, cells)) in enumerate(zip(order, ex.map(_tile_task, order, chunksize=1)), 1):
+        for k, ((i, j), (out, app, cells)) in enumerate(pipelined(order, fetch, lambda ij: ex.submit(_tile_task, ij), cfg.downloads), 1):
             for c in cells:
                 c["pid"] = len(rows) + c["k"] + 1  # global patch id (ids follow row order)
             cell_rows += cells

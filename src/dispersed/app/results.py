@@ -58,6 +58,7 @@ class Results:
         self._lock = threading.Lock()
         self._memo = (None, None)
         self._cand_json = None
+        self._pts = None
         self.bounds = [float(v) for v in self.cand.total_bounds]
 
     def _cfg(self, over: dict):
@@ -161,6 +162,88 @@ class Results:
         res = {"patches": cand, "spots": spots, "cells": cells}
         return export.write_all(out, res, formats=[f for f in formats if f != "gpkg"], top=top, cells=False)
 
+    # -- shortlist: the candidates you starred, saved beside the results ----------------------------------------------------
+    @property
+    def shortlist_file(self) -> Path:
+        return self.folder / f"{self.name}.shortlist.json"
+
+    def shortlist(self) -> list:
+        try:
+            return json.loads(self.shortlist_file.read_text()).get("items", [])
+        except (OSError, ValueError):
+            return []
+
+    def set_shortlist(self, items: list) -> list:
+        ids = set(self.cand["id"].tolist())
+        clean_items, seen = [], set()
+        for it in items:
+            i = int(it["id"])
+            if i in ids and i not in seen:
+                seen.add(i)
+                clean_items.append({"id": i, "label": str(it.get("label", ""))[:80], "note": str(it.get("note", ""))[:400]})
+        self.shortlist_file.write_text(json.dumps({"items": clean_items}, indent=1))
+        return clean_items
+
+    def shortlist_files(self, p: dict, formats) -> list:
+        items = self.shortlist()
+        if not items:
+            raise SystemExit("Star at least one candidate first.")
+        q, s = self.scores(p)
+        cand = self.cand.copy()
+        for col in ("score", "score_best", "terrain_score", "access_score", "rank"):
+            cand[col] = s[col]
+        spots = cand.copy()
+        spots["geometry"] = cand.geometry.representative_point()
+        return export.write_shortlist(self.folder / f"{self.name}_shortlist", cand, spots, items, [f for f in formats if f in ("kml", "geojson", "gpx")])
+
+    # -- the sortable list ---------------------------------------------------------------------------------------------
+    SORTS = ("rank", "score", "score_best", "terrain_score", "access_score", "area_m2", "dist_road_m", "elev_m", "mean_slope_pct", "canopy_pct", "id")
+    LIST_COLS = ["rank", "id", "wild", "score", "score_best", "terrain_score", "access_score", "area_m2", "dist_road_m", "dist_trail_m", "elev_m",
+                 "mean_slope_pct", "canopy_pct", "land_owner", "road_class", "lat", "lng"]
+
+    def table(self, p: dict, sort="rank", desc=False, scope="ordinary", limit=300) -> dict:
+        q, s = self.scores(p)
+        df = self.cand.drop(columns="geometry").copy()
+        for col in ("score", "score_best", "terrain_score", "access_score", "rank"):
+            df[col] = s[col]
+        if self._pts is None:
+            c = self.cand.geometry.representative_point()
+            self._pts = (c.x.to_numpy(), c.y.to_numpy())
+        df["lng"], df["lat"] = self._pts
+        if scope == "ordinary":
+            df = df[df["wild"] == 0]
+        elif scope == "wild":
+            df = df[df["wild"] == 1]
+        if sort not in self.SORTS:
+            sort = "rank"
+        total = len(df)
+        df = df.sort_values(sort, ascending=not desc, na_position="last").head(limit)
+        rows = df[self.LIST_COLS].to_dict("records")
+        return {"rows": clean(rows), "total": total}
+
+    def csv(self, p: dict, scope="all") -> bytes:
+        t = self.table(p, "rank", False, scope, 10**9)["rows"]
+        import csv
+        import io
+        buf = io.StringIO()
+        w = csv.DictWriter(buf, fieldnames=self.LIST_COLS)
+        w.writeheader()
+        w.writerows(t)
+        return buf.getvalue().encode()
+
+    # -- comparing with another result --------------------------------------------------------------------------------
+    def compare(self, other: "Results") -> dict:
+        import geopandas as gpd
+        a, b = self.cand[["id", "wild", "area_m2", "score", "geometry"]], other.cand[["id", "wild", "area_m2", "score", "geometry"]]
+        ab = gpd.sjoin(a[["id", "geometry"]], b[["geometry"]], predicate="intersects")["id"].nunique()
+        ba = gpd.sjoin(b[["id", "geometry"]], a[["geometry"]], predicate="intersects")["id"].nunique()
+
+        def stats(df):
+            o = df[df["wild"] == 0]
+            return {"n": int(len(o)), "wild": int((df["wild"] == 1).sum()), "km2": float(df["area_m2"].sum() / 1e6), "best": float(o["score"].max()) if len(o) else None,
+                    "typical": float(o["score"].median()) if len(o) else None, "excellent": int((o["score"] >= 75).sum())}
+        return clean({"a": {"name": self.name, **stats(a)}, "b": {"name": other.name, **stats(b)}, "a_in_b": int(ab), "b_in_a": int(ba), "n_a": int(len(a)), "n_b": int(len(b))})
+
     def tuned_settings(self, p: dict) -> str:
         q, _ = self.cfg_for(p)
         vals = dict(self.base_values)
@@ -171,6 +254,6 @@ class Results:
     def info(self) -> dict:
         c = self.cand
         files = sorted(f.name for f in self.folder.glob(f"{self.name}*") if f.suffix in (".gpkg", ".kml", ".geojson", ".gpx", ".toml"))
-        return {"name": self.name, "folder": str(self.folder), "bounds": self.bounds, "n": len(c), "n_wild": int((c["wild"] == 1).sum()),
+        return {"name": self.name, "path": str(self.path), "folder": str(self.folder), "bounds": self.bounds, "n": len(c), "n_wild": int((c["wild"] == 1).sum()),
                 "has_cells": self.has_cells, "base": self.base_params(), "files": files,
                 "km2": float(c["area_m2"].sum() / 1e6), "best": clean(float(c.loc[c["wild"] == 0, "score"].max())) if (c["wild"] == 0).any() else None}
