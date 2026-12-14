@@ -126,3 +126,20 @@ def test_big_patch_gets_per_cell_access_gradient():
     # the patch-level distance is the best (nearest) one, so it alone would hide the far end
     assert out[big]["dist_road_m"] <= d.min() + 1
     assert all(c["mean_slope_pct"] == 0 for c in mine)  # per-cell slope is carried for per-cell scoring
+
+
+def test_small_patches_are_kept_only_beside_a_road():
+    """A small flat spot is a turnout when a road is within 30 m and noise when not; a big one is kept either way."""
+    cols = np.arange(100, dtype="float32")
+    dem = np.tile(cols * 0.3, (100, 1))
+    dem[58:74, 10:30] = dem[66, 20]   # ~300 m2 plateau just above the road (road at row 80)
+    dem[5:21, 10:30] = dem[12, 20]    # same size, far from the road
+    dem[28:56, 52:97] = dem[40, 75]   # a large one, far from the road
+    ctx = make_ctx(box(0, 0, 100, 100), road=LineString([(0, 20), (100, 20)]))
+    kw = dict(crs=CRS, block_cells=100, min_patch_m2=450.0)
+    off = process_block(for_res(1, roadside_min_patch_m2=0.0, **kw), ctx, dem, TF, (0, 100, 0, 100))[0]
+    on = process_block(for_res(1, roadside_min_patch_m2=40.0, roadside_m=30.0, **kw), ctx, dem, TF, (0, 100, 0, 100))[0]
+    assert len(off) == 1 and off[0]["area_m2"] >= 450             # only the large plateau at one minimum
+    assert len(on) == 2                                            # plus the one beside the road, not the far one
+    small = [p for p in on if p["area_m2"] < 450][0]
+    assert small["dist_road_m"] <= 30
