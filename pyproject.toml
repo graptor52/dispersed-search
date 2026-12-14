@@ -18,5 +18,8 @@ dev = ["pytest"]
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+dispersed = ["styles/*.qml"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

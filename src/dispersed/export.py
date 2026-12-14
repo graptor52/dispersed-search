@@ -1,6 +1,6 @@
 """Write a run's results for GIS and planning tools.
 
-  <name>.gpkg     everything: layers `patches` (ranked polygons), `spots` (one point per patch), `cells` (25 m cells)
+  <name>.gpkg     everything, styled for QGIS: layers `candidates` (ranked flat areas), `candidate_points`, `cell_detail` (25 m cells)
   <name>.kml      the best candidates, in folders by quality (CalTopo, Google Earth, Gaia)
   <name>.geojson  the same candidates as GeoJSON (CalTopo, QGIS, geojson.io)
   <name>.gpx      the same candidates as waypoints (phones, GPS units, CalTopo)
@@ -126,12 +126,47 @@ def write_gpx(path: Path, pts, title: str):
                     f"<metadata><name>{escape(title)}</name></metadata>{wpts}</gpx>\n", encoding="utf-8")
 
 
+# GeoPackage layers: table name -> (what it is, in plain words). Styles for each ship in dispersed/styles/<name>.qml.
+LAYERS = {
+    "candidates": "Flat areas on legal land, one polygon each, ranked best first. `score` is the candidate's typical combined "
+                  "(terrain + access) score and `score_best` its best cell. Wilderness candidates (`wild` = 1) are scored on terrain alone.",
+    "candidate_points": "One point inside each candidate (same attributes), for labels and waypoints.",
+    "cell_detail": "Each candidate cut into ~25 m squares, each scored on its own, to show where inside a candidate is best "
+                   "(for example nearer a road). `candidate_id` links a cell to its candidate. Visible only when zoomed in.",
+}
+STYLES = Path(__file__).parent / "styles"
+
+
+def _embed(path: Path, layers: list):
+    """Describe each layer and store its QGIS style in the file, so QGIS loads it styled (Layer Properties > Style > Load from database)."""
+    import sqlite3
+    con = sqlite3.connect(path)
+    try:
+        con.execute("CREATE TABLE IF NOT EXISTS layer_styles (id INTEGER PRIMARY KEY AUTOINCREMENT, f_table_catalog TEXT(256), f_table_schema TEXT(256), "
+                    "f_table_name TEXT(256), f_geometry_column TEXT(256), styleName TEXT(30), styleQML TEXT, styleSLD TEXT, useAsDefault BOOLEAN, "
+                    "description TEXT, owner TEXT(30), ui TEXT(30), update_time DATETIME DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')))")
+        for name in layers:
+            con.execute("UPDATE gpkg_contents SET identifier=?, description=? WHERE table_name=?", (name, LAYERS[name], name))
+            qml = STYLES / f"{name}.qml"
+            if qml.exists():
+                geom = con.execute("SELECT column_name FROM gpkg_geometry_columns WHERE table_name=?", (name,)).fetchone()[0]
+                con.execute("INSERT INTO layer_styles (f_table_catalog, f_table_schema, f_table_name, f_geometry_column, styleName, styleQML, styleSLD, "
+                            "useAsDefault, description, owner, ui) VALUES ('', '', ?, ?, 'dispersed', ?, '', 1, ?, '', '')", (name, geom, qml.read_text(), LAYERS[name]))
+        con.commit()
+    finally:
+        con.close()
+
+
 def write_gpkg(path: Path, patches, spots, cells):
     path.unlink(missing_ok=True)
-    patches.to_file(path, layer="patches", driver="GPKG")
-    spots.to_file(path, layer="spots", driver="GPKG", mode="a")
+    drop = ["heat_weight"]  # internal (the web viewer's heatmap)
+    patches.drop(columns=drop, errors="ignore").to_file(path, layer="candidates", driver="GPKG")
+    spots.drop(columns=drop, errors="ignore").to_file(path, layer="candidate_points", driver="GPKG", mode="a")
+    names = ["candidates", "candidate_points"]
     if cells is not None:
-        cells.to_file(path, layer="cells", driver="GPKG", mode="a")
+        cells.rename(columns={"id": "candidate_id"}).to_file(path, layer="cell_detail", driver="GPKG", mode="a")
+        names.append("cell_detail")
+    _embed(path, names)
 
 
 def write_all(out: Path, result: dict, formats=FORMATS, top: int = 300, cells: bool = True) -> list:

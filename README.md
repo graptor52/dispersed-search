@@ -49,7 +49,7 @@ saves your answers as a settings file and runs it.
 
 | File | Contents | Open it in |
 |---|---|---|
-| `NAME.gpkg` | Everything. Layers `patches` (ranked flat areas), `spots` (one point per patch) and `cells` (the 25 m cells with their own scores) | QGIS, ArcGIS, anything GIS |
+| `NAME.gpkg` | Everything, already styled for QGIS. Layers `candidates`, `candidate_points` and `cell_detail` (explained below) | QGIS, ArcGIS, anything GIS |
 | `NAME.kml` | The best candidates as colored shapes in folders by quality, plus a waypoints folder | CalTopo, Google Earth, Gaia GPS |
 | `NAME.geojson` | The same candidates as GeoJSON | CalTopo, QGIS, geojson.io |
 | `NAME.gpx` | The same candidates as waypoints | Phones, GPS units, CalTopo |
@@ -63,7 +63,19 @@ The GeoPackage always keeps all of them.
 folders and colors. The GeoJSON carries titles and colors too, but CalTopo's documentation does not spell out which
 styling keys it reads from GeoJSON, so treat its styling as untested.
 
-**QGIS:** Layer, Add Layer, Add Vector Layer, choose `NAME.gpkg`, and add `patches`. Style it by the `score` column.
+**QGIS:** Layer, Add Layer, Add Vector Layer, choose `NAME.gpkg` and add the layers. They load already styled (the style is stored
+in the file), with readable field names. Each layer's description is in its Properties, Information tab.
+
+### Candidates and cell detail
+
+- **`candidates`** is the layer to use. Each polygon is one flat area you could camp on, ranked best first
+  (`rank`), with its `score` and the details behind it. Colors: dark green 75+, light green 60 to 75, yellow below 60,
+  purple for wilderness.
+- **`candidate_points`** is one point inside each candidate, for labels, waypoints and quick clicking.
+- **`cell_detail`** cuts each candidate into roughly 25 m squares, each scored on its own. It shows where *within* a
+  candidate is best, for example the end nearer the road. It only draws when you zoom in (closer than 1:30,000); at
+  that zoom the candidate polygons turn to outlines so the cells show through. `candidate_id` links a cell to its candidate.
+  Leave it out with `--no-cells` for a much smaller file.
 
 Each candidate has a name like `#12 score 84` and a description with its terrain and access scores, area, slope,
 elevation, the nearest road and Forest Service motor-vehicle status, who manages the land and the tree canopy.
