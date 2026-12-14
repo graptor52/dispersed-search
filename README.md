@@ -14,6 +14,28 @@ You need Python 3.10 or newer. Then:
 
 ```sh
 pipx install git+https://github.com/graptor52/dispersed-search      # or: pip install ...
+dispersed
+```
+
+`dispersed` opens a map in your browser (everything runs on your computer; keep the terminal open while you use it).
+
+1. **Where.** Upload a GPX track or any line file and set how far from it to search, or upload a boundary polygon, type a
+   county, or use the area the map is showing. The area is drawn on the map as you set it.
+2. **What counts.** How flat, flat ground versus easy access, wilderness on or off, and areas to rule out.
+   The size of the job (download, time, disk) is worked out as you change things.
+3. **Run.** A progress bar, and a Cancel button. Your settings are saved next to the results.
+4. **Results.** The candidates appear on the map. Drag the score sliders and the colors change live. Click a candidate for
+   its details; zoom in for the 25 m cells. Write KML/GPX/GeoJSON with your tuned scores, or save the slider values as a
+   settings file. "Change rules and rerun" goes back to step 2 (slope, patch size and excluded areas change *which*
+   ground qualifies, so they need a new run; the sliders only change how it is scored).
+
+Reopen a finished result later with `dispersed open slo.gpkg`.
+
+### From the command line
+
+Everything the app does is also available without a browser, for scripts and servers:
+
+```sh
 dispersed run --county "San Luis Obispo, CA" --out slo
 ```
 
@@ -39,8 +61,8 @@ dispersed run --boundary my_area.geojson --out my_area
 dispersed run --route my_trek.gpx --within 2km --out trek        # camps within 2 km of a planned route
 ```
 
-Prefer questions to flags? `dispersed wizard` asks where, how flat, what matters, then shows the size of the job,
-saves your answers as a settings file and runs it.
+Prefer questions in the terminal? `dispersed wizard` asks where, how flat and what matters, saves your answers as a
+settings file and runs it.
 
 > Tested on macOS. Linux and Windows should work (the dependencies ship their own GDAL, so there is nothing else to
 > install), but have not been tried yet.

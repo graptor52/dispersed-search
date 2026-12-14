@@ -74,6 +74,14 @@ def resolve(a) -> dict:
     return {s.name: v.get(s.name, s.default) for s in settings.SCHEMA}
 
 
+def resolve_values(v: dict) -> dict:
+    """Validated { 'section.key': value } (as the app builds them) with defaults filled in; no output name needed."""
+    chosen = [k for k in AREA if v.get(k) is not None]
+    if len(chosen) != 1:
+        raise SystemExit("Choose an area first.")
+    return {s.name: v.get(s.name, s.default) for s in settings.SCHEMA}
+
+
 def area_polygon(v: dict, cache_dir: Path):
     if v["area.county"]:
         return region.county(v["area.county"], cache_dir)
@@ -114,19 +122,28 @@ def plan(v: dict):
     return cfg, area, excl, v["output.formats"]
 
 
-def report_estimate(cfg, area, excl, data, have_pbf: bool):
+def estimate_info(cfg, area, excl, data, have_pbf: bool) -> dict:
+    """The size of a job as numbers: area, tiles, download size and time range, free disk, and the OpenStreetMap extract."""
     from . import pipeline
     est = pipeline.estimate(cfg, area, excl)
-    mb = est["download_mb"]
-    free = shutil.disk_usage(data if data.exists() else Path.home()).free / 1e9
-    print(f"\nArea: {est['legal_km2']:,.0f} km2 of USFS/BLM land, in {est['tiles']} elevation tiles ({est['tile_km']:g} km square).")
-    print(f"First run: about {mb / 1000:.1f} GB of elevation to download and keep in {data / 'cache'} ({free:.0f} GB free).")
-    print(f"           roughly {_fmt_time(est['tiles'] * 1.0 / 60)} to {_fmt_time(est['tiles'] * 3.5 / 60)} on a fast connection; ground already cached is skipped.")
+    info = {**est, "minutes_lo": est["tiles"] * 1.0 / 60, "minutes_hi": est["tiles"] * 3.5 / 60, "cache": str(data / "cache"),
+            "free_gb": shutil.disk_usage(data if data.exists() else Path.home()).free / 1e9, "osm": None}
     if not have_pbf:
         ext = osmfetch.pick(osmfetch._index(data), area)
         have = (data / "osm" / f"{ext['id']}.osm.pbf").exists()
-        print(f"OpenStreetMap: {ext['name']} extract, " + ("already downloaded." if have else f"~{osmfetch.size_mb(ext['url']):.0f} MB to download once."))
-    return est
+        info["osm"] = {"name": ext["name"], "have": have, "mb": None if have else osmfetch.size_mb(ext["url"])}
+    return info
+
+
+def report_estimate(cfg, area, excl, data, have_pbf: bool):
+    i = estimate_info(cfg, area, excl, data, have_pbf)
+    print(f"\nArea: {i['legal_km2']:,.0f} km2 of USFS/BLM land, in {i['tiles']} elevation tiles ({i['tile_km']:g} km square).")
+    print(f"First run: about {i['download_mb'] / 1000:.1f} GB of elevation to download and keep in {i['cache']} ({i['free_gb']:.0f} GB free).")
+    print(f"           roughly {_fmt_time(i['minutes_lo'])} to {_fmt_time(i['minutes_hi'])} on a fast connection; ground already cached is skipped.")
+    if i["osm"]:
+        o = i["osm"]
+        print(f"OpenStreetMap: {o['name']} extract, " + ("already downloaded." if o["have"] else f"~{o['mb']:.0f} MB to download once."))
+    return i
 
 
 def execute(v: dict):
@@ -161,9 +178,24 @@ def main(argv=None):
     execute(v)
 
 
+def app_main(args) -> int:
+    """`dispersed` / `dispersed app` start the local app; `dispersed open RESULT.gpkg` starts it on a finished result."""
+    ap = argparse.ArgumentParser(prog="dispersed app" if not args[:1] == ["open"] else "dispersed open",
+                                 description="Open the dispersed app in your browser (everything runs on this computer).")
+    if args[:1] == ["open"]:
+        ap.add_argument("result", help="a .gpkg written by dispersed run")
+    ap.add_argument("--port", type=int, default=8421)
+    ap.add_argument("--no-browser", action="store_true", help="print the address instead of opening it")
+    a = ap.parse_args(args[1:])
+    from .app import server
+    return server.main(getattr(a, "result", None), a.port, not a.no_browser)
+
+
 def main_entry():
     """Console script `dispersed`."""
     args = sys.argv[1:]
+    if not args or args[0] in ("app", "open"):
+        return app_main(args)
     if args[:1] == ["run"]:
         return main(args[1:])
     if args[:1] == ["settings"]:
@@ -176,7 +208,9 @@ def main_entry():
         from .pipeline import main as viewer_main
         sys.argv = ["dispersed viewer"] + args[1:]
         return viewer_main()
-    print("usage: dispersed run (--county \"NAME, ST\" | --boundary FILE | --route FILE | --bbox W S E N) --out NAME [options]\n"
+    print("usage: dispersed                  open the app in your browser (pick an area, run, explore the result)\n"
+          "       dispersed open RESULT.gpkg  explore a finished result in the app\n"
+          "       dispersed run (--county \"NAME, ST\" | --boundary FILE | --route FILE | --bbox W S E N) --out NAME [options]\n"
           "       dispersed wizard          answer a few questions, then run\n"
           "       dispersed settings        print a settings file template (use: dispersed run --settings FILE)\n"
           "       dispersed run --help      all options\n"

@@ -11,9 +11,9 @@ import numpy as np
 from shapely.ops import unary_union
 from shapely.geometry import Point, box
 
-from . import access, bins, blocks, canopy, developed, land, rules, terrain, tiles, water
+from . import access, bins, blocks, canopy, developed, land, rescore, rules, terrain, tiles, water
 from .config import Config, for_res
-from .score import access_score, combine, heat_weight, score_stats, terrain_scores
+from .score import heat_weight, score_stats
 
 
 _W = {}
@@ -124,28 +124,14 @@ def run(cfg: Config, boundary=None, viewer: bool = True, exclude=None) -> dict:
     d_w = np.array([r["dist_water_m"] for r in rows])
     finite = lambda a: np.where(np.isfinite(a), np.round(a), np.nan)  # noqa: E731  (NaN -> null)
 
-    # Per-cell scores first: a patch is only as good as its best cell, not its average.
+    # Per-cell scores first: a patch is only as good as its best cell, not its average (see rescore.py).
     pid = np.array([c["pid"] for c in cell_rows])
     cd_r = np.array([c["dist_road_m"] for c in cell_rows])
     cd_t = np.array([c["dist_trail_m"] for c in cell_rows])
-    c_terrain = terrain_scores(np.array([c["mean_slope_pct"] for c in cell_rows]), area[pid - 1], cfg)["terrain_score"]
-    c_access = access_score(cd_r, cd_t, cfg)
-    c_score = combine(c_terrain, c_access, cfg)
-    # Roll cells up to patches without hiding falloff: a patch has a typical score (area-weighted
-    # mean over its cells), a best score, and a breakdown of how much of it has near / middling / far
-    # access. Single numbers can't describe "great flat ground that gets remote toward one end".
     w = np.array([c["cell_m2"] for c in cell_rows])
-    tot = np.bincount(pid, weights=w, minlength=n + 1)
-    typical = np.bincount(pid, weights=w * c_score, minlength=n + 1) / np.maximum(tot, 1)
-    best = np.full(n + 1, -1.0)
-    np.maximum.at(best, pid, c_score)
-    share = lambda m: np.round(100 * np.bincount(pid, weights=w * m, minlength=n + 1) / np.maximum(tot, 1))  # noqa: E731
-    near, far = c_access >= 70, c_access < 40  # ~within 140 m of a road / farther than ~370 m
-    far_m = np.zeros(n + 1)
-    np.maximum.at(far_m, pid, np.where(np.isfinite(cd_r), cd_r, 0))
-    eff_area = np.bincount(pid, weights=w * c_score / 100, minlength=n + 1)  # quality-weighted area
-    tsc = terrain_scores(mean_slope, area, cfg)
-    best_access = access_score(d_r, d_t, cfg)
+    sc = rescore.score_all(cfg, area, mean_slope, d_r, d_t, pid, np.array([c["mean_slope_pct"] for c in cell_rows]), cd_r, cd_t, w)
+    c_terrain, c_access, c_score = sc["c_terrain"], sc["c_access"], sc["c_score"]
+    typical, best, tsc, best_access, far_m, eff_area = sc["typical"], sc["best"], sc["tsc"], sc["best_access"], sc["far_m"], sc["eff_area"]
 
     spots = gpd.GeoDataFrame({
         "id": np.arange(1, n + 1), "area_m2": np.round(area), "mean_slope_pct": np.round(mean_slope, 1),
@@ -153,19 +139,18 @@ def run(cfg: Config, boundary=None, viewer: bool = True, exclude=None) -> dict:
         "dist_trail_m": finite(d_t), "dist_water_m": finite(d_w),
         "road_class": [r["road_class"] for r in rows], "road_status": [r["road_status"] for r in rows],
         "land_owner": [r["owner"] for r in rows],
-        "score": np.round(typical[1:], 1), "score_best": np.round(best[1:], 1),
-        "acc_near_pct": share(near)[1:], "acc_far_pct": share(far)[1:], "max_dist_road_m": np.round(far_m[1:]),
+        "score": np.round(typical, 1), "score_best": np.round(best, 1),
+        "acc_near_pct": sc["near"], "acc_far_pct": sc["far"], "max_dist_road_m": np.round(far_m),
         "terrain_score": np.round(tsc["terrain_score"], 1),
         "flat_score": np.round(tsc["flat_score"], 1), "size_score": np.round(tsc["size_score"], 1),
-        "access_score": np.round(best_access, 1), "heat_weight": np.round(heat_weight(eff_area[1:]), 3),
+        "access_score": np.round(best_access, 1), "heat_weight": np.round(heat_weight(eff_area), 3),
     }, geometry=[Point(r["x"], r["y"]) for r in rows], crs=cfg.crs).to_crs(4326)
     spots["land_designation"] = land.designation_at(legal, spots.geometry)
     print("Tree canopy (NLCD TCC)...", flush=True)
     spots["canopy_pct"] = np.round(canopy.sample_canopy(cfg, spots.geometry))
     # Wilderness is on foot only, so access does not apply: it is ranked on its own, by terrain alone.
     spots["wild"] = (spots["land_designation"] != "").astype(int)
-    spots["rank"] = spots.assign(k=np.where(spots["wild"] == 1, spots["terrain_score"], spots["score"])) \
-        .groupby("wild")["k"].rank(ascending=False, method="first").astype(int)
+    spots["rank"] = rescore.ranks(spots["wild"].to_numpy(), spots["terrain_score"].to_numpy(), spots["score"].to_numpy())
     spots = spots.sort_values(["wild", "rank"])
     patches = gpd.GeoDataFrame({"id": np.arange(1, n + 1)}, geometry=[r["polygon"] for r in rows],
                                crs=cfg.crs).to_crs(4326)
