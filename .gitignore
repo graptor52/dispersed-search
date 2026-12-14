@@ -6,3 +6,4 @@ out/
 .pytest_cache/
 out_*/
 out_tune/
+.DS_Store
