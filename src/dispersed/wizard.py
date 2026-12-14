@@ -63,14 +63,14 @@ class Wizard:
         if kind == "route":
             def chk(x):
                 region.route_buffer(Path(x).expanduser(), 1)
-                return str(Path(x).expanduser())
+                return str(Path(x).expanduser().resolve())
             v["area.route"] = self.text("Route file (GPX, GeoJSON, KML...)", check=chk)
             v["area.within"] = self.text("How far from the route? (for example 500m, 2km, 1mi)", "2km", lambda x: (region.parse_distance(x), x)[1])
             return Path(v["area.route"]).stem
         if kind == "boundary":
             def chk(x):
                 region.load_boundary(x)
-                return str(Path(x).expanduser())
+                return str(Path(x).expanduser().resolve())
             v["area.boundary"] = self.text("Boundary file (GeoPackage, GeoJSON, Shapefile, KML)", check=chk)
             return Path(v["area.boundary"]).stem
         def box_(x):
@@ -90,11 +90,11 @@ class Wizard:
         v["land.wilderness"] = self.yes("\nInclude designated wilderness? (on foot only; scored on terrain alone)", True)
         excl = []
         while self.yes("Any area to rule out (a polygon file: closure, private land, no-go zone)?", False):
-            excl.append(self.text("  Polygon file", check=lambda x: (region.load_boundary(x), str(Path(x).expanduser()))[1]))
+            excl.append(self.text("  Polygon file", check=lambda x: (region.load_boundary(x), str(Path(x).expanduser().resolve()))[1]))
         if excl:
             v["land.exclude"] = excl
         v["output.formats"] = self.choose("Which files do you want?", FILES, 1)
-        v["output.name"] = self.text("\nName for the output files (a path without an extension)", slug or "camping")
+        v["output.name"] = str(Path(self.text("\nName for the output files (a path without an extension; a bare name goes in the current folder)", slug or "camping")).expanduser().resolve())
         full = {s.name: s.default for s in settings.SCHEMA}
         full.update(v)
         self.say("\nChecking the size of the job...")
