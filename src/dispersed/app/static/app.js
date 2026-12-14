@@ -156,6 +156,7 @@ function rules() {
     "land.exclude": st.excl.map((x) => x.path), "terrain.resolution_m": +$("#res").value, "access.road_decay_m": +$("#rd").value, "access.trail_decay_m": +$("#td").value, "access.trail_factor": +$("#tf").value,
     "output.formats": ["gpkg", ...$$(".fmt:checked").map((c) => c.value)] };
   if ($("#minpatch").value) s["terrain.min_patch_m2"] = +$("#minpatch").value;
+  if ($("#sidepatch").value !== "") s["terrain.roadside_min_patch_m2"] = +$("#sidepatch").value;
   if (!s["land.exclude"].length) delete s["land.exclude"];
   return s;
 }

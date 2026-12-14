@@ -25,6 +25,10 @@ class Config:
     # Flat-spot detection
     max_slope_pct: float = 8.0  # see scripts/tune.py: 6% keeps 62% of the 8% area, 10% adds 32%
     min_patch_m2: float = 300.0  # ~3 cells; 10 m DEM can't resolve smaller
+    # Turnouts and pullouts are often 30-100 m2. Smaller patches are kept only when they sit beside a road or trail, so tent-sized
+    # benches out on hillsides do not flood the results. 0 = off (one minimum everywhere).
+    roadside_min_patch_m2: float = 0.0
+    roadside_m: float = 30.0  # "beside": distance from a mapped road/trail (mapped lines are often 10-20 m off after fires and regrading)
 
     # Land that counts as legal for dispersed camping (managers) and
     # designations that are excluded even when inside those lands.
@@ -78,7 +82,7 @@ def for_res(res: float, **over) -> Config:
     otherwise micro-relief and slivers dominate."""
     base = {"cell_m": float(res)}
     if res <= 2:
-        base.update(smooth_sigma_m=2.0, open_radius_m=3.0, min_patch_m2=150.0)
+        base.update(smooth_sigma_m=2.0, open_radius_m=3.0, min_patch_m2=150.0, roadside_min_patch_m2=30.0)
     base.update(over)
     # a bbox spanning a zone boundary is analysed in the zone of its centre (small distortion)
     base.setdefault("crs", utm_crs(base.get("bbox", Config.bbox)))

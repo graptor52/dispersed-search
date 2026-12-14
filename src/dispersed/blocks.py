@@ -103,7 +103,17 @@ def process_block(cfg, ctx: Context, dem, tf, core):
     flat = ((slope <= cfg.max_slope_pct) & (land > 0) & (d_any > cfg.road_half_width_m)
             & ~lake_ras & ~blocked & ~excl)
     flat = terrain.open_mask(flat, cfg.open_radius_m, cfg.cell_m)
-    labels, n = terrain.flat_patches(flat, cfg.cell_m, cfg.min_patch_m2)
+    side = cfg.roadside_min_patch_m2 if 0 < cfg.roadside_min_patch_m2 < cfg.min_patch_m2 else 0
+    labels, n = terrain.flat_patches(flat, cfg.cell_m, side or cfg.min_patch_m2)
+    if n and side:
+        # patches between the two minimums survive only when they are beside a road or trail
+        idx = np.arange(1, n + 1)
+        big = ndimage.sum(np.ones_like(labels), labels, idx) * cfg.cell_m ** 2 >= cfg.min_patch_m2
+        near = ndimage.minimum(d_any, labels, idx) <= cfg.roadside_m
+        keepmask = np.concatenate([[False], big | near])
+        remap = np.zeros(n + 1, dtype=np.int64)
+        remap[keepmask] = np.arange(1, int(keepmask.sum()) + 1)
+        labels, n = remap[labels], int(keepmask.sum())
     if n == 0:
         return [], applied, []
 
