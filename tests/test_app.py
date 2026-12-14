@@ -1,0 +1,104 @@
+import json
+import threading
+import urllib.error
+import urllib.request
+from http.server import ThreadingHTTPServer
+
+import geopandas as gpd
+import numpy as np
+import pytest
+from shapely.geometry import box
+
+from dispersed import export, rescore
+from dispersed.app import server
+from dispersed.app.results import Results
+from dispersed.config import for_res
+from test_cli_export import _result
+
+
+def _cells(patches):
+    """Two 25 m cells per candidate with stored distances, scored the way the pipeline scores them."""
+    rows, geoms = [], []
+    for _, p in patches.iterrows():
+        for k in range(2):
+            x0, y0 = p.geometry.bounds[0] + k * 0.00025, p.geometry.bounds[1]
+            rows.append({"id": int(p["id"]), "cell_m2": 500.0, "cell_slope_pct": 2.0 + k, "cell_dist_road_m": float(p["dist_road_m"] + 30 * k),
+                         "cell_dist_trail_m": np.nan, "wild": int(p["wild"])})
+            geoms.append(box(x0, y0, x0 + 0.00025, y0 + 0.0005))
+    c = gpd.GeoDataFrame(rows, geometry=geoms, crs=4326)
+    cfg = for_res(1)
+    from dispersed.score import access_score, combine, terrain_scores
+    c["cell_terrain"] = terrain_scores(c["cell_slope_pct"], patches.set_index("id").loc[c["id"], "area_m2"].to_numpy(), cfg)["terrain_score"].round(1)
+    c["cell_access"] = access_score(c["cell_dist_road_m"], np.full(len(c), np.inf), cfg).round(1)
+    c["cell_score"] = combine(c["cell_terrain"], c["cell_access"], cfg).round(1)
+    return c
+
+
+@pytest.fixture
+def served(tmp_path):
+    r = _result(12)
+    r["cells"] = _cells(r["patches"])
+    export.write_gpkg(tmp_path / "t.gpkg", r["patches"], r["spots"], r["cells"])
+    app = server.App(0)
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(app))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    app.results["r1"] = Results(tmp_path / "t.gpkg")
+    yield f"http://127.0.0.1:{srv.server_address[1]}", app
+    srv.shutdown()
+
+
+def get(base, app, path, token=True):
+    req = urllib.request.Request(base + path, headers={"X-Token": app.token} if token else {})
+    try:
+        with urllib.request.urlopen(req) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()
+
+
+def test_rescoring_at_the_run_values_reproduces_the_stored_scores():
+    r = _result(12)
+    cells = _cells(r["patches"])
+    got = rescore.from_tables(for_res(1), r["patches"], cells.rename(columns={"id": "candidate_id"}))
+    assert np.allclose(np.round(got["c_score"], 1), cells["cell_score"], atol=0.11)
+    assert got["keep"].all()
+
+
+def test_app_needs_the_token_and_serves_the_page_only_with_it(served):
+    base, app = served
+    assert get(base, app, "/api/results/r1/info", token=False)[0] == 403
+    assert get(base, app, "/")[0] == 403
+    assert get(base, app, f"/?t={app.token}")[0] == 200
+    assert get(base, app, "/static/../server.py")[0] == 404
+    req = urllib.request.Request(base + f"/?t={app.token}", headers={"Host": "evil.example"})
+    with pytest.raises(urllib.error.HTTPError) as e:
+        urllib.request.urlopen(req)
+    assert e.value.code == 403
+
+
+def test_results_api_scores_move_with_the_sliders(served):
+    base, app = served
+    info = json.loads(get(base, app, "/api/results/r1/info")[1])
+    assert info["n"] == 12 and info["has_cells"] and info["n_wild"] == 3
+    s0 = json.loads(get(base, app, "/api/results/r1/scores")[1])
+    assert s0["base"] is True and len(s0["score"]) == 12
+    s1 = json.loads(get(base, app, "/api/results/r1/scores?tw=1&rd=50")[1])
+    assert s1["base"] is False and s1["params"]["tw"] == 1.0 and s1["score"] != s0["score"]
+    feats = json.loads(get(base, app, "/api/results/r1/candidates")[1])["features"]
+    assert len(feats) == 12 and {"i", "id", "wild"} <= set(feats[0]["properties"])
+    cells = json.loads(get(base, app, "/api/results/r1/cells?bbox=-121,35,-120,36&tw=1")[1])
+    assert len(cells["features"]) == 24 and "cell_score" in cells["features"][0]["properties"]
+    d = json.loads(get(base, app, "/api/results/r1/candidate/2?tw=0.2")[1])
+    assert d["name"].startswith("#") and "Open" not in d["description"] and abs(d["lat"] - 35.3) < 0.01
+    assert get(base, app, "/api/results/r1/settings?tw=0.8")[1].decode().count("terrain = 0.8") == 1
+    assert get(base, app, "/api/results/nope/info")[0] == 404
+
+
+def test_tuned_export_leaves_originals_alone(served, tmp_path):
+    base, app = served
+    before = (tmp_path / "t.gpkg").read_bytes()
+    req = urllib.request.Request(base + "/api/results/r1/export", data=json.dumps({"params": {"tw": 0.9}, "formats": ["kml", "gpx"], "top": 5}).encode(),
+                                 headers={"X-Token": app.token, "Content-Type": "application/json"})
+    out = json.loads(urllib.request.urlopen(req).read())
+    assert set(out["files"]) == {"t_tuned.kml", "t_tuned.gpx"} and (tmp_path / "t_tuned.kml").exists()
+    assert (tmp_path / "t.gpkg").read_bytes() == before

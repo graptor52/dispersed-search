@@ -1,0 +1,169 @@
+"""A finished result (a GeoPackage written by `dispersed run`) opened for the app: candidates, cells, and live rescoring."""
+import dataclasses
+import json
+import threading
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pyogrio
+
+from .. import export, rescore, settings
+from ..config import for_res
+
+# the sliders: request name -> settings name
+PARAMS = {"tw": "score.terrain", "rd": "access.road_decay_m", "td": "access.trail_decay_m", "tf": "access.trail_factor"}
+CAND_COLS = ["id", "area_m2", "mean_slope_pct", "elev_m", "dist_road_m", "dist_trail_m", "dist_water_m", "road_class", "road_status", "land_owner",
+             "score", "score_best", "acc_near_pct", "acc_far_pct", "max_dist_road_m", "terrain_score", "flat_score", "size_score", "access_score",
+             "land_designation", "canopy_pct", "wild", "rank"]
+CELL_COLS = ["candidate_id", "cell_m2", "cell_slope_pct", "cell_dist_road_m", "cell_dist_trail_m", "cell_terrain", "cell_access", "cell_score", "wild"]
+
+
+def clean(x):
+    """JSON-safe: NaN and infinity become null."""
+    if isinstance(x, float):
+        return x if np.isfinite(x) else None
+    if isinstance(x, dict):
+        return {k: clean(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [clean(v) for v in x]
+    if isinstance(x, (np.integer,)):
+        return int(x)
+    if isinstance(x, (np.floating,)):
+        return clean(float(x))
+    return x
+
+
+def _geojson(gdf, cols) -> dict:
+    feats = []
+    for rec, g in zip(gdf[cols].to_dict("records"), gdf.geometry):
+        feats.append({"type": "Feature", "properties": clean(rec), "geometry": g.__geo_interface__})
+    return {"type": "FeatureCollection", "features": feats}
+
+
+class Results:
+    def __init__(self, path):
+        self.path = Path(path).resolve()
+        layers = {r[0] for r in pyogrio.list_layers(self.path)}
+        if "candidates" not in layers:
+            raise SystemExit(f"{self.path.name} is not a dispersed result (no `candidates` layer).")
+        self.name, self.folder = self.path.stem, self.path.parent
+        self.cand = pyogrio.read_dataframe(self.path, layer="candidates")
+        self.has_cells = "cell_detail" in layers
+        self.cells = pyogrio.read_dataframe(self.path, layer="cell_detail", read_geometry=False, fid_as_index=True) if self.has_cells else None
+        sf = self.folder / f"{self.name}.settings.toml"
+        self.base_values = settings.load(sf) if sf.exists() else {}
+        self.res = int(self.base_values.get("terrain.resolution_m", 1))
+        self.base_cfg = self._cfg({})
+        self._lock = threading.Lock()
+        self._memo = (None, None)
+        self._cand_json = None
+        self.bounds = [float(v) for v in self.cand.total_bounds]
+
+    def _cfg(self, over: dict):
+        vals = {k: v for k, v in self.base_values.items() if k in settings.CONFIG_FIELD}
+        vals.update(over)
+        o = settings.config_overrides(vals)
+        return for_res(float(self.res), **o)
+
+    def base_params(self) -> dict:
+        c = self.base_cfg
+        tw = c.w_terrain / (c.w_terrain + c.w_access)
+        return {"tw": round(tw, 3), "rd": c.road_decay_m, "td": c.trail_decay_m, "tf": c.trail_factor}
+
+    def cfg_for(self, p: dict):
+        base = self.base_params()
+        q = {k: float(p.get(k, base[k])) for k in base}
+        q["tw"] = min(max(q["tw"], 0.0), 1.0)
+        return q, dataclasses.replace(self.base_cfg, w_terrain=q["tw"], w_access=1 - q["tw"], road_decay_m=max(q["rd"], 1.0),
+                                      trail_decay_m=max(q["td"], 1.0), trail_factor=min(max(q["tf"], 0.0), 1.0))
+
+    def scores(self, p: dict):
+        """(params used, per-candidate arrays, per-cell arrays) for the slider values in `p`; the stored values at the run's own settings."""
+        q, cfg = self.cfg_for(p)
+        key = tuple(sorted(q.items()))
+        with self._lock:
+            if self._memo[0] == key:
+                return self._memo[1]
+            if not self.has_cells:
+                raise SystemExit("This result has no cell_detail layer (it was made with --no-cells), so scores cannot be retuned.")
+            cand = self.cand
+            if q == self.base_params():
+                out = {"score": cand["score"].to_numpy(), "score_best": cand["score_best"].to_numpy(), "terrain_score": cand["terrain_score"].to_numpy(),
+                       "access_score": cand["access_score"].to_numpy(), "rank": cand["rank"].to_numpy(),
+                       "cell_score": self.cells["cell_score"].to_numpy(), "cell_terrain": self.cells["cell_terrain"].to_numpy(),
+                       "cell_access": self.cells["cell_access"].to_numpy()}
+            else:
+                r = rescore.from_tables(cfg, cand, self.cells)
+                def spread(a):  # per kept cell -> per cell
+                    v = np.full(len(r["keep"]), np.nan)
+                    v[r["keep"]] = np.round(a, 1)
+                    return v
+                out = {"score": np.round(r["typical"], 1), "score_best": np.round(r["best"], 1), "terrain_score": np.round(r["tsc"]["terrain_score"], 1),
+                       "access_score": np.round(r["best_access"], 1), "rank": r["rank"], "cell_score": spread(r["c_score"]),
+                       "cell_terrain": spread(r["c_terrain"]), "cell_access": spread(r["c_access"])}
+            self._memo = (key, (q, out))
+            return q, out
+
+    def candidates_geojson(self) -> bytes:
+        if self._cand_json is None:
+            g = self.cand[["id", "wild", "area_m2", "geometry"]].copy()
+            g["i"] = range(len(g))  # position in the score arrays
+            g["geometry"] = g.geometry.simplify(0.00001, preserve_topology=True)
+            self._cand_json = json.dumps(_geojson(g, ["i", "id", "wild", "area_m2"]), separators=(",", ":")).encode()
+        return self._cand_json
+
+    def score_arrays(self, p: dict) -> dict:
+        q, s = self.scores(p)
+        return {"params": q, "base": q == self.base_params(), "id": self.cand["id"].tolist(), "wild": self.cand["wild"].tolist(),
+                "score": clean(s["score"].tolist()), "best": clean(s["score_best"].tolist()), "terrain": clean(s["terrain_score"].tolist()),
+                "access": clean(s["access_score"].tolist()), "rank": s["rank"].tolist()}
+
+    def cells_geojson(self, bbox, p: dict, limit=20000) -> dict:
+        q, s = self.scores(p)
+        g = pyogrio.read_dataframe(self.path, layer="cell_detail", bbox=tuple(bbox), columns=["wild"], fid_as_index=True)
+        if len(g) > limit:
+            return {"type": "FeatureCollection", "features": [], "truncated": len(g)}
+        pos = self.cells.index.get_indexer(g.index)
+        g["cell_score"] = np.round(s["cell_score"][pos], 1)
+        g["cell_terrain"] = np.round(s["cell_terrain"][pos], 1)
+        g["cell_access"] = np.round(s["cell_access"][pos], 1)
+        g["candidate_id"] = self.cells["candidate_id"].to_numpy()[pos]
+        return _geojson(g, ["cell_score", "cell_terrain", "cell_access", "wild", "candidate_id"])
+
+    def candidate(self, cid: int, p: dict) -> dict:
+        q, s = self.scores(p)
+        i = int(np.flatnonzero(self.cand["id"].to_numpy() == cid)[0])
+        row = self.cand.iloc[i].drop(labels="geometry").to_dict()
+        row.update(score=float(s["score"][i]), score_best=float(s["score_best"][i]), terrain_score=float(s["terrain_score"][i]),
+                   access_score=float(s["access_score"][i]), rank=int(s["rank"][i]))
+        row = {k: (v.item() if hasattr(v, "item") else v) for k, v in row.items()}
+        c = self.cand.geometry.iloc[i].representative_point()
+        return {"props": clean(row), "name": export._name(row), "description": export._desc(row), "lat": c.y, "lng": c.x}
+
+    def tuned_files(self, p: dict, formats, top: int) -> list:
+        """Write the planning-tool files again with the slider scores (never touching the originals)."""
+        q, s = self.scores(p)
+        cand = self.cand.copy()
+        for col, key in (("score", "score"), ("score_best", "score_best"), ("terrain_score", "terrain_score"), ("access_score", "access_score"), ("rank", "rank")):
+            cand[col] = s[key]
+        spots = cand.copy()
+        spots["geometry"] = cand.geometry.representative_point()
+        cells = None
+        out = self.folder / f"{self.name}_tuned"
+        res = {"patches": cand, "spots": spots, "cells": cells}
+        return export.write_all(out, res, formats=[f for f in formats if f != "gpkg"], top=top, cells=False)
+
+    def tuned_settings(self, p: dict) -> str:
+        q, _ = self.cfg_for(p)
+        vals = dict(self.base_values)
+        vals.update({"score.terrain": round(q["tw"], 3), "score.access": round(1 - q["tw"], 3), "access.road_decay_m": q["rd"],
+                     "access.trail_decay_m": q["td"], "access.trail_factor": q["tf"]})
+        return settings.dumps(vals)
+
+    def info(self) -> dict:
+        c = self.cand
+        files = sorted(f.name for f in self.folder.glob(f"{self.name}*") if f.suffix in (".gpkg", ".kml", ".geojson", ".gpx", ".toml"))
+        return {"name": self.name, "folder": str(self.folder), "bounds": self.bounds, "n": len(c), "n_wild": int((c["wild"] == 1).sum()),
+                "has_cells": self.has_cells, "base": self.base_params(), "files": files,
+                "km2": float(c["area_m2"].sum() / 1e6), "best": clean(float(c.loc[c["wild"] == 0, "score"].max())) if (c["wild"] == 0).any() else None}
