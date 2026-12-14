@@ -149,6 +149,8 @@ def make_handler(app: App):
                 d = app.uploads / uuid.uuid4().hex[:10]
                 d.mkdir(parents=True, exist_ok=True)
                 (d / name).write_bytes(self._body())
+                if q.get("sniff"):  # "is this a trail or an area?"
+                    return self._json({"path": str(d / name), "name": name, "kind": region.sniff(d / name)})
                 return self._json({"path": str(d / name), "name": name})
             if method == "POST" and path == "/api/area":
                 spec = self.jbody()
@@ -199,6 +201,8 @@ def make_handler(app: App):
                     return self._json(r.info())
                 if method == "GET" and what == "candidates":
                     return self._send(200, r.candidates_geojson())
+                if method == "GET" and what == "points":
+                    return self._send(200, r.points_geojson())
                 if method == "GET" and what == "scores":
                     return self._json(r.score_arrays(q))
                 if method == "GET" and what == "cells":

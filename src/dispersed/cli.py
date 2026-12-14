@@ -194,8 +194,8 @@ def app_main(args) -> int:
 def main_entry():
     """Console script `dispersed`."""
     args = sys.argv[1:]
-    if not args or args[0] in ("app", "open"):
-        return app_main(args)
+    if not args or args[0] in ("app", "open") or (args[0].startswith("--") and args[0] not in ("--help",)):
+        return app_main(args if not args or args[0] in ("app", "open") else ["app"] + args)
     if args[:1] == ["run"]:
         return main(args[1:])
     if args[:1] == ["settings"]:

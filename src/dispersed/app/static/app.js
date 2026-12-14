@@ -27,93 +27,128 @@ const ready = new Promise((res) => map.on("load", res));
 const EMPTY = { type: "FeatureCollection", features: [] };
 
 // ---- state ----------------------------------------------------------------------------------------------------
-const st = { kind: "route", paths: { route: null, boundary: null }, excl: [], bbox: null, area: null, est: null, estSeq: 0, job: null, rid: null, info: null, scores: null, base: null, cellSeq: 0 };
+const st = { kind: null, path: null, bbox: null, excl: [], area: null, est: null, estSeq: 0, job: null, rid: null, info: null, scores: null, base: null, cellSeq: 0, page: "where", drawing: false };
+const PAGES = ["where", "rules", "run", "working", "review", "export"];
+const STEP_OF = { where: "where", rules: "rules", run: "run", working: "run", review: "review", export: "export" };
+const ORDER = ["where", "rules", "run", "review", "export"];
 
-function mode(m) {
-  $("#setup").hidden = m !== "setup"; $("#running").hidden = m !== "running"; $("#results").hidden = m !== "results";
-  const resultsOn = m === "results" ? "visible" : "none";
-  for (const id of ["cand-fill", "cand-line", "cell-fill"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", resultsOn);
-  if (map.getLayer("area-line")) map.setLayoutProperty("area-line", "visibility", m === "results" ? "none" : "visible");
-  if (map.getLayer("area-fill")) map.setLayoutProperty("area-fill", "visibility", m === "results" ? "none" : "visible");
+function go(page) {
+  st.page = page; notice("");
+  PAGES.forEach((p) => ($("#p-" + p).hidden = p !== page));
+  const cur = ORDER.indexOf(STEP_OF[page]);
+  $$("#steps li").forEach((li, i) => { li.className = i < cur ? "done" : i === cur ? "now" : ""; });
+  const back = $("#back"), next = $("#next"), nav = $("#nav");
+  nav.hidden = page === "working";
+  back.hidden = ["where", "review", "working"].includes(page);
+  next.hidden = ["run", "export", "working"].includes(page);
+  next.textContent = page === "review" ? "Get the files" : "Continue";
+  next.disabled = page === "where" && !st.area;
+  const results = ["review", "export"].includes(page) ? "visible" : "none", setup = results === "visible" ? "none" : "visible";
+  for (const id of ["pts", "cand-case", "cand-fill", "cand-line", "cell-fill"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", results);
+  for (const id of ["area-line", "area-fill"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", setup);
+  if (page === "run") { recap(); estimate(); }
+  $("#panel").scrollTop = 0;
 }
+$("#back").addEventListener("click", () => go(page_back()));
+$("#next").addEventListener("click", () => go(page_next()));
+const page_next = () => ({ where: "rules", rules: "run", review: "export" })[st.page];
+const page_back = () => ({ rules: "where", run: "rules", export: "review" })[st.page];
 
 // ---- 1. where -------------------------------------------------------------------------------------------------
 function spec() {
-  if (st.kind === "route") return { kind: "route", path: st.paths.route, within: $("#within-n").value + $("#within-u").value };
-  if (st.kind === "boundary") return { kind: "boundary", path: st.paths.boundary };
+  if (st.kind === "route") return { kind: "route", path: st.path, within: $("#within-n").value + $("#within-u").value };
+  if (st.kind === "boundary") return { kind: "boundary", path: st.path };
   if (st.kind === "county") return { kind: "county", value: $("#county").value.trim() };
   return { kind: "bbox", bbox: st.bbox };
 }
 const specReady = () => { const s = spec(); return s.kind === "county" ? !!s.value : s.kind === "bbox" ? !!s.bbox : !!s.path; };
-
-$$("#kinds button").forEach((b) => b.addEventListener("click", () => {
-  st.kind = b.dataset.kind;
-  $$("#kinds button").forEach((x) => x.setAttribute("aria-selected", x === b));
-  $$(".kind").forEach((k) => (k.hidden = k.dataset.for !== st.kind));
-  areaChanged();
-}));
-
-async function upload(file) {
-  const r = await fetch(withT("/api/upload", { name: file.name }), { method: "POST", headers: { "X-Token": TOKEN }, body: file });
+function chosen(kind) {
+  st.kind = kind;
+  $("#c-file").classList.toggle("on", kind === "route" || kind === "boundary");
+  $("#c-county").classList.toggle("on", kind === "county");
+  $("#c-box").classList.toggle("on", kind === "bbox");
+  $("#route-opts").hidden = kind !== "route";
+  if (!st.drawing) $("#draw").firstElementChild.textContent = kind === "bbox" ? "Draw the box again" : "Or draw a box on the map";
+}
+async function upload(file, sniff) {
+  const r = await fetch(withT("/api/upload", sniff ? { name: file.name, sniff: 1 } : { name: file.name }), { method: "POST", headers: { "X-Token": TOKEN }, body: file });
   const j = await r.json();
   if (!r.ok) throw new Error(j.error);
-  return j.path;
+  return j;
 }
-for (const k of ["route", "boundary"]) {
-  $("#f-" + k).addEventListener("change", async (e) => {
-    const f = e.target.files[0]; if (!f) return;
-    try { notice(""); $("#n-" + k).textContent = f.name; st.paths[k] = await upload(f); areaChanged(true); } catch (err) { notice(err.message); }
-  });
-}
-$("#f-excl").addEventListener("change", async (e) => {
+$("#f-area").addEventListener("change", async (e) => {
+  const f = e.target.files[0]; if (!f) return;
   try {
-    for (const f of e.target.files) st.excl.push({ name: f.name, path: await upload(f) });
-    e.target.value = ""; renderExcl(); estimateSoon();
+    notice(""); const j = await upload(f, true);
+    st.path = j.path; chosen(j.kind);
+    $("#n-area").innerHTML = `<b>${f.name}</b><small>${j.kind === "route" ? "A trail or route: searching along it." : "An area: searching inside it."} Click to choose a different file.</small>`;
+    areaChanged(true);
   } catch (err) { notice(err.message); }
+});
+$("#f-excl").addEventListener("change", async (e) => {
+  try { for (const f of e.target.files) st.excl.push({ name: f.name, path: (await upload(f)).path }); e.target.value = ""; renderExcl(); }
+  catch (err) { notice(err.message); }
 });
 function renderExcl() {
   const ul = $("#excl"); ul.innerHTML = "";
-  st.excl.forEach((x, i) => { const li = document.createElement("li"); li.textContent = x.name; const b = document.createElement("button"); b.textContent = "×"; b.setAttribute("aria-label", "Remove " + x.name); b.onclick = () => { st.excl.splice(i, 1); renderExcl(); estimateSoon(); }; li.append(b); ul.append(li); });
+  st.excl.forEach((x, i) => { const li = document.createElement("li"); li.textContent = x.name; const b = document.createElement("button"); b.textContent = "×"; b.setAttribute("aria-label", "Remove " + x.name); b.onclick = () => { st.excl.splice(i, 1); renderExcl(); }; li.append(b); ul.append(li); });
 }
-$("#use-view").addEventListener("click", () => { const b = map.getBounds(); st.bbox = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map((v) => +v.toFixed(4)); areaChanged(true); });
-// distance: number box and slider stay in step
-const syncWithin = (from) => { const v = from.value; $("#within-n").value = v; $("#within-r").value = v; };
-$("#within-n").addEventListener("input", (e) => { syncWithin(e.target); areaChangedSoon(); });
-$("#within-r").addEventListener("input", (e) => { syncWithin(e.target); areaChangedSoon(); });
-$("#within-u").addEventListener("change", () => { const u = $("#within-u").value; const r = $("#within-r"); r.max = u === "m" ? 25000 : u === "mi" ? 15 : 25; r.step = u === "m" ? 100 : 0.25; areaChanged(); });
-$("#county").addEventListener("input", debounce(() => areaChanged(), 700));
+const syncWithin = (v) => { $("#within-n").value = v; $("#within-r").value = v; };
+$("#within-n").addEventListener("input", (e) => { syncWithin(e.target.value); areaChangedSoon(); });
+$("#within-r").addEventListener("input", (e) => { syncWithin(e.target.value); areaChangedSoon(); });
+$("#within-u").addEventListener("change", () => { const u = $("#within-u").value, r = $("#within-r"); r.max = u === "m" ? 25000 : u === "mi" ? 15 : 25; r.step = u === "m" ? 100 : 0.25; areaChanged(); });
+$("#county").addEventListener("input", debounce(() => { if ($("#county").value.trim()) { chosen("county"); areaChanged(true); } }, 700));
 
-async function drawArea(fit) {
+// draw a box: drag on the map
+const box = { a: null };
+$("#draw").addEventListener("click", () => setDrawing(!st.drawing));
+function setDrawing(on) {
+  if (on) ensureArea();
+  st.drawing = on; document.body.classList.toggle("drawing", on); $("#draw-hint").hidden = !on;
+  on ? map.dragPan.disable() : map.dragPan.enable();
+  $("#draw").firstElementChild.textContent = on ? "Drawing... drag on the map" : (st.bbox ? "Draw the box again" : "Or draw a box on the map");
+}
+const rect = (a, b) => ({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [[[a.lng, a.lat], [b.lng, a.lat], [b.lng, b.lat], [a.lng, b.lat], [a.lng, a.lat]]] } });
+map.on("mousedown", (e) => { if (st.drawing) { box.a = e.lngLat; e.preventDefault(); } });
+map.on("mousemove", (e) => { if (st.drawing && box.a && map.getSource("area")) map.getSource("area").setData(rect(box.a, e.lngLat)); });
+map.on("mouseup", (e) => {
+  if (!st.drawing || !box.a) return;
+  const a = box.a, b = e.lngLat; box.a = null;
+  if (Math.abs(a.lng - b.lng) < 1e-4 || Math.abs(a.lat - b.lat) < 1e-4) return;
+  st.bbox = [Math.min(a.lng, b.lng), Math.min(a.lat, b.lat), Math.max(a.lng, b.lng), Math.max(a.lat, b.lat)].map((v) => +v.toFixed(4));
+  setDrawing(false); chosen("bbox"); areaChanged(false);
+});
+
+async function ensureArea() {
   await ready;
-  const geo = st.area ? st.area.geojson : EMPTY;
-  if (map.getSource("area")) map.getSource("area").setData(geo);
-  else {
-    map.addSource("area", { type: "geojson", data: geo });
-    map.addLayer({ id: "area-fill", type: "fill", source: "area", paint: { "fill-color": "#B5452B", "fill-opacity": 0.12 } });
-    map.addLayer({ id: "area-line", type: "line", source: "area", paint: { "line-color": "#B5452B", "line-width": 2 } });
-  }
-  if (fit && st.area) { const [w, s, e, n] = st.area.bounds; map.fitBounds([[w, s], [e, n]], { padding: 50, duration: 600 }); }
+  if (map.getSource("area")) return;
+  map.addSource("area", { type: "geojson", data: EMPTY });
+  map.addLayer({ id: "area-fill", type: "fill", source: "area", paint: { "fill-color": "#B5452B", "fill-opacity": 0.14 } });
+  map.addLayer({ id: "area-line", type: "line", source: "area", paint: { "line-color": "#B5452B", "line-width": 2.5 } });
+}
+async function drawArea(fit) {
+  await ensureArea();
+  map.getSource("area").setData(st.area ? st.area.geojson : EMPTY);
+  if (fit && st.area) { const [w, s, e, n] = st.area.bounds; map.fitBounds([[w, s], [e, n]], { padding: 60, duration: 600 }); }
 }
 let areaSeq = 0;
 async function areaChanged(fit) {
   const seq = ++areaSeq; notice("");
-  st.area = null; $("#area-info").hidden = true;
-  if (!specReady()) { drawArea(false); estimateSoon(); return; }
+  st.area = null; $("#next").disabled = true;
+  if (!specReady()) { drawArea(false); return; }
+  const info = $("#area-info"); info.hidden = false; info.style.color = ""; info.textContent = "Reading the area...";
   try {
-    $("#area-info").hidden = false; $("#area-info").textContent = "Reading the area...";
     const a = await api("/api/area", spec());
+    if (seq !== seq && false) return;
     if (seq !== areaSeq) return;
-    st.area = a; $("#area-info").hidden = true; drawArea(fit !== false && (fit || st.kind !== "route"));
-  } catch (err) { if (seq === areaSeq) { $("#area-info").textContent = err.message; $("#area-info").style.color = "var(--poppy)"; } return; }
-  $("#area-info").style.color = "";
-  estimateSoon();
+    st.area = a; info.hidden = true; $("#next").disabled = false; drawArea(fit);
+  } catch (err) { if (seq === areaSeq) { info.textContent = err.message; info.style.color = "var(--poppy)"; } }
 }
 const areaChangedSoon = debounce(() => areaChanged(false), 300);
 
-// ---- 2. rules / estimate --------------------------------------------------------------------------------------
-$("#tw").addEventListener("input", () => { tw(); });
+// ---- 2. rules -------------------------------------------------------------------------------------------------
 function tw() { const v = +$("#tw").value; $("#tw-v").textContent = `terrain ${Math.round(v * 100)} / access ${Math.round((1 - v) * 100)}`; }
-tw();
+$("#tw").addEventListener("input", tw); tw();
 function rules() {
   const s = { "terrain.max_slope_pct": +$("#slope").value, "score.terrain": +$("#tw").value, "score.access": +(1 - $("#tw").value).toFixed(3), "land.wilderness": $("#wild").checked,
     "land.exclude": st.excl.map((x) => x.path), "terrain.resolution_m": +$("#res").value, "access.road_decay_m": +$("#rd").value, "access.trail_decay_m": +$("#td").value, "access.trail_factor": +$("#tf").value,
@@ -122,11 +157,20 @@ function rules() {
   if (!s["land.exclude"].length) delete s["land.exclude"];
   return s;
 }
-const estimateSoon = debounce(estimate, 600);
+
+// ---- 3. run ---------------------------------------------------------------------------------------------------
+function recap() {
+  const s = spec(), r = rules(), li = [];
+  li.push(s.kind === "route" ? `Along your trail, within ${s.within.replace(/(\d)([a-z]+)$/, "$1 $2")}` : s.kind === "boundary" ? "Inside your area" : s.kind === "county" ? s.value : "Inside the box you drew");
+  li.push(`Flat means under ${r["terrain.max_slope_pct"]}% slope`);
+  const t = Math.round(r["score.terrain"] * 100); li.push(t === 55 ? "Flat ground and access weighed about evenly" : `${t}% flat ground, ${100 - t}% access`);
+  li.push(r["land.wilderness"] ? "Wilderness included (on foot)" : "Wilderness left out");
+  if (st.excl.length) li.push(`${st.excl.length} excluded area file${st.excl.length > 1 ? "s" : ""}`);
+  $("#recap").innerHTML = ""; li.forEach((x) => { const e = document.createElement("li"); e.textContent = x; $("#recap").append(e); });
+}
 async function estimate() {
-  const seq = ++st.estSeq, box = $("#est"); st.est = null; $("#run").disabled = true;
-  if (!specReady()) { box.className = "est"; box.textContent = "Choose an area to see how big the job is."; return; }
-  box.className = "est"; box.textContent = "Working out the size of the job...";
+  const seq = ++st.estSeq, bx = $("#est"); st.est = null; $("#run").disabled = true;
+  bx.className = "est"; bx.textContent = "Working out the size of the job...";
   try {
     const e = await api("/api/estimate", { spec: spec(), settings: rules() });
     if (seq !== st.estSeq) return;
@@ -136,39 +180,38 @@ async function estimate() {
     h += `First run: about <b>${(e.download_mb / 1000).toFixed(1)} GB</b> of elevation downloaded and kept (${fmt(e.free_gb)} GB free), roughly ${t(e.minutes_lo)} to ${t(e.minutes_hi)}.`;
     if (e.osm) h += `<br>OpenStreetMap: ${e.osm.name} extract, ` + (e.osm.have ? "already downloaded." : `about ${fmt(e.osm.mb)} MB, downloaded once.`);
     if (e.download_mb / 1000 > e.free_gb) h += `<br><b>Not enough free disk space.</b>`;
-    box.innerHTML = h;
-    $("#run").disabled = e.download_mb / 1000 > e.free_gb;
-  } catch (err) { if (seq === st.estSeq) { box.className = "est err"; box.textContent = err.message; } }
+    bx.innerHTML = h; $("#run").disabled = e.download_mb / 1000 > e.free_gb;
+  } catch (err) { if (seq === st.estSeq) { bx.className = "est err"; bx.textContent = err.message; } }
 }
-["slope", "wild", "res", "minpatch"].forEach((id) => $("#" + id).addEventListener("change", estimateSoon));
-$("#tw").addEventListener("change", estimateSoon);
-
-// ---- 3. run ---------------------------------------------------------------------------------------------------
 $("#name").addEventListener("input", () => { if (!$("#folder").dataset.touched) $("#folder").placeholder = "~/dispersed/" + ($("#name").value || "camping"); });
 $("#folder").addEventListener("input", () => ($("#folder").dataset.touched = "1"));
 $("#run").addEventListener("click", async () => {
   notice("");
   try {
     const r = await api("/api/run", { spec: spec(), settings: rules(), name: $("#name").value, folder: $("#folder").value });
-    st.job = r.job; mode("running"); poll();
+    st.job = r.job; go("working"); poll();
   } catch (err) { notice(err.message); }
 });
-$("#cancel").addEventListener("click", async () => { await api(`/api/job/${st.job}/cancel`, {}); });
+$("#cancel").addEventListener("click", () => api(`/api/job/${st.job}/cancel`, {}));
 async function poll() {
   let s;
   try { s = await api("/api/job/" + st.job); } catch (err) { notice(err.message); return; }
   $("#bar-fill").style.width = Math.round(s.frac * 100) + "%";
   $("#stage").textContent = s.stage;
-  $("#elapsed").textContent = `${Math.floor(s.seconds / 60)}m ${s.seconds % 60}s elapsed. Keep the terminal running.`;
+  $("#elapsed").textContent = `${Math.floor(s.seconds / 60)}m ${s.seconds % 60}s elapsed`;
   $("#log").textContent = s.log.join("\n");
   if (s.state === "done") return openResult({ job: st.job });
-  if (s.state === "failed") { mode("setup"); notice("The run stopped: " + (s.error || "unknown error")); return; }
-  if (s.state === "cancelled") { mode("setup"); notice("Cancelled."); return; }
+  if (s.state === "failed") { go("run"); notice("The run stopped: " + (s.error || "unknown error")); return; }
+  if (s.state === "cancelled") { go("run"); notice("Cancelled."); return; }
   setTimeout(poll, 1500);
 }
 $("#open-btn").addEventListener("click", async () => {
   try { const r = await api("/api/open", { path: $("#open-path").value.trim() }); openResult({ rid: r.rid, info: r.info }); } catch (err) { notice(err.message); }
 });
+
+// basemap: muted by default so results stand out
+function mute() { const on = $("#muted").checked; map.setPaintProperty("topo", "raster-saturation", on ? -0.8 : 0); map.setPaintProperty("topo", "raster-contrast", on ? -0.25 : 0); map.setPaintProperty("topo", "raster-brightness-min", on ? 0.12 : 0); }
+$("#muted").addEventListener("change", mute); ready.then(mute);
 
 // ---- results --------------------------------------------------------------------------------------------------
 const SLIDERS = { tw: ["s-tw", "o-tw", (v) => `terrain ${Math.round(v * 100)} / access ${Math.round((1 - v) * 100)}`], rd: ["s-rd", "o-rd", (v) => v + " m"], td: ["s-td", "o-td", (v) => v + " m"], tf: ["s-tf", "o-tf", (v) => Math.round(v * 100) + "% of a road"] };
@@ -180,27 +223,33 @@ async function openResult({ job, rid, info }) {
     st.rid = rid;
     st.info = info || await api(`/api/results/${rid}/info`);
     notice("");
-  } catch (err) { notice(err.message); mode("setup"); return; }
+  } catch (err) { notice(err.message); go("where"); return; }
   const i = st.info; st.base = i.base;
   for (const [k, [id]] of Object.entries(SLIDERS)) { const el = $("#" + id); if (+el.max < i.base[k]) el.max = i.base[k] * 2; el.value = i.base[k]; }
   $("#tune").hidden = !i.has_cells;
+  $("#where-files").textContent = i.folder; $("#folder-out").textContent = i.folder;
   $("#summary").innerHTML = `<b>${fmt(i.n - i.n_wild)}</b> candidates` + (i.n_wild ? ` and <b>${fmt(i.n_wild)}</b> in wilderness` : "") + `, ${i.km2.toFixed(1)} km² of flat ground.` + (i.best != null ? ` Best score ${i.best.toFixed(0)}.` : "");
-  $("#files").innerHTML = i.files.map((f) => `<li><a href="${withT(`/api/results/${rid}/file/${encodeURIComponent(f)}`)}" download>${f}</a></li>`).join("");
+  $("#files").innerHTML = i.files.map(fileItem).join("");
   $("#exported").hidden = true;
-  await ready; mode("results");
+  await ready; go("review");
   await loadCandidates();
   const [w, s, e, n] = i.bounds; map.fitBounds([[w, s], [e, n]], { padding: 50, duration: 800 });
   await applyScores();
 }
 async function loadCandidates() {
-  const geo = await (await fetch(withT(`/api/results/${st.rid}/candidates`), { headers: { "X-Token": TOKEN } })).json();
-  const ids = ["cell-fill", "cand-line", "cand-fill"]; ids.forEach((id) => map.getLayer(id) && map.removeLayer(id));
-  ["cands", "cells"].forEach((id) => map.getSource(id) && map.removeSource(id));
+  const get = async (w) => (await fetch(withT(`/api/results/${st.rid}/${w}`), { headers: { "X-Token": TOKEN } })).json();
+  const [geo, pts] = await Promise.all([get("candidates"), get("points")]);
+  ["cell-fill", "cand-line", "cand-fill", "cand-case", "pts"].forEach((id) => map.getLayer(id) && map.removeLayer(id));
+  ["cands", "cells", "ptsrc"].forEach((id) => map.getSource(id) && map.removeSource(id));
   map.addSource("cands", { type: "geojson", data: geo });
+  map.addSource("ptsrc", { type: "geojson", data: pts });
   map.addSource("cells", { type: "geojson", data: EMPTY });
-  map.addLayer({ id: "cand-fill", type: "fill", source: "cands", paint: { "fill-color": COLORS.fair, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 11, 0.75, 14, 0.12] } });
-  map.addLayer({ id: "cell-fill", type: "fill", source: "cells", minzoom: 12.5, paint: { "fill-color": "#888", "fill-opacity": 0.78, "fill-outline-color": "rgba(255,255,255,0.35)" } });
-  map.addLayer({ id: "cand-line", type: "line", source: "cands", paint: { "line-color": COLORS.fair, "line-width": ["interpolate", ["linear"], ["zoom"], 10, 0.4, 15, 2] } });
+  // a white casing under everything so shapes separate from the map; dots stand in until polygons are big enough to see
+  map.addLayer({ id: "cand-case", type: "line", source: "cands", minzoom: 11, paint: { "line-color": "#ffffff", "line-width": ["interpolate", ["linear"], ["zoom"], 11, 2.5, 15, 4.5], "line-opacity": 0.95 } });
+  map.addLayer({ id: "cand-fill", type: "fill", source: "cands", minzoom: 11, paint: { "fill-color": COLORS.fair, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 11, 0.9, 14.5, 0.1] } });
+  map.addLayer({ id: "cell-fill", type: "fill", source: "cells", minzoom: 12.5, paint: { "fill-color": "#888", "fill-opacity": 0.85, "fill-outline-color": "rgba(255,255,255,0.4)" } });
+  map.addLayer({ id: "cand-line", type: "line", source: "cands", minzoom: 11, paint: { "line-color": COLORS.fair, "line-width": ["interpolate", ["linear"], ["zoom"], 11, 1, 15, 2.5] } });
+  map.addLayer({ id: "pts", type: "circle", source: "ptsrc", maxzoom: 13, paint: { "circle-color": COLORS.fair, "circle-radius": ["interpolate", ["linear"], ["zoom"], 6, 3.5, 11, 5.5, 13, 8], "circle-stroke-color": "#fff", "circle-stroke-width": 1.6, "circle-opacity": 0.95 } });
 }
 function classColor(scoreExpr, wildExpr) {
   return ["case", ["==", wildExpr, 1], COLORS.wild, ["step", scoreExpr, COLORS.fair, 60, COLORS.good, 75, COLORS.ex]];
@@ -215,6 +264,7 @@ async function applyScores() {
   const color = classColor(at, ["get", "wild"]);
   map.setPaintProperty("cand-fill", "fill-color", color);
   map.setPaintProperty("cand-line", "line-color", color);
+  map.setPaintProperty("pts", "circle-color", color);
   for (const [k, [id, out, f]] of Object.entries(SLIDERS)) $("#" + out).textContent = f(+$("#" + id).value);
   loadCells();
 }
@@ -241,8 +291,8 @@ map.on("moveend", debounce(loadCells, 250));
 
 // click a candidate (or a cell inside one) for details
 map.on("click", async (e) => {
-  if (!st.rid || $("#results").hidden) return;
-  const f = map.queryRenderedFeatures(e.point, { layers: ["cand-fill"] })[0] || map.queryRenderedFeatures(e.point, { layers: ["cell-fill"] })[0];
+  if (!st.rid || !["review", "export"].includes(st.page) || st.drawing) return;
+  const f = map.queryRenderedFeatures(e.point, { layers: ["pts"] })[0] || map.queryRenderedFeatures(e.point, { layers: ["cand-fill"] })[0] || map.queryRenderedFeatures(e.point, { layers: ["cell-fill"] })[0];
   if (!f) return;
   const id = f.properties.id ?? f.properties.candidate_id;
   try {
@@ -254,25 +304,31 @@ map.on("click", async (e) => {
     new maplibregl.Popup({ maxWidth: "300px" }).setLngLat(e.lngLat).setDOMContent(el).addTo(map);
   } catch (err) { notice(err.message); }
 });
-map.on("mousemove", (e) => { if (!$("#results").hidden) map.getCanvas().style.cursor = map.queryRenderedFeatures(e.point, { layers: ["cand-fill"] }).length ? "pointer" : ""; });
+map.on("mousemove", (e) => { if (["review", "export"].includes(st.page)) map.getCanvas().style.cursor = map.queryRenderedFeatures(e.point, { layers: ["cand-fill", "pts"] }).length ? "pointer" : ""; });
 
 // take it away
+const WHAT = { gpkg: "For QGIS and ArcGIS. All layers, already styled.", kml: "For CalTopo, Google Earth and Gaia. Folders by score.", geojson: "For CalTopo and web maps.", gpx: "For phones and GPS units. One waypoint per candidate.", toml: "Your settings, to repeat or adjust this search." };
+function fileItem(f) {
+  const ext = f.split(".").pop(), tuned = /_tuned\./.test(f) ? " (with your slider scores)" : "";
+  return `<li><a href="${withT(`/api/results/${st.rid}/file/${encodeURIComponent(f)}`)}" download>${f}</a><small>${(WHAT[ext] || "") + tuned}</small></li>`;
+}
 $("#export").addEventListener("click", async () => {
   try {
     const r = await api(`/api/results/${st.rid}/export`, { params: params(), formats: ["kml", "geojson", "gpx"], top: 300 });
-    $("#exported").hidden = false; $("#exported").textContent = `Wrote ${r.files.join(", ")} to ${r.folder}. The original files are untouched.`;
-    $("#files").innerHTML += r.files.map((f) => `<li><a href="${withT(`/api/results/${st.rid}/file/${encodeURIComponent(f)}`)}" download>${f}</a></li>`).join("");
+    $("#exported").hidden = false; $("#exported").textContent = `Wrote ${r.files.join(", ")}. The originals are untouched.`;
+    const have = new Set($$("#files a").map((a) => a.textContent));
+    r.files.filter((f) => !have.has(f)).forEach((f) => $("#files").insertAdjacentHTML("beforeend", fileItem(f)));
   } catch (err) { notice(err.message); }
 });
 $("#save-settings").addEventListener("click", (e) => { e.currentTarget.href = withT(`/api/results/${st.rid}/settings`, params()); });
 $("#reveal").addEventListener("click", () => api("/api/reveal", { path: st.info.folder }));
 $("#again").addEventListener("click", () => {
   const p = params(); $("#tw").value = p.tw; tw(); $("#rd").value = p.rd; $("#td").value = p.td; $("#tf").value = p.tf;
-  mode("setup"); estimateSoon();
+  go("rules");
 });
-$("#new").addEventListener("click", () => { mode("setup"); });
+$("#new").addEventListener("click", () => { go("where"); });
 
 // ---- start ----------------------------------------------------------------------------------------------------
-mode("setup");
 const openId = new URLSearchParams(location.search).get("open");
+go("where");
 if (openId) ready.then(() => openResult({ rid: openId }));

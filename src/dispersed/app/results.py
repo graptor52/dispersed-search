@@ -113,6 +113,13 @@ class Results:
             self._cand_json = json.dumps(_geojson(g, ["i", "id", "wild", "area_m2"]), separators=(",", ":")).encode()
         return self._cand_json
 
+    def points_geojson(self) -> bytes:
+        """One point per candidate: what you see when zoomed out too far to see the polygons."""
+        g = self.cand[["id", "wild"]].copy()
+        g["i"] = range(len(g))
+        g["geometry"] = self.cand.geometry.representative_point()
+        return json.dumps(_geojson(g.set_geometry("geometry"), ["i", "id", "wild"]), separators=(",", ":")).encode()
+
     def score_arrays(self, p: dict) -> dict:
         q, s = self.scores(p)
         return {"params": q, "base": q == self.base_params(), "id": self.cand["id"].tolist(), "wild": self.cand["wild"].tolist(),
