@@ -42,9 +42,14 @@ def _legal_land(cfg: Config, boundary=None, exclude=None):
     legal, inholdings = land.fetch_legal_land(cfg)
     cut = boundary if boundary is not None else box(*cfg.bbox)
     legal = legal.clip(cut)  # trim giant polygons
+    if legal.empty:
+        raise SystemExit("No Forest Service or BLM land open to dispersed camping was found in this area. "
+                         "Check that it is in the United States and includes some national forest or BLM land.")
     if exclude is not None and not exclude.is_empty:
         legal = legal.assign(geometry=legal.geometry.difference(exclude))
         legal = legal[~legal.geometry.is_empty]
+        if legal.empty:
+            raise SystemExit("Your excluded areas cover all of the Forest Service and BLM land in this area.")
     inholdings = inholdings.assign(geometry=inholdings.geometry.intersection(cut))
     return legal, inholdings[~inholdings.geometry.is_empty]
 

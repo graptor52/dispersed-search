@@ -67,7 +67,8 @@ def _download_sma(cfg) -> dict:
         if r.ok and r.headers.get("content-type", "").startswith(("application/json", "application/geo+json")):
             data = r.json()
             if "features" in data:
-                p.write_text(json.dumps(data))
+                if data["features"]:  # an empty answer is not cached: it is more often a service hiccup than a truly empty area
+                    p.write_text(json.dumps(data))
                 return data
         time.sleep(5 * (attempt + 1))
     raise RuntimeError(f"SMA download failed: HTTP {last.status_code} {last.text[:200]}")
@@ -108,7 +109,8 @@ def build_legal(pad: gpd.GeoDataFrame, sma: gpd.GeoDataFrame, cfg):
                     geom = geom.difference(wg)
         if not geom.is_empty:
             rows.append({"owner": owner, "designation": "", "geometry": geom})
-    legal = gpd.GeoDataFrame(rows, geometry="geometry", crs="EPSG:4326")
+    legal = gpd.GeoDataFrame(rows, geometry="geometry", crs="EPSG:4326") if rows else \
+        gpd.GeoDataFrame({"owner": [], "designation": []}, geometry=[], crs="EPSG:4326")
     other = sma[~sma["ADMIN_AGENCY_CODE"].isin(cfg.legal_managers)]
     inh = gpd.GeoDataFrame({"agency": other["ADMIN_AGENCY_CODE"].to_numpy()},
                            geometry=other.geometry.to_numpy(), crs="EPSG:4326")
@@ -121,6 +123,9 @@ def fetch_legal_land(cfg):
     if not fc["features"]:
         empty = gpd.GeoDataFrame({"owner": [], "geometry": []}, geometry="geometry", crs="EPSG:4326")
         return empty, gpd.GeoDataFrame({"agency": [], "geometry": []}, geometry="geometry", crs="EPSG:4326")
+    if not sma_fc["features"]:
+        raise SystemExit("The BLM land-ownership service returned nothing for this area (it does this when it is overloaded). "
+                         "Run the same command again in a few minutes.")
     pad = gpd.GeoDataFrame.from_features(fc["features"], crs="EPSG:4326")
     sma = gpd.GeoDataFrame.from_features(sma_fc["features"], crs="EPSG:4326")
     return build_legal(pad, sma, cfg)
