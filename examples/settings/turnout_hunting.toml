@@ -1,0 +1,12 @@
+# Dirt-road turnouts: small flat spots right beside a road (30 m2 and up within 30 m of it).
+#   dispersed run --settings settings/turnout_hunting.toml --out out/turnouts
+[area]
+route = "../traces/hi_mountain_road_30S11.gpx"
+within = "120m"
+
+[terrain]
+roadside_min_patch_m2 = 30
+roadside_distance_m = 30
+
+[land]
+wilderness = false

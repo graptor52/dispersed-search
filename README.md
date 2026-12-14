@@ -193,6 +193,11 @@ all cores except two; lower `--workers` if you need the machine for other things
 5. **Combined score:** 55% terrain and 45% access per cell. A patch's score is the area-weighted average of its cells;
    `score_best` is its best cell. Candidates are ranked on the combined score.
 
+## Examples
+
+`examples/` has real GPX traces (roads and trails, in and out of wilderness), boundaries, ready-made settings files and a few
+deliberately bad inputs, with what each one tests and baseline results to compare against. `sh examples/run_quick.sh` runs the quick ones.
+
 ## Limits
 
 - **Candidates, not permission.** Fire restrictions, closures, washed-out roads, brush too thick to pitch in and

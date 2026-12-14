@@ -1,0 +1,6 @@
+# A wilderness area, scored on terrain alone (on foot only). Results are ranked separately as W1, W2, ...
+[area]
+boundary = "../boundaries/garcia_wilderness.geojson"
+
+[land]
+wilderness = true

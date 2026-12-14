@@ -1,0 +1,7 @@
+# 10 m elevation: much smaller downloads and a quick look at a big area, but it cannot see small flat spots.
+#   dispersed run --settings settings/fast_10m_preview.toml --out out/fast
+[area]
+boundary = "../boundaries/machesna_mountain_wilderness.geojson"
+
+[terrain]
+resolution_m = 10

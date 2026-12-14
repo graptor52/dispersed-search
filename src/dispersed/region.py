@@ -9,6 +9,7 @@ import pyogrio
 import requests
 from shapely.geometry import box
 from shapely.ops import unary_union
+from shapely.validation import make_valid
 
 # 1:500,000 Census cartographic boundaries (accurate to a few hundred metres); the 1:20m file is too coarse for this.
 COUNTY_URL = "https://www2.census.gov/geo/tiger/GENZ2023/shp/cb_2023_us_county_500k.zip"
@@ -35,6 +36,9 @@ def sniff(path) -> str:
     kinds = set()
     for name, gtype in pyogrio.list_layers(p):
         g = str(gtype or "")
+        n = pyogrio.read_info(p, layer=name)["features"]
+        if n == 0 or (n < 0 and ("Polygon" in g or "LineString" in g) and pyogrio.read_dataframe(p, layer=name, columns=[]).geometry.isna().all()):
+            continue  # a GPX always carries (empty) routes and tracks layers, and does not say how many features they hold
         if "Polygon" in g:
             kinds.add("boundary")
         elif "LineString" in g:
@@ -66,12 +70,16 @@ def route_buffer(path, within_m: float):
     for name, gtype in pyogrio.list_layers(p):
         if gtype and "LineString" in str(gtype):
             df = pyogrio.read_dataframe(p, layer=name)
+            df = df[df.geometry.notna() & ~df.geometry.is_empty]
+            if df.empty:  # a GPX always has (empty) routes and tracks layers
+                continue
             lines.append((df if df.crs is not None else df.set_crs(4326)).to_crs(4326).geometry)  # GPX/GeoJSON/KML are lon/lat
     if not lines:
         raise SystemExit(f"{p.name} has no lines. Give a GPX track or route, or a line layer.")
     g = gpd.GeoSeries(pd.concat(lines, ignore_index=True), crs=4326)
     utm = g.estimate_utm_crs()
-    return unary_union(list(g.to_crs(utm).buffer(within_m).to_crs(4326))).simplify(0.0001)
+    area = unary_union(list(g.to_crs(utm).buffer(within_m).to_crs(4326))).simplify(0.0001)
+    return make_valid(area) if not area.is_valid else area  # simplifying a winding trail buffer can pinch it into a self-touching shape
 
 
 def bbox_polygon(w, s, e, n):
