@@ -10,13 +10,14 @@ patches and those tools are slow with that many shapes. The GeoPackage always ke
 """
 import json
 from pathlib import Path
+
+import shapely.geometry
 from xml.sax.saxutils import escape
 
 FORMATS = ("gpkg", "kml", "geojson", "gpx")
 
 # Quality classes by score, with a color each (KML wants AABBGGRR; GeoJSON takes #RRGGBB).
 CLASSES = [(75, "Excellent (75+)", "#1a7a3a"), (60, "Good (60-75)", "#6db35b"), (0, "Fair (under 60)", "#d9c24a")]
-WILD_COLOR = "#7a4bb0"
 
 
 def _ext(out: Path, ext: str) -> Path:
@@ -24,17 +25,15 @@ def _ext(out: Path, ext: str) -> Path:
 
 
 def _name(r) -> str:
-    return f"W{int(r['rank'])} terrain {r['terrain_score']:.0f}" if r["wild"] == 1 else f"#{int(r['rank'])} score {r['score']:.0f}"
+    return f"#{int(r['rank'])} score {r['score']:.0f}"
 
 
 def _desc(r) -> str:
-    bits = []
+    bits = [f"Score {r['score']:.0f} (best cell {r['score_best']:.0f}); terrain {r['terrain_score']:.0f}, access {r['access_score']:.0f}"]
     if r["wild"] == 1:
-        bits += [f"Wilderness: on foot only, scored on terrain alone ({r['terrain_score']:.0f})"]
-    else:
-        bits += [f"Score {r['score']:.0f} (best cell {r['score_best']:.0f}); terrain {r['terrain_score']:.0f}, access {r['access_score']:.0f}"]
+        bits += ["Inside designated wilderness: on foot only"]
     bits += [f"{r['area_m2']:,.0f} m2 flat, mean slope {r['mean_slope_pct']:.1f}%, elevation {r['elev_m']:.0f} m"]
-    if r["wild"] != 1 and r["dist_road_m"] == r["dist_road_m"]:
+    if r["dist_road_m"] == r["dist_road_m"]:
         bits += [f"nearest road {r['dist_road_m']:.0f} m ({r['road_class']}); {r['road_status']}"]
     owner = r["land_owner"] + (f" {r['land_designation']}" if r["land_designation"] else "")
     bits += [f"Land: {owner}" + (f"; canopy {r['canopy_pct']:.0f}%" if r["canopy_pct"] == r["canopy_pct"] else "")]
@@ -43,19 +42,14 @@ def _desc(r) -> str:
 
 
 def _klass(r):
-    if r["wild"] == 1:
-        return "Wilderness (on foot)", WILD_COLOR
     for lo, label, color in CLASSES:
         if r["score"] >= lo:
             return label, color
 
 
 def select(patches, spots, top: int):
-    """Best `top` ordinary patches plus the best top//3 wilderness patches, with names, descriptions and classes."""
-    ranked = patches.sort_values("rank")
-    parts = [ranked[ranked["wild"] == 0].head(top), ranked[ranked["wild"] == 1].head(max(1, top // 3))]
-    sel = patches[patches["id"].isin(set().union(*[set(p["id"]) for p in parts]))].copy()
-    sel = sel.sort_values(["wild", "rank"])
+    """The best `top` patches overall (wilderness included), with names, descriptions and classes."""
+    sel = patches.sort_values("rank").head(top).copy()
     sel["name"] = sel.apply(_name, axis=1)
     sel["description"] = sel.apply(_desc, axis=1)
     sel["klass"], sel["color"] = zip(*sel.apply(_klass, axis=1)) if len(sel) else ([], [])
@@ -166,7 +160,7 @@ def write_shortlist(out: Path, patches, spots, items: list, formats=("kml", "geo
 # GeoPackage layers: table name -> (what it is, in plain words). Styles for each ship in dispersed/styles/<name>.qml.
 LAYERS = {
     "candidates": "Flat areas on legal land, one polygon each, ranked best first. `score` is the candidate's typical combined "
-                  "(terrain + access) score and `score_best` its best cell. Wilderness candidates (`wild` = 1) are scored on terrain alone.",
+                  "(terrain + access) score and `score_best` its best cell. `wild` = 1 marks candidates inside designated wilderness (on foot only); they are scored like the rest.",
     "candidate_points": "One point inside each candidate (same attributes), for labels and waypoints.",
     "cell_detail": "Each candidate cut into ~25 m squares, each scored on its own, to show where inside a candidate is best "
                    "(for example nearer a road). `candidate_id` links a cell to its candidate. Visible only when zoomed in.",
@@ -204,6 +198,14 @@ def write_gpkg(path: Path, patches, spots, cells):
         cells.rename(columns={"id": "candidate_id"}).to_file(path, layer="cell_detail", driver="GPKG", mode="a")
         names.append("cell_detail")
     _embed(path, names)
+
+
+def write_search_area(out: Path, area, excl=None, route=None):
+    """Remember where this search was (the area, anything ruled out, the route) in `NAME.area.json`, so the app can show it again."""
+    feats = [("area", area)] + ([("exclude", excl)] if excl is not None and not excl.is_empty else [])
+    feats += [("route", g) for g in route] if route is not None else []
+    fc = {"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"kind": k}, "geometry": shapely.geometry.mapping(g)} for k, g in feats]}
+    Path(f"{out}.area.json").write_text(json.dumps(fc, separators=(",", ":")))
 
 
 def write_all(out: Path, result: dict, formats=FORMATS, top: int = 300, cells: bool = True) -> list:

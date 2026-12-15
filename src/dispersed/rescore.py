@@ -28,10 +28,9 @@ def score_all(cfg, area, mean_slope, d_r, d_t, pid, c_slope, c_d_r, c_d_t, c_m2)
             "tsc": terrain_scores(mean_slope, area, cfg), "best_access": access_score(d_r, d_t, cfg)}
 
 
-def ranks(wild, terrain_score, score):
-    """1 = best. Ordinary candidates rank on the combined score; wilderness (on foot) on terrain alone, separately."""
-    k = pd.Series(np.where(np.asarray(wild) == 1, terrain_score, score))
-    return k.groupby(np.asarray(wild)).rank(ascending=False, method="first").astype(int).to_numpy()
+def ranks(score):
+    """1 = best, on the combined score. Candidates inside wilderness rank with all the others."""
+    return pd.Series(np.asarray(score, dtype=float)).rank(ascending=False, method="first").astype(int).to_numpy()
 
 
 def from_tables(cfg, cand: pd.DataFrame, cells: pd.DataFrame) -> dict:
@@ -44,5 +43,5 @@ def from_tables(cfg, cand: pd.DataFrame, cells: pd.DataFrame) -> dict:
                   pos[keep], cells["cell_slope_pct"].to_numpy(float)[keep], inf(cells["cell_dist_road_m"])[keep],
                   inf(cells["cell_dist_trail_m"])[keep], cells["cell_m2"].to_numpy(float)[keep])
     r["keep"] = keep
-    r["rank"] = ranks(cand["wild"].to_numpy(), np.round(r["tsc"]["terrain_score"], 1), np.round(r["typical"], 1))
+    r["rank"] = ranks(np.round(r["typical"], 1))
     return r

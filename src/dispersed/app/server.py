@@ -208,6 +208,8 @@ def make_handler(app: App):
                     return self._json(r.info())
                 if method == "GET" and what == "candidates":
                     return self._send(200, r.candidates_geojson())
+                if method == "GET" and what == "area":
+                    return self._send(200, r.area_json())
                 if what == "shortlist":
                     if method == "POST":
                         return self._json({"items": r.set_shortlist(self.jbody().get("items", []))})
@@ -217,7 +219,7 @@ def make_handler(app: App):
                     files = r.shortlist_files(b.get("params", {}), b.get("formats") or ["kml", "geojson", "gpx"])
                     return self._json({"files": [f.name for f in files], "folder": str(r.folder)})
                 if method == "GET" and what == "table":
-                    return self._json(r.table(q, q.get("sort", "rank"), q.get("dir") == "desc", q.get("scope", "ordinary"), min(int(q.get("limit", 300)), 5000)))
+                    return self._json(r.table(q, q.get("sort", "rank"), q.get("dir") == "desc", q.get("scope", "all"), min(int(q.get("limit", 300)), 5000)))
                 if method == "GET" and what == "csv":
                     return self._send(200, r.csv(q, q.get("scope", "all")), "text/csv; charset=utf-8",
                                       {"Content-Disposition": f'attachment; filename="{r.name}.candidates.csv"'})

@@ -114,6 +114,11 @@ class Results:
             self._cand_json = json.dumps(_geojson(g, ["i", "id", "wild", "area_m2"]), separators=(",", ":")).encode()
         return self._cand_json
 
+    def area_json(self) -> bytes:
+        """The search area, anything ruled out and the route, as saved beside the result (empty if it was made before this was saved)."""
+        f = self.folder / f"{self.name}.area.json"
+        return f.read_bytes() if f.exists() else b'{"type":"FeatureCollection","features":[]}'
+
     def points_geojson(self) -> bytes:
         """One point per candidate: what you see when zoomed out too far to see the polygons."""
         g = self.cand[["id", "wild"]].copy()
@@ -201,7 +206,7 @@ class Results:
     LIST_COLS = ["rank", "id", "wild", "score", "score_best", "terrain_score", "access_score", "area_m2", "dist_road_m", "dist_trail_m", "elev_m",
                  "mean_slope_pct", "canopy_pct", "land_owner", "road_class", "lat", "lng"]
 
-    def table(self, p: dict, sort="rank", desc=False, scope="ordinary", limit=300) -> dict:
+    def table(self, p: dict, sort="rank", desc=False, scope="all", limit=300) -> dict:
         q, s = self.scores(p)
         df = self.cand.drop(columns="geometry").copy()
         for col in ("score", "score_best", "terrain_score", "access_score", "rank"):
@@ -210,7 +215,7 @@ class Results:
             c = self.cand.geometry.representative_point()
             self._pts = (c.x.to_numpy(), c.y.to_numpy())
         df["lng"], df["lat"] = self._pts
-        if scope == "ordinary":
+        if scope == "outside":
             df = df[df["wild"] == 0]
         elif scope == "wild":
             df = df[df["wild"] == 1]
@@ -239,9 +244,8 @@ class Results:
         ba = gpd.sjoin(b[["id", "geometry"]], a[["geometry"]], predicate="intersects")["id"].nunique()
 
         def stats(df):
-            o = df[df["wild"] == 0]
-            return {"n": int(len(o)), "wild": int((df["wild"] == 1).sum()), "km2": float(df["area_m2"].sum() / 1e6), "best": float(o["score"].max()) if len(o) else None,
-                    "typical": float(o["score"].median()) if len(o) else None, "excellent": int((o["score"] >= 75).sum())}
+            return {"n": int(len(df)), "wild": int((df["wild"] == 1).sum()), "km2": float(df["area_m2"].sum() / 1e6), "best": float(df["score"].max()) if len(df) else None,
+                    "typical": float(df["score"].median()) if len(df) else None, "excellent": int((df["score"] >= 75).sum())}
         return clean({"a": {"name": self.name, **stats(a)}, "b": {"name": other.name, **stats(b)}, "a_in_b": int(ab), "b_in_a": int(ba), "n_a": int(len(a)), "n_b": int(len(b))})
 
     def tuned_settings(self, p: dict) -> str:
@@ -255,5 +259,5 @@ class Results:
         c = self.cand
         files = sorted(f.name for f in self.folder.glob(f"{self.name}*") if f.suffix in (".gpkg", ".kml", ".geojson", ".gpx", ".toml"))
         return {"name": self.name, "path": str(self.path), "folder": str(self.folder), "bounds": self.bounds, "n": len(c), "n_wild": int((c["wild"] == 1).sum()),
-                "has_cells": self.has_cells, "base": self.base_params(), "files": files,
-                "km2": float(c["area_m2"].sum() / 1e6), "best": clean(float(c.loc[c["wild"] == 0, "score"].max())) if (c["wild"] == 0).any() else None}
+                "has_cells": self.has_cells, "base": self.base_params(), "files": files, "has_area": (self.folder / f"{self.name}.area.json").exists(),
+                "km2": float(c["area_m2"].sum() / 1e6), "best": clean(float(c["score"].max())) if len(c) else None}

@@ -86,7 +86,7 @@ dispersed run --route my_trek.gpx --within 2km --out trek        # camps within 
 | `NAME.geojson` | The same candidates as GeoJSON | CalTopo, QGIS, geojson.io |
 | `NAME.gpx` | The same candidates as waypoints | Phones, GPS units, CalTopo |
 
-The KML, GeoJSON and GPX hold only the best `--top` candidates (300 by default, plus a third as many wilderness ones),
+The KML, GeoJSON and GPX hold only the best `--top` candidates (300 by default),
 because a county has tens of thousands of patches and planning tools get slow with that many shapes.
 The GeoPackage always keeps all of them.
 
@@ -101,8 +101,8 @@ in the file), with readable field names. Each layer's description is in its Prop
 ### Candidates and cell detail
 
 - **`candidates`** is the layer to use. Each polygon is one flat area you could camp on, ranked best first
-  (`rank`), with its `score` and the details behind it. Colors: dark green 75+, light green 60 to 75, yellow below 60,
-  purple for wilderness.
+  (`rank`), with its `score` and the details behind it. Colors: dark green 75+, light green 60 to 75, yellow below 60.
+  `wild` = 1 marks candidates inside designated wilderness (on foot only); they are scored and ranked like the rest.
 - **`candidate_points`** is one point inside each candidate, for labels, waypoints and quick clicking.
 - **`cell_detail`** cuts each candidate into roughly 25 m squares, each scored on its own. It shows where *within* a
   candidate is best, for example the end nearer the road. It only draws when you zoom in (closer than 1:30,000); at
@@ -111,7 +111,6 @@ in the file), with readable field names. Each layer's description is in its Prop
 
 Each candidate has a name like `#12 score 84` and a description with its terrain and access scores, area, slope,
 elevation, the nearest road and Forest Service motor-vehicle status, who manages the land and the tree canopy.
-Wilderness candidates are named `W3 terrain 71`.
 
 ## Options
 
@@ -134,7 +133,7 @@ dispersed run  (--county "NAME, ST" | --boundary FILE | --bbox W S E N)  --out N
 | `--min-patch M2` | 150 | Smallest flat patch to keep |
 | `terrain.roadside_min_patch_m2` (settings file or app) | 30 | Smaller patches are kept only within `terrain.roadside_distance_m` (30 m) of a road or trail, to catch turnouts and pullouts without listing every tent-sized bench on a hillside. 0 turns it off |
 | `--exclude FILE` | | Polygon file of ground to rule out (closure, private land); repeat for several |
-| `--wilderness` / `--no-wilderness` | include | Include designated wilderness (on foot, scored on terrain alone) |
+| `--wilderness` / `--no-wilderness` | include | Include designated wilderness (on foot only; marked, but scored like the rest) |
 | `--settings FILE` | | Read options from a settings file (below) |
 | `--estimate` | off | Only report download size and time |
 | `--workers N` | cores minus 2 | Processes to use |
@@ -183,8 +182,7 @@ all cores except two; lower `--workers` if you need the machine for other things
 
 1. **Land.** USFS and BLM land open to the public (PAD-US), with private inholdings carved out using BLM's surface
    ownership layer, and developed land, highway strips and water removed. Dispersed camping is *generally* allowed on
-   this land; rules vary by district and area. Designated wilderness is included but flagged: it is on foot only, so
-   those candidates are scored on terrain alone and ranked separately.
+   this land; rules vary by district and area. Designated wilderness is included but flagged (`wild`): it is on foot only, but its candidates are scored and ranked like the rest.
 2. **Flat ground.** The 1 m elevation model (USGS 3DEP) is smoothed and anything steeper than the slope limit is
    dropped. What is left are connected flat patches of at least the minimum size and a few metres wide.
 3. **Terrain score** (0 to 100): how flat the ground is, and how big the patch is.

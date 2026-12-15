@@ -55,7 +55,7 @@ SCHEMA = [
     S("score", "access", "float", 0.45, "Relative weight of the access score. Terrain and access are rescaled to add up to 1.", 0, 100),
     S("score", "flat", "float", 0.64, "Within the terrain score: relative weight of how flat the ground is.", 0, 100),
     S("score", "size", "float", 0.36, "Within the terrain score: relative weight of how big the patch is.", 0, 100),
-    S("land", "wilderness", "bool", True, "Include designated wilderness (on foot only, scored on terrain alone)."),
+    S("land", "wilderness", "bool", True, "Include designated wilderness (on foot only; marked, but scored like everything else)."),
     S("land", "exclude", "paths", [], "Polygon files of ground to rule out (fire closures, private land, a no-go zone)."),
     S("land", "highway_buffer_m", "float", 150.0, "No candidates this close to a motorway, trunk or primary road.", 0, 5000),
     S("land", "secondary_road_buffer_m", "float", 60.0, "No candidates this close to a secondary road.", 0, 5000),

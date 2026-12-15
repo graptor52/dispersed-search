@@ -1,4 +1,4 @@
-# A wilderness area, scored on terrain alone (on foot only). Results are ranked separately as W1, W2, ...
+# A whole wilderness area (on foot only). It is scored and ranked like any other land; `wild` marks the candidates.
 [area]
 boundary = "../boundaries/garcia_wilderness.geojson"
 

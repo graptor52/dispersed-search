@@ -69,3 +69,16 @@ def test_a_config_can_be_a_cache_key():
     """The 10 m elevation tile cache is keyed by Config, which holds a dict; it once crashed every --res 10 run."""
     a, b = for_res(10), for_res(10)
     assert hash(a) == hash(b) and a == b and hash(for_res(10, max_slope_pct=5.0)) != hash(a)
+
+
+def test_ranks_mix_wilderness_in_with_everything_else():
+    from dispersed import rescore
+    assert list(rescore.ranks([50.0, 90.0, 70.0, 90.0])) == [4, 1, 3, 2]
+
+
+def test_search_area_is_saved_beside_the_result(tmp_path):
+    import json
+    from dispersed import export
+    export.write_search_area(tmp_path / "r", box(0, 0, 1, 1), box(0, 0, .1, .1), gpd.GeoSeries([box(0, 0, 1, 1).exterior], crs=4326))
+    kinds = [f["properties"]["kind"] for f in json.loads((tmp_path / "r.area.json").read_text())["features"]]
+    assert kinds == ["area", "exclude", "route"]

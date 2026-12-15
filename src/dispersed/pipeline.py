@@ -77,11 +77,15 @@ def pipelined(keys, fetch, submit, downloads: int):
         stop.set()
 
 
-def _legal_land(cfg: Config, boundary=None, exclude=None):
+# Candidates are analysed a little beyond the search boundary, and any that touch the boundary are kept whole.
+MARGIN_DEG = 0.006  # about 600 m
+
+
+def _legal_land(cfg: Config, boundary=None, exclude=None, margin: float = 0.0):
     """Legal land and inholdings, cut to the boundary polygon (or to the bbox when there is none).
     `exclude` (a lon/lat polygon) is ground the user rules out: it is removed from the legal land."""
     legal, inholdings = land.fetch_legal_land(cfg)
-    cut = boundary if boundary is not None else box(*cfg.bbox)
+    cut = (boundary.buffer(margin) if margin else boundary) if boundary is not None else box(*cfg.bbox)
     legal = legal.clip(cut)  # trim giant polygons
     legal = legal.assign(geometry=legal.geometry.make_valid())
     if legal.empty:
@@ -98,11 +102,12 @@ def _legal_land(cfg: Config, boundary=None, exclude=None):
 
 def estimate(cfg: Config, boundary=None, exclude=None) -> dict:
     """What a run would have to process, without downloading elevation: area, 2 km tiles and download size."""
-    legal, _ = _legal_land(cfg, boundary, exclude)
+    legal, _ = _legal_land(cfg, boundary, exclude, MARGIN_DEG)
     grid = terrain.Grid(cfg)
     wanted = terrain.wanted_tiles(grid, legal.to_crs(cfg.crs), cfg.halo_m)
     tiles_n = len(set(wanted))
-    km2 = float(legal.to_crs(cfg.crs).area.sum()) / 1e6
+    inside = legal.clip(boundary) if boundary is not None else legal  # the area figure counts only what is inside the boundary
+    km2 = float(inside.to_crs(cfg.crs).area.sum()) / 1e6
     per_tile_mb = 15.0 * (cfg.block_cells * cfg.cell_m / 2000) ** 2 if cfg.cell_m <= 2 else 1.0
     return {"legal_km2": km2, "tiles": tiles_n, "tile_km": cfg.block_cells * cfg.cell_m / 1000, "download_mb": tiles_n * per_tile_mb}
 
@@ -115,7 +120,7 @@ def run(cfg: Config, boundary=None, viewer: bool = True, exclude=None) -> dict:
         cfg.out_dir.mkdir(parents=True, exist_ok=True)
 
     print("Land (PAD-US + ownership)...", flush=True)
-    legal, inholdings = _legal_land(cfg, boundary, exclude)
+    legal, inholdings = _legal_land(cfg, boundary, exclude, MARGIN_DEG)
 
     print("Roads/trails (OSM)...", flush=True)
     region = unary_union(list(legal.geometry))  # OSM is fetched only near legal land
@@ -172,6 +177,15 @@ def run(cfg: Config, boundary=None, viewer: bool = True, exclude=None) -> dict:
     print(f"  rules in effect: {sorted(applied) or 'none'}", flush=True)
     if cfg.purge_dem:
         print(f"  purged {terrain.purge_tiles(cfg, grid, wanted)} cached DEM tiles", flush=True)
+    if boundary is not None:
+        # The ground was analysed a little past the boundary so that a spot straddling it is whole; keep the ones that touch it.
+        bnd = gpd.GeoSeries([boundary], crs=4326).to_crs(cfg.crs).iloc[0]
+        keep = [i for i, r in enumerate(rows) if r["polygon"].intersects(bnd)]
+        newid = {i + 1: k + 1 for k, i in enumerate(keep)}
+        rows = [rows[i] for i in keep]
+        cell_rows = [c for c in cell_rows if c["pid"] in newid]
+        for c in cell_rows:
+            c["pid"] = newid[c["pid"]]
     n = len(rows)
     if n == 0:
         raise SystemExit("No flat patches found on legal land in this bbox.")
@@ -207,10 +221,10 @@ def run(cfg: Config, boundary=None, viewer: bool = True, exclude=None) -> dict:
     spots["land_designation"] = land.designation_at(legal, spots.geometry)
     print("Tree canopy (NLCD TCC)...", flush=True)
     spots["canopy_pct"] = np.round(canopy.sample_canopy(cfg, spots.geometry))
-    # Wilderness is on foot only, so access does not apply: it is ranked on its own, by terrain alone.
+    # Wilderness is marked (`wild`, for information and filtering) but scored and ranked like everything else.
     spots["wild"] = (spots["land_designation"] != "").astype(int)
-    spots["rank"] = rescore.ranks(spots["wild"].to_numpy(), spots["terrain_score"].to_numpy(), spots["score"].to_numpy())
-    spots = spots.sort_values(["wild", "rank"])
+    spots["rank"] = rescore.ranks(spots["score"].to_numpy())
+    spots = spots.sort_values("rank")
     patches = gpd.GeoDataFrame({"id": np.arange(1, n + 1)}, geometry=[r["polygon"] for r in rows],
                                crs=cfg.crs).to_crs(4326)
     patches = patches.merge(spots.drop(columns="geometry"), on="id")

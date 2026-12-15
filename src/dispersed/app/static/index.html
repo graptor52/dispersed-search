@@ -54,7 +54,7 @@
       <input type="range" id="tw" min="0" max="1" step="0.05" value="0.55" aria-describedby="tw-v">
       <span class="scale"><span>Easy access</span><span id="tw-v"></span><span>Flat ground</span></span>
     </label>
-    <label class="check"><input type="checkbox" id="wild" checked> Include designated wilderness (reached on foot only)</label>
+    <label class="check"><input type="checkbox" id="wild" checked> Include designated wilderness (on foot only; scored like everything else)</label>
     <div>
       <label class="file small"><input type="file" id="f-excl" multiple accept=".geojson,.json,.kml,.gpkg,.zip"><span>Rule out areas (fire closures, private land) ...</span></label>
       <ul id="excl" class="chips"></ul>
@@ -102,7 +102,8 @@
   <section class="page" id="p-review" hidden>
     <h2>Here is what was found</h2>
     <p id="summary" class="info"></p>
-    <div class="legend"><i style="background:#1a7a3a"></i>75+ <i style="background:#6db35b"></i>60 to 75 <i style="background:#d9c24a"></i>under 60 <i style="background:#7a4bb0"></i>wilderness</div>
+    <div class="legend"><i style="background:#1a7a3a"></i>75+ <i style="background:#6db35b"></i>60 to 75 <i style="background:#d9c24a"></i>under 60</div>
+    <label class="check" id="ran-row" hidden><input type="checkbox" id="ran" checked> Show where I searched (dashed outline; blue line is your route)</label>
     <p class="hint">Click any shape for details. Zoom in to see the 25 m squares scored inside it.</p>
     <div class="callout"><b>This page is a preview.</b> The result is the set of files in <span id="where-files"></span>. Open them in CalTopo, QGIS, Gaia or Google Earth to plan with them.</div>
     <div class="tabs" id="rtabs" role="tablist">
@@ -120,7 +121,7 @@
       <button class="btn" id="reset">Back to the values used in the run</button>
     </div>
     <div class="rt" id="rt-list" hidden>
-      <div class="inline wrap"><label>Show <select id="l-scope"><option value="ordinary">Drive-in candidates</option><option value="wild">Wilderness</option><option value="all">All</option></select></label>
+      <div class="inline wrap"><label>Show <select id="l-scope"><option value="all">All</option><option value="outside">Outside wilderness</option><option value="wild">Wilderness only</option></select></label>
         <a class="btn" id="csv" download>CSV</a></div>
       <div class="tbl"><table id="tbl"><thead><tr><th></th><th data-k="rank">#</th><th data-k="score">Score</th><th data-k="area_m2">Area m²</th><th data-k="dist_road_m">Road m</th><th data-k="elev_m">Elev m</th></tr></thead><tbody></tbody></table></div>
       <p class="hint" id="l-note"></p>
@@ -179,6 +180,7 @@
   <div id="map"></div>
   <label id="mute"><input type="checkbox" id="muted" checked> Muted basemap</label>
   <div id="tip" hidden></div>
+  <aside id="detail" hidden aria-live="polite"><button id="detail-x" class="x" aria-label="Close details">×</button><div id="detail-body"></div></aside>
 </main>
 <script src="/static/vendor/maplibre-gl.js"></script>
 <script src="/static/app.js"></script>

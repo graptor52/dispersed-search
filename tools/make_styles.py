@@ -18,16 +18,14 @@ SWITCH = 12000   # candidates draw filled when zoomed out, outline only when zoo
 CELLS_FROM = 30000   # cells appear when zoomed in past 1:30,000
 POINTS_FROM = 60000
 
-# (label, filter, color) for ordinary candidates; wilderness is purple and ranked on terrain alone.
-CLASSES = [("Excellent (75+)", '"wild" = 0 AND "score" >= 75', "26,122,58"), ("Good (60-75)", '"wild" = 0 AND "score" >= 60 AND "score" < 75', "109,179,91"),
-           ("Fair (under 60)", '"wild" = 0 AND "score" < 60', "217,194,74"), ("Wilderness (on foot, terrain only)", '"wild" = 1', "122,75,176")]
-# cells: seven score classes for ordinary land, three terrain classes for wilderness
-CELL_CLASSES = [("Score 90+", '"wild" = 0 AND "cell_score" >= 90', "26,122,58"), ("80-90", '"wild" = 0 AND "cell_score" >= 80 AND "cell_score" < 90', "58,154,74"),
-                ("70-80", '"wild" = 0 AND "cell_score" >= 70 AND "cell_score" < 80', "109,179,91"), ("60-70", '"wild" = 0 AND "cell_score" >= 60 AND "cell_score" < 70', "201,216,74"),
-                ("50-60", '"wild" = 0 AND "cell_score" >= 50 AND "cell_score" < 60', "247,197,72"), ("40-50", '"wild" = 0 AND "cell_score" >= 40 AND "cell_score" < 50', "239,140,58"),
-                ("Under 40", '"wild" = 0 AND "cell_score" < 40', "217,83,43"),
-                ("Wilderness terrain 70+", '"wild" = 1 AND "cell_terrain" >= 70', "92,50,140"), ("Wilderness 50-70", '"wild" = 1 AND "cell_terrain" >= 50 AND "cell_terrain" < 70', "150,110,200"),
-                ("Wilderness under 50", '"wild" = 1 AND "cell_terrain" < 50', "200,180,225")]
+# (label, filter, color); wilderness candidates are scored and coloured like the rest (the `wild` field marks them).
+CLASSES = [("Excellent (75+)", '"score" >= 75', "26,122,58"), ("Good (60-75)", '"score" >= 60 AND "score" < 75', "109,179,91"),
+           ("Fair (under 60)", '"score" < 60', "217,194,74")]
+# cells: seven score classes
+CELL_CLASSES = [("Score 90+", '"cell_score" >= 90', "26,122,58"), ("80-90", '"cell_score" >= 80 AND "cell_score" < 90', "58,154,74"),
+                ("70-80", '"cell_score" >= 70 AND "cell_score" < 80', "109,179,91"), ("60-70", '"cell_score" >= 60 AND "cell_score" < 70', "201,216,74"),
+                ("50-60", '"cell_score" >= 50 AND "cell_score" < 60', "247,197,72"), ("40-50", '"cell_score" >= 40 AND "cell_score" < 50', "239,140,58"),
+                ("Under 40", '"cell_score" < 40', "217,83,43")]
 ALIASES = {
     "score": "Score (typical, 0-100)", "score_best": "Score of best cell", "terrain_score": "Terrain score", "access_score": "Access score",
     "rank": "Rank (best first)", "area_m2": "Flat area (m2)", "mean_slope_pct": "Mean slope (%)", "elev_m": "Elevation (m)",
