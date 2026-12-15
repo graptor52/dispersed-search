@@ -145,13 +145,13 @@ def test_shortlist_is_saved_beside_the_results_and_exported_with_labels(served, 
 
 def test_table_sorts_filters_and_exports_csv(served):
     base, app = served
-    t = json.loads(get(base, app, "/api/results/r1/table?sort=area_m2&dir=desc&scope=ordinary&limit=4")[1])
+    t = json.loads(get(base, app, "/api/results/r1/table?sort=area_m2&dir=desc&scope=outside&limit=4")[1])
     assert t["total"] == 9 and len(t["rows"]) == 4
     areas = [r["area_m2"] for r in t["rows"]]
     assert areas == sorted(areas, reverse=True) and all(r["wild"] == 0 for r in t["rows"])
     w = json.loads(get(base, app, "/api/results/r1/table?scope=wild")[1])
     assert w["total"] == 3
-    assert json.loads(get(base, app, "/api/results/r1/table?sort=evil;drop")[1])["total"] == 9  # unknown sort keys fall back, never reach pandas
+    assert json.loads(get(base, app, "/api/results/r1/table?sort=evil;drop")[1])["total"] == 12  # unknown sort keys fall back, never reach pandas
     csv_ = get(base, app, "/api/results/r1/csv")[1].decode().splitlines()
     assert csv_[0].startswith("rank,id,wild,score") and len(csv_) == 13
 
@@ -160,7 +160,7 @@ def test_compare_counts_candidates_that_overlap(served, tmp_path):
     base, app = served
     app.results["r2"] = Results(tmp_path / "t.gpkg")
     c = json.loads(get(base, app, "/api/results/r1/compare?other=r2")[1])
-    assert c["a_in_b"] == 12 and c["b_in_a"] == 12 and c["a"]["n"] == 9
+    assert c["a_in_b"] == 12 and c["b_in_a"] == 12 and c["a"]["n"] == 12
     assert get(base, app, "/api/results/r1/compare?other=zzz")[0] == 404
 
 

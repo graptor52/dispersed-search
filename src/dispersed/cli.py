@@ -35,7 +35,7 @@ def build_parser() -> argparse.ArgumentParser:
     rules.add_argument("--max-slope", type=float, help="steepest ground that counts as flat, in percent (default 8)")
     rules.add_argument("--min-patch", type=float, help="smallest flat patch to keep, in square metres (default 150 at 1 m)")
     rules.add_argument("--exclude", action="append", metavar="FILE", help="polygon file of ground to rule out (repeatable)")
-    rules.add_argument("--wilderness", action=argparse.BooleanOptionalAction, default=None, help="include designated wilderness, on foot, scored on terrain (default: include)")
+    rules.add_argument("--wilderness", action=argparse.BooleanOptionalAction, default=None, help="include designated wilderness (on foot only; scored like the rest; default: include)")
     run = ap.add_argument_group("running")
     run.add_argument("--estimate", action="store_true", help="only report how much would be downloaded and how long it might take")
     run.add_argument("--workers", type=int, help="processes to use (default: your cores minus 2)")
@@ -110,7 +110,7 @@ def plan(v: dict):
     if not (-180 <= w and e <= -60 and 17 <= s and n <= 72):
         raise SystemExit("This area is outside the United States; the land and elevation data used here are US-only.")
     over = settings.config_overrides(v)
-    over["bbox"] = (round(w - 0.0005, 4), round(s - 0.0005, 4), round(e + 0.0005, 4), round(n + 0.0005, 4))
+    over["bbox"] = (round(w - 0.007, 4), round(s - 0.007, 4), round(e + 0.007, 4), round(n + 0.007, 4))
     if not v["land.wilderness"]:
         over["wilderness_designations"] = {}
     cfg = for_res(float(v["terrain.resolution_m"]), **over)
@@ -139,7 +139,9 @@ def estimate_info(cfg, area, excl, data, have_pbf: bool) -> dict:
 def report_estimate(cfg, area, excl, data, have_pbf: bool):
     i = estimate_info(cfg, area, excl, data, have_pbf)
     print(f"\nArea: {i['legal_km2']:,.0f} km2 of USFS/BLM land, in {i['tiles']} elevation tiles ({i['tile_km']:g} km square).")
-    print(f"First run: about {i['download_mb'] / 1000:.1f} GB of elevation to download and keep in {i['cache']} ({i['free_gb']:.0f} GB free).")
+    mb = i["download_mb"]
+    size = f"{mb * 1000:.0f} KB" if mb < 1 else f"{mb:.0f} MB" if mb < 1000 else f"{mb / 1000:.1f} GB"
+    print(f"First run: about {size} of elevation to download and keep in {i['cache']} ({i['free_gb']:.0f} GB free).")
     print(f"           roughly {_fmt_time(i['minutes_lo'])} to {_fmt_time(i['minutes_hi'])} on a fast connection; ground already cached is skipped.")
     if i["osm"]:
         o = i["osm"]
@@ -160,10 +162,10 @@ def execute(v: dict):
     result = pipeline.run(cfg, boundary=area, viewer=False, exclude=excl)
     out = Path(v["output.name"]).expanduser()
     files = export.write_all(out, result, formats, top=v["output.top"], cells=v["output.cells"])
+    export.write_search_area(out, area, excl, region.route_lines(v["area.route"]) if v["area.route"] else None)
     sp = result["spots"]
-    ordinary = sp[sp["wild"] == 0].sort_values("rank")
-    print(f"\n{len(sp)} candidate patches ({int((sp['wild'] == 1).sum())} in wilderness). Best ordinary ones:")
-    for _, r in ordinary.head(5).iterrows():
+    print(f"\n{len(sp)} candidate patches ({int((sp['wild'] == 1).sum())} in wilderness). Best ones:")
+    for _, r in sp.sort_values("rank").head(5).iterrows():
         print(f"  #{int(r['rank'])}  score {r['score']:.0f}  {r['area_m2']:,.0f} m2  {r.geometry.y:.5f}, {r.geometry.x:.5f}")
     print("\nWrote:")
     for f in files:

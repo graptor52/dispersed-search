@@ -57,7 +57,7 @@ Counties work too: `dispersed run --county "San Luis Obispo, CA" --estimate` (1,
 | `strict_flatness.toml` | 5% instead of 8% slope on the small box |
 | `with_exclusions.toml` | a fire closure and a private parcel; nothing in the results should touch them |
 | `backpacking_trail.toml` | a trail in wilderness, trails count fully, flat ground weighs more than access |
-| `wilderness_only_terrain.toml` | a whole wilderness, scored on terrain alone, ranked W1, W2, ... |
+| `wilderness_only_terrain.toml` | a whole wilderness (scored and ranked like any other land) |
 | `fast_10m_preview.toml` | 10 m elevation: small download, cannot see small flat spots |
 
 Run one, from this folder:
@@ -72,26 +72,26 @@ Or open the app with `dispersed` and upload any file from `traces/` or `boundari
 
 ## Baseline results
 
-What `sh run_quick.sh` gave on 14 December 2026 (build with the roadside-turnout rule, 12 parallel downloads). Counts will move a little
-when scoring or filtering changes on purpose; a big jump when you did not touch those is worth a look.
+What `sh run_quick.sh` gave on 14 December 2026 (wilderness scored like everything else; spots touching the search boundary kept whole).
+Counts will move a little when scoring or filtering changes on purpose; a big jump when you did not touch those is worth a look.
 
-| Run | Drive-in candidates | Wilderness candidates | Best drive-in score | Notes |
+| Run | Candidates | In wilderness | Best score | Notes |
 |---|---|---|---|---|
-| `drive_up_small_box` | 80 | 0 | 81 | about 1 min on a first run |
-| `turnout_hunting` | 59 | 0 | 81 | roadside rule on |
-| `turnouts_off_for_comparison` | 19 | 0 | 81 | same corridor, rule off: the other 40 are the small roadside spots |
-| `strict_flatness` | 30 | 0 | 77 | 5% slope on the small box |
-| `with_exclusions` | 107 | 0 | 74 | one candidate overlaps an excluded area by 0.5 m² (polygon edges are simplified by about 1 m); none go deeper |
-| `backpacking_trail` | 214 | 223 | 76 | Trout Creek Trail, 1.5 km each side; about 2.5 min on a first run |
-| `wilderness_only_terrain` | 2 | 483 | 40 | Garcia Wilderness; the 2 drive-in ones are inholdings |
-| `fast_10m_preview` | 4 | 675 | n/a | Machesna Mountain Wilderness at 10 m; one tile, seconds |
+| `drive_up_small_box` | 81 | 0 | 81 | about 1 min on a first run |
+| `turnout_hunting` | 60 | 0 | 81 | roadside rule on |
+| `turnouts_off_for_comparison` | 20 | 0 | 81 | same corridor, rule off: the other 40 are the small roadside spots |
+| `strict_flatness` | 31 | 0 | 77 | 5% slope on the small box |
+| `with_exclusions` | 109 | 0 | 74 | one candidate overlaps an excluded area by under 1 m² (polygon edges are simplified by about 1 m) |
+| `backpacking_trail` | 437 | 222 | 79 | Trout Creek Trail, 1.5 km each side |
+| `wilderness_only_terrain` | 489 | 482 | 70 | Garcia Wilderness; the 7 outside it are inholdings |
+| `fast_10m_preview` | 685 | 665 | 81 | Machesna Mountain Wilderness at 10 m; small download |
 
 Timings are for a fast connection with the elevation not yet downloaded; reruns skip the download.
 
 ## Things worth trying
 
 - **Turnouts:** run `turnout_hunting` and `turnouts_off_for_comparison`, then Compare. The extras are the small roadside spots.
-- **Wilderness on and off:** run `mixed_machesna_wilderness_edge_6km` twice, with and without `--no-wilderness`.
+- **Wilderness on and off (it is scored like everything else, just marked):** run `mixed_machesna_wilderness_edge_6km` twice, with and without `--no-wilderness`.
 - **Exclusions:** `with_exclusions.toml`; zoom to the closure and confirm nothing is inside it.
 - **Sliders:** open any result and drag "Flat ground vs access", then check a few candidates in the List tab.
 - **Backpacking vs driving on the same ground:** run `trout_creek_trail` with and without `backpacking_trail.toml`'s access settings.

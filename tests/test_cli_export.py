@@ -24,12 +24,12 @@ def _result(n=12):
     return {"patches": patches, "spots": spots, "cells": patches.copy()}
 
 
-def test_select_takes_top_ordinary_and_a_third_as_many_wilderness():
+def test_select_takes_the_best_overall_with_wilderness_ranked_like_the_rest():
     r = _result(40)
     sel, pts = export.select(r["patches"], r["spots"], top=9)
-    assert (sel["wild"] == 0).sum() == 9 and (sel["wild"] == 1).sum() == 3
+    assert len(sel) == 9 and sorted(sel["rank"]) == sorted(r["patches"]["rank"])[:9]
     assert len(pts) == len(sel) and list(pts["id"]) == list(sel["id"])
-    assert set(sel["klass"]) <= {c[1] for c in export.CLASSES} | {"Wilderness (on foot)"}
+    assert set(sel["klass"]) <= {c[1] for c in export.CLASSES}
 
 
 def test_write_all_makes_valid_files(tmp_path):

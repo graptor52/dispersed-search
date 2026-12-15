@@ -2,7 +2,8 @@
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const TOKEN = new URLSearchParams(location.search).get("t");
-const COLORS = { ex: "#1a7a3a", good: "#6db35b", fair: "#d9c24a", wild: "#7a4bb0" };
+const COLORS = { ex: "#1a7a3a", good: "#6db35b", fair: "#d9c24a" };
+const sz = (mb) => (mb < 1 ? `${Math.round(mb * 1000)} KB` : mb < 1000 ? `${Math.round(mb)} MB` : `${(mb / 1000).toFixed(1)} GB`);
 
 async function api(path, body, method) {
   const r = await fetch(path, { method: method || (body === undefined ? "GET" : "POST"), headers: { "X-Token": TOKEN, "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -20,7 +21,7 @@ const map = window.__map = new maplibregl.Map({
   container: "map", center: [-98, 39], zoom: 3.4, attributionControl: false,
   style: { version: 8, sources: { topo: { type: "raster", tileSize: 256, maxzoom: 17, tiles: ["a", "b", "c"].map((s) => `https://${s}.tile.opentopomap.org/{z}/{x}/{y}.png`) } }, layers: [{ id: "topo", type: "raster", source: "topo" }] },
 });
-map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
 map.addControl(new maplibregl.ScaleControl({ unit: "imperial" }), "bottom-right");
 map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: "© OpenTopoMap, © OpenStreetMap contributors" }));
 const ready = new Promise((res) => map.on("load", res));
@@ -44,8 +45,9 @@ function go(page) {
   next.textContent = page === "review" ? "Get the files" : "Continue";
   next.disabled = page === "where" && !st.area;
   const results = ["review", "export"].includes(page) ? "visible" : "none", setup = results === "visible" ? "none" : "visible";
-  for (const id of ["pts", "cand-case", "cand-fill", "cand-line", "cell-fill", "short-line", "short-ring", "cmp-line"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", results);
+  for (const id of ["pts", "cand-case", "cand-fill", "cand-line", "cell-fill", "sel-case", "sel-fill", "sel-line", "short-line", "cmp-line", "ran-fill", "ran-line", "ran-route", "ran-excl"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", results);
   for (const id of ["area-line", "area-fill"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", setup);
+  if (results === "none") closeDetail();
   if (page === "run") { recap(); estimate(); }
   if (page === "where") loadRecent();
   if (page === "export") exportExtras();
@@ -180,7 +182,7 @@ async function estimate() {
     st.est = e;
     const t = (m) => (m < 90 ? `${Math.round(m)} min` : `${(m / 60).toFixed(1)} h`);
     let h = `<b>${fmt(e.legal_km2)} km²</b> of Forest Service and BLM land, in ${fmt(e.tiles)} elevation tiles.<br>`;
-    h += `First run: about <b>${(e.download_mb / 1000).toFixed(1)} GB</b> of elevation downloaded and kept (${fmt(e.free_gb)} GB free), roughly ${t(e.minutes_lo)} to ${t(e.minutes_hi)}.`;
+    h += `First run: about <b>${sz(e.download_mb)}</b> of elevation downloaded and kept (${fmt(e.free_gb)} GB free), roughly ${t(e.minutes_lo)} to ${t(e.minutes_hi)}.`;
     if (e.osm) h += `<br>OpenStreetMap: ${e.osm.name} extract, ` + (e.osm.have ? "already downloaded." : `about ${fmt(e.osm.mb)} MB, downloaded once.`);
     if (e.download_mb / 1000 > e.free_gb) h += `<br><b>Not enough free disk space.</b>`;
     bx.innerHTML = h; $("#run").disabled = e.download_mb / 1000 > e.free_gb;
@@ -233,19 +235,19 @@ async function openResult({ job, rid, info }) {
   for (const [k, [id]] of Object.entries(SLIDERS)) { const el = $("#" + id); if (+el.max < i.base[k]) el.max = i.base[k] * 2; el.value = i.base[k]; }
   $("#rtabs [data-t=tune]").hidden = !i.has_cells;
   $("#where-files").textContent = i.folder; $("#folder-out").textContent = i.folder;
-  $("#summary").innerHTML = `<b>${fmt(i.n - i.n_wild)}</b> candidates` + (i.n_wild ? ` and <b>${fmt(i.n_wild)}</b> in wilderness` : "") + `, ${i.km2.toFixed(1)} km² of flat ground.` + (i.best != null ? ` Best score ${i.best.toFixed(0)}.` : "");
+  $("#summary").innerHTML = `<b>${fmt(i.n)}</b> candidates` + (i.n_wild ? ` (${fmt(i.n_wild)} in wilderness, on foot only)` : "") + `, ${i.km2 < 1 ? fmt(i.km2 * 100) + " ha" : i.km2.toFixed(1) + " km²"} of flat ground.` + (i.best != null ? ` Best score ${i.best.toFixed(0)}.` : "");
   $("#files").innerHTML = i.files.map(fileItem).join("");
   $("#exported").hidden = true;
   await ready; go("review");
   await loadCandidates();
-  await loadShort(); clearCompare(); showTab("tune");
+  await loadShort(); clearCompare(); showTab("tune"); closeDetail(); await loadRan();
   const [w, s, e, n] = i.bounds; map.fitBounds([[w, s], [e, n]], { padding: 50, duration: 800 });
   await applyScores();
 }
 async function loadCandidates() {
   const get = async (w) => (await fetch(withT(`/api/results/${st.rid}/${w}`), { headers: { "X-Token": TOKEN } })).json();
   const [geo, pts] = await Promise.all([get("candidates"), get("points")]);
-  ["cell-fill", "cand-line", "cand-fill", "cand-case", "pts"].forEach((id) => map.getLayer(id) && map.removeLayer(id));
+  ["cell-fill", "cand-line", "cand-fill", "cand-case", "pts", "sel-case", "sel-fill", "sel-line", "short-line"].forEach((id) => map.getLayer(id) && map.removeLayer(id));
   ["cands", "cells", "ptsrc"].forEach((id) => map.getSource(id) && map.removeSource(id));
   map.addSource("cands", { type: "geojson", data: geo });
   map.addSource("ptsrc", { type: "geojson", data: pts });
@@ -255,12 +257,45 @@ async function loadCandidates() {
   map.addLayer({ id: "cand-fill", type: "fill", source: "cands", minzoom: 11, paint: { "fill-color": COLORS.fair, "fill-opacity": ["interpolate", ["linear"], ["zoom"], 11, 0.9, 14.5, 0.1] } });
   map.addLayer({ id: "cell-fill", type: "fill", source: "cells", minzoom: 12.5, paint: { "fill-color": "#888", "fill-opacity": 0.85, "fill-outline-color": "rgba(255,255,255,0.4)" } });
   map.addLayer({ id: "cand-line", type: "line", source: "cands", minzoom: 11, paint: { "line-color": COLORS.fair, "line-width": ["interpolate", ["linear"], ["zoom"], 11, 1, 15, 2.5] } });
-  map.addLayer({ id: "short-line", type: "line", source: "cands", filter: ["in", ["get", "id"], ["literal", []]], paint: { "line-color": "#B5452B", "line-width": 4 } });
-  map.addLayer({ id: "short-ring", type: "circle", source: "ptsrc", filter: ["in", ["get", "id"], ["literal", []]], paint: { "circle-color": "rgba(0,0,0,0)", "circle-radius": ["interpolate", ["linear"], ["zoom"], 6, 8, 13, 13], "circle-stroke-color": "#B5452B", "circle-stroke-width": 3 } });
+  const none = ["==", ["get", "id"], -1];
+  map.addLayer({ id: "short-line", type: "line", source: "cands", filter: ["in", ["get", "id"], ["literal", []]], paint: { "line-color": "#2B2620", "line-width": 3 } });
   map.addLayer({ id: "pts", type: "circle", source: "ptsrc", maxzoom: 13, paint: { "circle-color": COLORS.fair, "circle-radius": ["interpolate", ["linear"], ["zoom"], 6, 3.5, 11, 5.5, 13, 8], "circle-stroke-color": "#fff", "circle-stroke-width": 1.6, "circle-opacity": 0.95 } });
+  // the selected candidate: its own outline, always drawn (even zoomed out), so it is clear which one you clicked
+  map.addLayer({ id: "sel-case", type: "line", source: "cands", filter: none, layout: { "line-join": "round" }, paint: { "line-color": "#ffffff", "line-width": ["interpolate", ["linear"], ["zoom"], 8, 24, 13, 15, 15, 9] } });
+  map.addLayer({ id: "sel-fill", type: "fill", source: "cands", filter: none, paint: { "fill-color": "#B5452B", "fill-opacity": 0.4 } });
+  map.addLayer({ id: "sel-line", type: "line", source: "cands", filter: none, layout: { "line-join": "round" }, paint: { "line-color": "#B5452B", "line-width": ["interpolate", ["linear"], ["zoom"], 8, 14, 13, 8, 15, 4.5] } });
+  if (st.sel) selectCandidate(st.sel);
 }
+const NONE = ["==", ["get", "id"], -1];
+function selectCandidate(id) {
+  st.sel = id;
+  for (const l of ["sel-case", "sel-fill", "sel-line"]) if (map.getLayer(l)) map.setFilter(l, id == null ? NONE : ["==", ["get", "id"], id]);
+  if (map.getLayer("pts")) map.setFilter("pts", id == null ? null : ["!=", ["get", "id"], id]);  // the selected one is drawn as its outline instead of a dot
+}
+function closeDetail() { $("#detail").hidden = true; selectCandidate(null); }
+$("#detail-x").addEventListener("click", closeDetail);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDetail(); });
+// where the search was: the area (dashed), the route you gave, and anything you ruled out
+async function loadRan() {
+  for (const l of ["ran-fill", "ran-line", "ran-route", "ran-excl"]) if (map.getLayer(l)) map.removeLayer(l);
+  if (map.getSource("ran")) map.removeSource("ran");
+  let g = { type: "FeatureCollection", features: [] };
+  try { g = await (await fetch(withT(`/api/results/${st.rid}/area`), { headers: { "X-Token": TOKEN } })).json(); } catch { /* an older result has none */ }
+  if (!g.features.length && st.area && st.area.geojson) g = { type: "FeatureCollection", features: [{ type: "Feature", properties: { kind: "area" }, geometry: st.area.geojson.features ? st.area.geojson.features[0].geometry : st.area.geojson.geometry || st.area.geojson }] };
+  $("#ran-row").hidden = !g.features.length;
+  if (!g.features.length) return;
+  map.addSource("ran", { type: "geojson", data: g });
+  const kind = (k) => ["==", ["get", "kind"], k], before = "cand-case";
+  map.addLayer({ id: "ran-excl", type: "fill", source: "ran", filter: kind("exclude"), paint: { "fill-color": "#6F6453", "fill-opacity": 0.35 } }, before);
+  map.addLayer({ id: "ran-fill", type: "fill", source: "ran", filter: kind("area"), paint: { "fill-color": "#2B2620", "fill-opacity": 0.05 } }, before);
+  map.addLayer({ id: "ran-line", type: "line", source: "ran", filter: ["any", kind("area"), kind("exclude")], paint: { "line-color": "#2B2620", "line-width": 2.2, "line-dasharray": [3, 2] } }, before);
+  map.addLayer({ id: "ran-route", type: "line", source: "ran", filter: kind("route"), layout: { "line-join": "round" }, paint: { "line-color": "#1f4f99", "line-width": 3 } }, before);
+  setRanVisible($("#ran").checked);
+}
+function setRanVisible(on) { for (const l of ["ran-fill", "ran-line", "ran-route", "ran-excl"]) if (map.getLayer(l)) map.setLayoutProperty(l, "visibility", on ? "visible" : "none"); }
+$("#ran").addEventListener("change", (e) => setRanVisible(e.target.checked));
 function classColor(scoreExpr, wildExpr) {
-  return ["case", ["==", wildExpr, 1], COLORS.wild, ["step", scoreExpr, COLORS.fair, 60, COLORS.good, 75, COLORS.ex]];
+  return ["step", scoreExpr, COLORS.fair, 60, COLORS.good, 75, COLORS.ex];
 }
 const CELL_RAMP = ["step", ["get", "cell_score"], "#d73027", 30, "#f46d43", 40, "#fdae61", 50, "#fee08b", 60, "#d9ef8b", 70, "#91cf60", 80, "#1a9850"];
 async function applyScores() {
@@ -292,7 +327,7 @@ async function loadCells() {
     if (seq !== st.cellSeq) return;
     if (g.truncated) { $("#tip").hidden = false; $("#tip").textContent = "Zoom in a little more to see the cells."; map.getSource("cells").setData(EMPTY); return; }
     $("#tip").hidden = true;
-    map.setPaintProperty("cell-fill", "fill-color", ["case", ["==", ["get", "wild"], 1], ["step", ["get", "cell_terrain"], "#cdb8e6", 50, "#a47fd0", 75, "#7a4bb0"], CELL_RAMP]);
+    map.setPaintProperty("cell-fill", "fill-color", CELL_RAMP);
     map.getSource("cells").setData(g);
   } catch { /* the next move retries */ }
 }
@@ -303,7 +338,7 @@ const isShort = (id) => st.short.some((x) => x.id === id);
 async function showCandidate(id, lngLat) {
   try {
     const d = await api(`/api/results/${st.rid}/candidate/${id}?` + new URLSearchParams(params()));
-    const el = document.createElement("div"); el.className = "pop";
+    const el = $("#detail-body"); el.innerHTML = "";
     const h = document.createElement("h3"); h.textContent = d.name; el.append(h);
     d.description.split("\n").forEach((line) => { const p = document.createElement("p"); p.textContent = line; el.append(p); });
     const star = document.createElement("button"); star.className = "star";
@@ -311,7 +346,7 @@ async function showCandidate(id, lngLat) {
     paint(); star.onclick = () => { toggleShort(id); paint(); }; el.append(star);
     el.append(document.createElement("br"));
     const a = document.createElement("a"); a.href = `https://www.google.com/maps/search/?api=1&query=${d.lat},${d.lng}`; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Open in Google Maps"; el.append(a);
-    new maplibregl.Popup({ maxWidth: "300px" }).setLngLat(lngLat || [d.lng, d.lat]).setDOMContent(el).addTo(map);
+    $("#detail").hidden = false; selectCandidate(id);
   } catch (err) { notice(err.message); }
 }
 map.on("click", (e) => {
@@ -373,11 +408,11 @@ async function loadList() {
     const star = document.createElement("button"); star.className = "star" + (isShort(r.id) ? " on" : ""); star.textContent = isShort(r.id) ? "★" : "☆"; star.setAttribute("aria-label", "Toggle shortlist");
     star.onclick = (e) => { e.stopPropagation(); toggleShort(r.id); star.className = "star" + (isShort(r.id) ? " on" : ""); star.textContent = isShort(r.id) ? "★" : "☆"; };
     const c0 = document.createElement("td"); c0.append(star); tr.append(c0);
-    for (const v of [r.wild ? "W" + r.rank : r.rank, r.wild ? r.terrain_score : r.score, r.area_m2, r.dist_road_m, r.elev_m]) { const td = document.createElement("td"); td.textContent = v == null ? "-" : fmt(v); tr.append(td); }
+    for (const v of [r.rank, r.score, r.area_m2, r.dist_road_m, r.elev_m]) { const td = document.createElement("td"); td.textContent = v == null ? "-" : fmt(v); tr.append(td); }
     tr.onclick = () => { map.flyTo({ center: [r.lng, r.lat], zoom: Math.max(map.getZoom(), 15.5), duration: 700 }); setTimeout(() => showCandidate(r.id, [r.lng, r.lat]), 800); };
     body.append(tr);
   }
-  $("#l-note").textContent = t.total > t.rows.length ? `Showing ${t.rows.length} of ${fmt(t.total)}. Download the CSV for all of them.` : `${fmt(t.total)} candidates.` + (scope === "wild" ? " Wilderness is scored on terrain alone." : "");
+  $("#l-note").textContent = t.total > t.rows.length ? `Showing ${t.rows.length} of ${fmt(t.total)}. Download the CSV for all of them.` : `${fmt(t.total)} candidates.`;
   $("#csv").href = withT(`/api/results/${st.rid}/csv`, { ...params(), scope: "all" });
   $("#csv2").href = $("#csv").href;
 }

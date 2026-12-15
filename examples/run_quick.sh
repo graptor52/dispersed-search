@@ -14,9 +14,8 @@ try:
     import pyogrio
 except ImportError:
     sys.exit("run with the same Python as dispersed to print counts")
-print(f"\n{'run':34}{'drive-in':>9}{'wilderness':>11}  best score")
+print(f"\n{'run':34}{'candidates':>11}{'in wilderness':>14}  best score")
 for f in sorted(glob.glob("out/*.gpkg")):
     c = pyogrio.read_dataframe(f, layer="candidates", read_geometry=False)
-    o = c[c.wild == 0]
-    print(f"{f[4:-5]:34}{len(o):>9}{int((c.wild == 1).sum()):>11}  {o.score.max():.0f}" if len(o) else f"{f[4:-5]:34}{0:>9}{int((c.wild == 1).sum()):>11}")
+    print(f"{f[4:-5]:34}{len(c):>11}{int((c.wild == 1).sum()):>14}  {c.score.max():.0f}")
 PY

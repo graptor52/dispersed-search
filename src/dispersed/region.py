@@ -61,8 +61,8 @@ def parse_distance(text: str) -> float:
     return float(m.group(1)) * {"m": 1, "km": 1000, "mi": 1609.344, "ft": 0.3048, None: 1000}[m.group(2)]
 
 
-def route_buffer(path, within_m: float):
-    """A trail or route (GPX track/route, or any line file) widened by `within_m` each side -> one lon/lat polygon."""
+def route_lines(path):
+    """The lines of a GPX track/route or any line file, as a lon/lat GeoSeries."""
     p = Path(path).expanduser()
     if not p.exists():
         raise SystemExit(f"Route file not found: {p}")
@@ -76,7 +76,12 @@ def route_buffer(path, within_m: float):
             lines.append((df if df.crs is not None else df.set_crs(4326)).to_crs(4326).geometry)  # GPX/GeoJSON/KML are lon/lat
     if not lines:
         raise SystemExit(f"{p.name} has no lines. Give a GPX track or route, or a line layer.")
-    g = gpd.GeoSeries(pd.concat(lines, ignore_index=True), crs=4326)
+    return gpd.GeoSeries(pd.concat(lines, ignore_index=True), crs=4326)
+
+
+def route_buffer(path, within_m: float):
+    """A trail or route (GPX track/route, or any line file) widened by `within_m` each side -> one lon/lat polygon."""
+    g = route_lines(path)
     utm = g.estimate_utm_crs()
     area = unary_union(list(g.to_crs(utm).buffer(within_m).to_crs(4326))).simplify(0.0001)
     return make_valid(area) if not area.is_valid else area  # simplifying a winding trail buffer can pinch it into a self-touching shape

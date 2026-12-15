@@ -61,6 +61,12 @@ def values_from_request(spec: dict, vals: dict, outdir: Path = None, name: str =
     return v
 
 
+
+def _size(mb: float) -> str:
+    """Megabytes as KB, MB (under 1000) or GB."""
+    return f"{mb * 1000:.0f} KB" if mb < 1 else f"{mb:.0f} MB" if mb < 1000 else f"{mb / 1000:.1f} GB"
+
+
 class Job:
     def __init__(self, outdir: Path, name: str, values: dict):
         self.id = uuid.uuid4().hex[:10]
@@ -98,7 +104,7 @@ class Job:
             tail = [l for l in self.lines if l.strip() and not l.lstrip().startswith(("tile ", "Traceback", "File ", "~", "^"))]
             self.error = tail[-1] if tail else "The run stopped without a result."
 
-    def _tiles(self):
+    def _tiles(self):  # noqa: D401
         """Progress through the elevation work: downloading runs ahead of analysing, so show both and estimate the time left."""
         dl, comp = self.dl, self.comp
         n = (dl or comp)[1]
@@ -107,7 +113,7 @@ class Job:
         self.frac = 0.18 + 0.74 * (0.65 * dlf + 0.35 * cf) if dl else 0.18 + 0.74 * cf
         parts = []
         if dl and dl[0] < dl[1]:
-            parts.append(f"Downloading elevation: {dl[0]} of {dl[1]} tiles ({dl[2] / 1000:.1f} GB so far)")
+            parts.append(f"Downloading elevation: {dl[0]} of {dl[1]} tiles ({_size(dl[2])} so far)")
         elif dl:
             parts.append(f"Elevation downloaded ({dl[1]} tiles)")
         if comp:
