@@ -132,6 +132,7 @@ dispersed run  (--county "NAME, ST" | --boundary FILE | --bbox W S E N)  --out N
 | `--max-slope PCT` | 8 | Steepest ground that counts as flat |
 | `--min-patch M2` | 150 | Smallest flat patch to keep |
 | `terrain.roadside_min_patch_m2` (settings file or app) | 30 | Smaller patches are kept only within `terrain.roadside_distance_m` (30 m) of a road or trail, to catch turnouts and pullouts without listing every tent-sized bench on a hillside. 0 turns it off |
+| `terrain.roadside_slope_pct` (settings file) | 12 (1.5 x the slope limit) | Within `terrain.roadside_distance_m` of a road or trail, ground up to this slope still counts as flat, because campsites are often graded pads with sloped edges. Flatter ground still scores higher. 0 turns it off |
 | `--exclude FILE` | | Polygon file of ground to rule out (closure, private land); repeat for several |
 | `--wilderness` / `--no-wilderness` | include | Include designated wilderness (on foot only; marked, but scored like the rest) |
 | `--settings FILE` | | Read options from a settings file (below) |

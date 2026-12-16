@@ -143,3 +143,17 @@ def test_small_patches_are_kept_only_beside_a_road():
     assert len(on) == 2                                            # plus the one beside the road, not the far one
     small = [p for p in on if p["area_m2"] < 450][0]
     assert small["dist_road_m"] <= 30
+
+
+def test_a_gently_steeper_pad_counts_as_flat_only_beside_a_road():
+    """A 10% pad is over the 8% limit, but a graded campsite beside a road is often like that; far from a road it is not flat."""
+    cols = np.arange(100, dtype="float32")
+    dem = np.tile(cols * 0.3, (100, 1))
+    pad = (np.arange(20, dtype="float32") * 0.1)[None, :] + 5.0
+    dem[58:74, 10:30] = pad + dem[66, 10] - 5.0   # beside the road at row 80 (cells are 1 m)
+    dem[5:21, 10:30] = pad + dem[12, 10] - 5.0    # the same pad, far from the road
+    ctx = make_ctx(box(0, 0, 100, 100), road=LineString([(0, 20), (100, 20)]))
+    kw = dict(crs=CRS, block_cells=100, min_patch_m2=450.0, roadside_min_patch_m2=40.0, roadside_m=30.0)
+    off = process_block(for_res(1, roadside_slope_pct=0.0, **kw), ctx, dem, TF, (0, 100, 0, 100))[0]
+    on = process_block(for_res(1, roadside_slope_pct=12.0, **kw), ctx, dem, TF, (0, 100, 0, 100))[0]
+    assert len(off) == 0 and len(on) == 1 and on[0]["dist_road_m"] <= 30

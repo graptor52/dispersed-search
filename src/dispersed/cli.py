@@ -110,6 +110,8 @@ def plan(v: dict):
     if not (-180 <= w and e <= -60 and 17 <= s and n <= 72):
         raise SystemExit("This area is outside the United States; the land and elevation data used here are US-only.")
     over = settings.config_overrides(v)
+    if v["terrain.roadside_slope_pct"] is None and float(v["terrain.resolution_m"]) <= 2:
+        over["roadside_slope_pct"] = round(over.get("max_slope_pct", 8.0) * 1.5, 1)  # follows the slope limit you chose
     over["bbox"] = (round(w - 0.007, 4), round(s - 0.007, 4), round(e + 0.007, 4), round(n + 0.007, 4))
     if not v["land.wilderness"]:
         over["wilderness_designations"] = {}

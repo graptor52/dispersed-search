@@ -72,21 +72,22 @@ Or open the app with `dispersed` and upload any file from `traces/` or `boundari
 
 ## Baseline results
 
-What `sh run_quick.sh` gave on 14 December 2026 (wilderness scored like everything else; spots touching the search boundary kept whole).
+What `sh run_quick.sh` gave on 15 December 2026 (roadside 12% slope rule on; wilderness scored like the rest; spots touching the boundary kept whole).
 Counts will move a little when scoring or filtering changes on purpose; a big jump when you did not touch those is worth a look.
 
 | Run | Candidates | In wilderness | Best score | Notes |
 |---|---|---|---|---|
-| `drive_up_small_box` | 81 | 0 | 81 | about 1 min on a first run |
-| `turnout_hunting` | 60 | 0 | 81 | roadside rule on |
-| `turnouts_off_for_comparison` | 20 | 0 | 81 | same corridor, rule off: the other 40 are the small roadside spots |
-| `strict_flatness` | 31 | 0 | 77 | 5% slope on the small box |
-| `with_exclusions` | 109 | 0 | 74 | one candidate overlaps an excluded area by under 1 m² (polygon edges are simplified by about 1 m) |
-| `backpacking_trail` | 437 | 222 | 79 | Trout Creek Trail, 1.5 km each side |
-| `wilderness_only_terrain` | 489 | 482 | 70 | Garcia Wilderness; the 7 outside it are inholdings |
-| `fast_10m_preview` | 685 | 665 | 81 | Machesna Mountain Wilderness at 10 m; small download |
+| `drive_up_small_box` | 112 | 0 | 81 | 81 before the roadside slope rule |
+| `turnout_hunting` | 98 | 0 | 81 | roadside rules on |
+| `turnouts_off_for_comparison` | 50 | 0 | 81 | min-size rule off (the 12% slope rule is still on) |
+| `strict_flatness` | 47 | 0 | 77 | 5% slope limit, so 7.5% beside roads |
+| `with_exclusions` | 177 | 0 | 72 | one candidate overlaps an excluded area by under 1 m² |
+| `backpacking_trail` | 515 | 282 | 78 | Trout Creek Trail, 1.5 km each side |
+| `wilderness_only_terrain` | 606 | 597 | 70 | Garcia Wilderness; the 9 outside it are inholdings |
+| `fast_10m_preview` | 685 | 665 | 81 | Machesna Mountain Wilderness at 10 m (the roadside rules are off at 10 m) |
 
-Timings are for a fast connection with the elevation not yet downloaded; reruns skip the download.
+Real campgrounds to check against (San Luis Obispo County): Hi Mountain 35.26127, -120.41436; La Panza 35.35273, -120.26604;
+Upper Lopez 35.30489, -120.56774; Sulphur Pots 35.29539, -120.55421; Queen Bee 35.35076, -120.24082 (mostly steep ground in the data).
 
 ## Things worth trying
 
