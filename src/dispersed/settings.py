@@ -46,6 +46,7 @@ SCHEMA = [
     S("terrain", "max_slope_pct", "float", 8.0, "Steepest ground that counts as flat, in percent.", 1, 30),
     S("terrain", "min_patch_m2", "float", None, "Smallest flat patch to keep, in m2 (default 150 at 1 m, 300 at 10 m).", 10, 100000),
     S("terrain", "roadside_min_patch_m2", "float", None, "Smallest flat patch to keep when it is beside a road or trail, in m2: catches turnouts and pullouts (default 30 at 1 m, off at 10 m; 0 turns it off).", 0, 100000),
+    S("terrain", "roadside_slope_pct", "float", None, "Steepest slope that still counts as flat when it is beside a road or trail, in percent: campsites are often graded pads with sloped edges (default 12 at 1 m, off at 10 m; 0 = off, must exceed max_slope_pct).", 0, 40),
     S("terrain", "roadside_distance_m", "float", 30.0, "How close to a mapped road or trail counts as beside it, in metres. Mapped lines are often 10 to 20 m off the real road.", 1, 500),
     S("terrain", "resolution_m", "choice", 1, "Elevation resolution in metres. 10 is faster but cannot resolve small flat spots.", choices=(1, 10)),
     S("access", "road_decay_m", "float", 400.0, "Distance at which road access falls to 37%. Larger = remote ground still scores well.", 10, 20000),
@@ -70,7 +71,7 @@ BY_NAME = {s.name: s for s in SCHEMA}
 
 # settings key -> field of config.Config
 CONFIG_FIELD = {
-    "terrain.max_slope_pct": "max_slope_pct", "terrain.min_patch_m2": "min_patch_m2", "terrain.roadside_min_patch_m2": "roadside_min_patch_m2", "terrain.roadside_distance_m": "roadside_m",
+    "terrain.max_slope_pct": "max_slope_pct", "terrain.min_patch_m2": "min_patch_m2", "terrain.roadside_min_patch_m2": "roadside_min_patch_m2", "terrain.roadside_distance_m": "roadside_m", "terrain.roadside_slope_pct": "roadside_slope_pct",
     "access.road_decay_m": "road_decay_m", "access.trail_decay_m": "trail_decay_m", "access.trail_factor": "trail_factor",
     "score.terrain": "w_terrain", "score.access": "w_access", "score.flat": "w_flat", "score.size": "w_size",
     "land.highway_buffer_m": "major_road_buffer_m", "land.secondary_road_buffer_m": "secondary_road_buffer_m",

@@ -28,6 +28,7 @@ class Config:
     # Turnouts and pullouts are often 30-100 m2. Smaller patches are kept only when they sit beside a road or trail, so tent-sized
     # benches out on hillsides do not flood the results. 0 = off (one minimum everywhere).
     roadside_min_patch_m2: float = 0.0
+    roadside_slope_pct: float = 0.0  # 0 = off: beside a road or trail (within roadside_m), ground up to this slope counts as flat (campsites are often graded pads with sloped edges)
     roadside_m: float = 30.0  # "beside": distance from a mapped road/trail (mapped lines are often 10-20 m off after fires and regrading)
 
     # Land that counts as legal for dispersed camping (managers) and
@@ -86,7 +87,7 @@ def for_res(res: float, **over) -> Config:
     otherwise micro-relief and slivers dominate."""
     base = {"cell_m": float(res)}
     if res <= 2:
-        base.update(smooth_sigma_m=2.0, open_radius_m=3.0, min_patch_m2=150.0, roadside_min_patch_m2=30.0)
+        base.update(smooth_sigma_m=2.0, open_radius_m=3.0, min_patch_m2=150.0, roadside_min_patch_m2=30.0, roadside_slope_pct=12.0)
     base.update(over)
     # a bbox spanning a zone boundary is analysed in the zone of its centre (small distortion)
     base.setdefault("crs", utm_crs(base.get("bbox", Config.bbox)))

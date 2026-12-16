@@ -100,7 +100,10 @@ def process_block(cfg, ctx: Context, dem, tf, core):
             excl |= ndimage.distance_transform_edt(ras == 0, sampling=cfg.cell_m) <= dist
     blocked, applied = rules.blocked_mask(ctx.rule_list, roads, shape_, tf, cfg, roads_all=ctx.roads)
 
-    flat = ((slope <= cfg.max_slope_pct) & (land > 0) & (d_any > cfg.road_half_width_m)
+    steep_ok = slope <= cfg.max_slope_pct
+    if cfg.roadside_slope_pct > cfg.max_slope_pct:  # a graded pad or turnout beside a road may be a little steeper
+        steep_ok = steep_ok | ((slope <= cfg.roadside_slope_pct) & (d_any <= cfg.roadside_m))
+    flat = (steep_ok & (land > 0) & (d_any > cfg.road_half_width_m)
             & ~lake_ras & ~blocked & ~excl)
     flat = terrain.open_mask(flat, cfg.open_radius_m, cfg.cell_m)
     side = cfg.roadside_min_patch_m2 if 0 < cfg.roadside_min_patch_m2 < cfg.min_patch_m2 else 0
