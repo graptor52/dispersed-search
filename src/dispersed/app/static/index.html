@@ -54,6 +54,12 @@
       <input type="range" id="tw" min="0" max="1" step="0.05" value="0.55" aria-describedby="tw-v">
       <span class="scale"><span>Easy access</span><span id="tw-v"></span><span>Flat ground</span></span>
     </label>
+    <label id="access-from" hidden>How should access be judged?
+      <select id="afrom">
+        <option value="route">From my route: how close each spot is to the trail or road I gave (good for backpacking)</option>
+        <option value="roads">From roads and trails: how easy it is to reach by vehicle</option>
+      </select>
+    </label>
     <label class="check"><input type="checkbox" id="wild" checked> Include designated wilderness (on foot only; scored like everything else)</label>
     <div>
       <label class="file small"><input type="file" id="f-excl" multiple accept=".geojson,.json,.kml,.gpkg,.zip"><span>Rule out areas (fire closures, private land) ...</span></label>
@@ -64,9 +70,9 @@
       <label>Elevation resolution <select id="res"><option value="1">1 m (best, large downloads)</option><option value="10">10 m (fast, cannot see small flat spots)</option></select></label>
       <label>Smallest flat patch (m²) <input type="number" id="minpatch" placeholder="default" min="10"></label>
       <label>Smallest patch beside a road, for turnouts (m²) <input type="number" id="sidepatch" placeholder="default (30 at 1 m; 0 = off)" min="0"></label>
-      <label>Road access fades over (m) <input type="number" id="rd" value="400" min="10"></label>
-      <label>Trail access fades over (m) <input type="number" id="td" value="800" min="10"></label>
-      <label>Trail counts as <span class="inline"><input type="number" id="tf" value="0.6" min="0" max="1" step="0.05"> of a road</span></label>
+      <label><span id="l-rd">Road access fades over (m)</span> <input type="number" id="rd" value="400" min="10"></label>
+      <label class="trail-only">Trail access fades over (m) <input type="number" id="td" value="800" min="10"></label>
+      <label class="trail-only">Trail counts as <span class="inline"><input type="number" id="tf" value="0.6" min="0" max="1" step="0.05"> of a road</span></label>
       <fieldset><legend>Also write files for CalTopo and phones</legend>
         <label class="check"><input type="checkbox" class="fmt" value="kml" checked> KML</label>
         <label class="check"><input type="checkbox" class="fmt" value="geojson" checked> GeoJSON</label>
@@ -115,9 +121,9 @@
     <div class="rt" id="rt-tune">
       <p class="hint">The map recolors as you drag. Slope, patch size and excluded areas need a new run.</p>
       <label>Flat ground vs access <output id="o-tw"></output><input type="range" id="s-tw" min="0" max="1" step="0.05"><span class="scale"><span>Easy access</span><span>Flat ground</span></span></label>
-      <label>Road access fades over <output id="o-rd"></output><input type="range" id="s-rd" min="50" max="3000" step="50"></label>
-      <label>Trail access fades over <output id="o-td"></output><input type="range" id="s-td" min="50" max="5000" step="50"></label>
-      <label>Trail counts as <output id="o-tf"></output><input type="range" id="s-tf" min="0" max="1" step="0.05"></label>
+      <label><span id="l-srd">Road access fades over</span> <output id="o-rd"></output><input type="range" id="s-rd" min="50" max="3000" step="50"></label>
+      <label class="trail-only">Trail access fades over <output id="o-td"></output><input type="range" id="s-td" min="50" max="5000" step="50"></label>
+      <label class="trail-only">Trail counts as <output id="o-tf"></output><input type="range" id="s-tf" min="0" max="1" step="0.05"></label>
       <button class="btn" id="reset">Back to the values used in the run</button>
     </div>
     <div class="rt" id="rt-list" hidden>

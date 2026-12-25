@@ -133,6 +133,7 @@ dispersed run  (--county "NAME, ST" | --boundary FILE | --bbox W S E N)  --out N
 | `--min-patch M2` | 150 | Smallest flat patch to keep |
 | `terrain.roadside_min_patch_m2` (settings file or app) | 30 | Smaller patches are kept only within `terrain.roadside_distance_m` (30 m) of a road or trail, to catch turnouts and pullouts without listing every tent-sized bench on a hillside. 0 turns it off |
 | `terrain.roadside_slope_pct` (settings file) | 12 (1.5 x the slope limit) | Within `terrain.roadside_distance_m` of a road or trail, ground up to this slope still counts as flat, because campsites are often graded pads with sloped edges. Flatter ground still scores higher. 0 turns it off |
+| `--access-from auto\|route\|roads` | auto | What access is measured to. `auto`: your route when you search along one with `--route`, otherwise roads and trails. Use `roads` to score a route search by how easy spots are to reach by vehicle |
 | `--exclude FILE` | | Polygon file of ground to rule out (closure, private land); repeat for several |
 | `--wilderness` / `--no-wilderness` | include | Include designated wilderness (on foot only; marked, but scored like the rest) |
 | `--settings FILE` | | Read options from a settings file (below) |
@@ -188,7 +189,9 @@ all cores except two; lower `--workers` if you need the machine for other things
    dropped. What is left are connected flat patches of at least the minimum size and a few metres wide.
 3. **Terrain score** (0 to 100): how flat the ground is, and how big the patch is.
 4. **Access score** (0 to 100) for every 25 m cell: falls smoothly with distance to the nearest road (about 37 at 400 m)
-   or trail (counted at 60%). Poor access lowers a score but never removes a candidate.
+   or trail (counted at 60%). When you search along a route, access is instead the distance to that route (a backpacker
+   cares how far a site is from the trail, not from the nearest road); `--access-from roads` switches this off. Poor
+   access lowers a score but never removes a candidate.
 5. **Combined score:** 55% terrain and 45% access per cell. A patch's score is the area-weighted average of its cells;
    `score_best` is its best cell. Candidates are ranked on the combined score.
 

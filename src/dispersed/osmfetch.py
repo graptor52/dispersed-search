@@ -32,9 +32,15 @@ def _index(data: Path) -> list:
     p = data / "osm" / "geofabrik-index.json"
     if not p.exists() or time.time() - p.stat().st_mtime > 7 * 86400:
         p.parent.mkdir(parents=True, exist_ok=True)
-        r = requests.get(INDEX, timeout=60)
-        r.raise_for_status()
-        p.write_bytes(r.content)
+        try:
+            r = requests.get(INDEX, timeout=60)
+            r.raise_for_status()
+            p.write_bytes(r.content)
+        except requests.RequestException as e:
+            if not p.exists():
+                raise SystemExit("Could not reach download.geofabrik.de to find the OpenStreetMap extract for this area "
+                                 f"({type(e).__name__}). Check your internet connection and run the same command again.")
+            print("  (could not refresh the OpenStreetMap extract list; using the saved one)", flush=True)
     return json.loads(p.read_text())["features"]
 
 

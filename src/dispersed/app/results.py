@@ -13,7 +13,7 @@ from ..config import for_res
 
 # the sliders: request name -> settings name
 PARAMS = {"tw": "score.terrain", "rd": "access.road_decay_m", "td": "access.trail_decay_m", "tf": "access.trail_factor"}
-CAND_COLS = ["id", "area_m2", "mean_slope_pct", "elev_m", "dist_road_m", "dist_trail_m", "dist_water_m", "road_class", "road_status", "land_owner",
+CAND_COLS = ["id", "area_m2", "mean_slope_pct", "elev_m", "dist_road_m", "dist_trail_m", "dist_water_m", "nearest_road_m", "access_from", "road_class", "road_status", "land_owner",
              "score", "score_best", "acc_near_pct", "acc_far_pct", "max_dist_road_m", "terrain_score", "flat_score", "size_score", "access_score",
              "land_designation", "canopy_pct", "wild", "rank"]
 CELL_COLS = ["candidate_id", "cell_m2", "cell_slope_pct", "cell_dist_road_m", "cell_dist_trail_m", "cell_terrain", "cell_access", "cell_score", "wild"]
@@ -259,5 +259,6 @@ class Results:
         c = self.cand
         files = sorted(f.name for f in self.folder.glob(f"{self.name}*") if f.suffix in (".gpkg", ".kml", ".geojson", ".gpx", ".toml"))
         return {"name": self.name, "path": str(self.path), "folder": str(self.folder), "bounds": self.bounds, "n": len(c), "n_wild": int((c["wild"] == 1).sum()),
+                "access_from": str(self.cand["access_from"].iloc[0]) if "access_from" in self.cand and len(self.cand) else "roads",
                 "has_cells": self.has_cells, "base": self.base_params(), "files": files, "has_area": (self.folder / f"{self.name}.area.json").exists(),
                 "km2": float(c["area_m2"].sum() / 1e6), "best": clean(float(c["score"].max())) if len(c) else None}
