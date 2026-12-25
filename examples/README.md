@@ -56,7 +56,7 @@ Counties work too: `dispersed run --county "San Luis Obispo, CA" --estimate` (1,
 | `turnout_hunting.toml` and `turnouts_off_for_comparison.toml` | the same corridor with the roadside rule on and off; open both with Compare |
 | `strict_flatness.toml` | 5% instead of 8% slope on the small box |
 | `with_exclusions.toml` | a fire closure and a private parcel; nothing in the results should touch them |
-| `backpacking_trail.toml` | a trail in wilderness, trails count fully, flat ground weighs more than access |
+| `backpacking_trail.toml` | a trail in wilderness; access measured from the route, flat ground weighs more than access |
 | `wilderness_only_terrain.toml` | a whole wilderness (scored and ranked like any other land) |
 | `fast_10m_preview.toml` | 10 m elevation: small download, cannot see small flat spots |
 
@@ -95,6 +95,6 @@ Upper Lopez 35.30489, -120.56774; Sulphur Pots 35.29539, -120.55421; Queen Bee 3
 - **Wilderness on and off (it is scored like everything else, just marked):** run `mixed_machesna_wilderness_edge_6km` twice, with and without `--no-wilderness`.
 - **Exclusions:** `with_exclusions.toml`; zoom to the closure and confirm nothing is inside it.
 - **Sliders:** open any result and drag "Flat ground vs access", then check a few candidates in the List tab.
-- **Backpacking vs driving on the same ground:** run `trout_creek_trail` with and without `backpacking_trail.toml`'s access settings.
+- **Backpacking vs driving on the same ground:** run `backpacking_trail.toml` with and without `--access-from roads` and Compare. Here the trail is mapped, so the two agree on 18 of the top 20; they differ more for a cross-country route.
 - **Resolution:** `fast_10m_preview` against a 1 m run of the same area, and compare what is missing.
 - **Errors:** every `BAD_` file should end with a one-line message. If one gives a traceback, that is a bug.

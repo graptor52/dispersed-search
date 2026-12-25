@@ -82,3 +82,37 @@ def test_search_area_is_saved_beside_the_result(tmp_path):
     export.write_search_area(tmp_path / "r", box(0, 0, 1, 1), box(0, 0, .1, .1), gpd.GeoSeries([box(0, 0, 1, 1).exterior], crs=4326))
     kinds = [f["properties"]["kind"] for f in json.loads((tmp_path / "r.area.json").read_text())["features"]]
     assert kinds == ["area", "exclude", "route"]
+
+
+def test_access_measure_needs_a_route_and_defaults_to_the_route_when_there_is_one():
+    from dispersed import cli
+    base = {"access.measure": "auto", "area.route": None}
+    assert cli.access_route(base) is None                                   # an area search measures from roads
+    with pytest.raises(SystemExit, match="needs a route"):
+        cli.access_route({**base, "access.measure": "route"})
+    route = str(EX / "traces" / "tv_tower_road.gpx")
+    assert cli.access_route({**base, "area.route": route}) is not None       # auto: a route search measures from the route
+    assert cli.access_route({**base, "area.route": route, "access.measure": "roads"}) is None
+
+
+def test_descriptions_say_how_far_from_the_route():
+    from dispersed import export
+    r = {"rank": 1, "score": 70.0, "score_best": 75.0, "terrain_score": 60.0, "access_score": 80.0, "wild": 0, "area_m2": 500.0, "mean_slope_pct": 3.0,
+         "elev_m": 800.0, "dist_road_m": 120.0, "nearest_road_m": 3000.0, "road_class": "dirt road", "road_status": "Not on the MVUM", "access_from": "route",
+         "land_owner": "USFS", "land_designation": "", "canopy_pct": 10.0}
+    assert "120 m from your route; nearest road 3000 m" in export._desc(r)
+    assert "nearest road 120 m" in export._desc({**r, "access_from": "roads"})
+
+
+def test_a_failed_refresh_of_the_osm_extract_list_uses_the_saved_copy(tmp_path, monkeypatch):
+    import json, os, requests
+    from dispersed import osmfetch
+    def offline(*a, **k):
+        raise requests.ConnectionError("no network")
+    monkeypatch.setattr(osmfetch.requests, "get", offline)
+    with pytest.raises(SystemExit, match="Could not reach download.geofabrik.de"):
+        osmfetch._index(tmp_path)                                  # nothing saved: a plain message, not a traceback
+    p = tmp_path / "osm" / "geofabrik-index.json"
+    p.write_text(json.dumps({"features": [{"id": "x"}]}))
+    os.utime(p, (0, 0))                                            # a saved copy that is long out of date
+    assert osmfetch._index(tmp_path) == [{"id": "x"}]

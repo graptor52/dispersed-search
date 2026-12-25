@@ -157,3 +157,25 @@ def test_a_gently_steeper_pad_counts_as_flat_only_beside_a_road():
     off = process_block(for_res(1, roadside_slope_pct=0.0, **kw), ctx, dem, TF, (0, 100, 0, 100))[0]
     on = process_block(for_res(1, roadside_slope_pct=12.0, **kw), ctx, dem, TF, (0, 100, 0, 100))[0]
     assert len(off) == 0 and len(on) == 1 and on[0]["dist_road_m"] <= 30
+
+
+def shapely_point(p):
+    from shapely.geometry import Point
+    return Point(p["x"], p["y"])
+
+
+def test_access_can_be_measured_to_the_users_route_instead_of_roads():
+    """A backpacker's route replaces the road as the thing access is measured from; the road is still reported for information."""
+    dem = hillside_with_plateau()
+    road = LineString([(0, 5), (100, 5)])        # a road along one edge
+    route = LineString([(0, 95), (100, 95)])     # the user's route along the opposite edge
+    plain = make_ctx(box(0, 0, 100, 100), road=road)
+    routed = make_ctx(box(0, 0, 100, 100), road=road)
+    routed.route = gpd.GeoDataFrame(geometry=[route], crs=CRS)
+    routed.__post_init__()
+    cfg = for_res(1, crs=CRS, block_cells=100)
+    a = process_block(cfg, plain, dem, TF, (0, 100, 0, 100))[0][0]
+    b = process_block(cfg, routed, dem, TF, (0, 100, 0, 100))[0][0]
+    assert a["dist_road_m"] == pytest.approx(b["nearest_road_m"], abs=1.0)           # the road distance is still known
+    assert b["dist_road_m"] == pytest.approx(route.distance(shapely_point(b)), abs=1.0)  # but access is the route distance
+    assert b["dist_trail_m"] == float("inf")

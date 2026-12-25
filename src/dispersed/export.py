@@ -33,7 +33,9 @@ def _desc(r) -> str:
     if r["wild"] == 1:
         bits += ["Inside designated wilderness: on foot only"]
     bits += [f"{r['area_m2']:,.0f} m2 flat, mean slope {r['mean_slope_pct']:.1f}%, elevation {r['elev_m']:.0f} m"]
-    if r["dist_road_m"] == r["dist_road_m"]:
+    if r.get("access_from") == "route":
+        bits += [f"{r['dist_road_m']:.0f} m from your route" + (f"; nearest road {r['nearest_road_m']:.0f} m ({r['road_class']}); {r['road_status']}" if r.get("nearest_road_m") == r.get("nearest_road_m") else "")]
+    elif r["dist_road_m"] == r["dist_road_m"]:
         bits += [f"nearest road {r['dist_road_m']:.0f} m ({r['road_class']}); {r['road_status']}"]
     owner = r["land_owner"] + (f" {r['land_designation']}" if r["land_designation"] else "")
     bits += [f"Land: {owner}" + (f"; canopy {r['canopy_pct']:.0f}%" if r["canopy_pct"] == r["canopy_pct"] else "")]

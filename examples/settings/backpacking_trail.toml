@@ -1,13 +1,13 @@
-# Backpacking: sites along a trail, where roads barely matter. Trails count fully as access and access
-# counts for less than flat ground.
+# Backpacking: sites along a trail, where roads barely matter. Access is measured from your route (the default when you
+# search along one), flat ground counts for more than access, and you do not want to be far from the trail.
 #   dispersed run --settings settings/backpacking_trail.toml --out out/backpacking
 [area]
 route = "../traces/trout_creek_trail_garcia_wilderness.gpx"
 within = "1.5km"
 
 [access]
-trail_factor = 1.0          # a trail is as good as a road
-trail_decay_m = 400.0       # but you do not want to be far from it
+measure = "route"           # distance to the route, not to roads (this is what "auto" picks for a route)
+road_decay_m = 400.0        # access falls to 37% this far from the route
 
 [score]
 terrain = 0.8

@@ -48,6 +48,7 @@ function go(page) {
   for (const id of ["pts", "cand-case", "cand-fill", "cand-line", "cell-fill", "sel-case", "sel-fill", "sel-line", "short-line", "cmp-line", "ran-fill", "ran-line", "ran-route", "ran-excl"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", results);
   for (const id of ["area-line", "area-fill"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", setup);
   if (results === "none") closeDetail();
+  if (page === "rules") routeMode();
   if (page === "run") { recap(); estimate(); }
   if (page === "where") loadRecent();
   if (page === "export") exportExtras();
@@ -150,6 +151,16 @@ async function areaChanged(fit) {
 }
 const areaChangedSoon = debounce(() => areaChanged(false), 300);
 
+function useRoute(on) {  // access measured to the route: roads and trails drop out, so hide their settings
+  $$(".trail-only").forEach((e) => (e.hidden = on));
+  $("#l-rd").textContent = on ? "Route access fades over (m)" : "Road access fades over (m)";
+  $("#l-srd").textContent = on ? "Route access fades over" : "Road access fades over";
+}
+function routeMode() {
+  $("#access-from").hidden = st.kind !== "route";
+  useRoute(st.kind === "route" && $("#afrom").value === "route");
+}
+$("#afrom").addEventListener("change", routeMode);
 // ---- 2. rules -------------------------------------------------------------------------------------------------
 function tw() { const v = +$("#tw").value; $("#tw-v").textContent = `terrain ${Math.round(v * 100)} / access ${Math.round((1 - v) * 100)}`; }
 $("#tw").addEventListener("input", tw); tw();
@@ -157,6 +168,7 @@ function rules() {
   const s = { "terrain.max_slope_pct": +$("#slope").value, "score.terrain": +$("#tw").value, "score.access": +(1 - $("#tw").value).toFixed(3), "land.wilderness": $("#wild").checked,
     "land.exclude": st.excl.map((x) => x.path), "terrain.resolution_m": +$("#res").value, "access.road_decay_m": +$("#rd").value, "access.trail_decay_m": +$("#td").value, "access.trail_factor": +$("#tf").value,
     "output.formats": ["gpkg", ...$$(".fmt:checked").map((c) => c.value)] };
+  if (st.kind === "route") s["access.measure"] = $("#afrom").value;
   if ($("#minpatch").value) s["terrain.min_patch_m2"] = +$("#minpatch").value;
   if ($("#sidepatch").value !== "") s["terrain.roadside_min_patch_m2"] = +$("#sidepatch").value;
   if (!s["land.exclude"].length) delete s["land.exclude"];
@@ -234,6 +246,7 @@ async function openResult({ job, rid, info }) {
   const i = st.info; st.base = i.base;
   for (const [k, [id]] of Object.entries(SLIDERS)) { const el = $("#" + id); if (+el.max < i.base[k]) el.max = i.base[k] * 2; el.value = i.base[k]; }
   $("#rtabs [data-t=tune]").hidden = !i.has_cells;
+  useRoute(i.access_from === "route");
   $("#where-files").textContent = i.folder; $("#folder-out").textContent = i.folder;
   $("#summary").innerHTML = `<b>${fmt(i.n)}</b> candidates` + (i.n_wild ? ` (${fmt(i.n_wild)} in wilderness, on foot only)` : "") + `, ${i.km2 < 1 ? fmt(i.km2 * 100) + " ha" : i.km2.toFixed(1) + " km²"} of flat ground.` + (i.best != null ? ` Best score ${i.best.toFixed(0)}.` : "");
   $("#files").innerHTML = i.files.map(fileItem).join("");

@@ -36,6 +36,7 @@ def build_parser() -> argparse.ArgumentParser:
     rules.add_argument("--min-patch", type=float, help="smallest flat patch to keep, in square metres (default 150 at 1 m)")
     rules.add_argument("--exclude", action="append", metavar="FILE", help="polygon file of ground to rule out (repeatable)")
     rules.add_argument("--wilderness", action=argparse.BooleanOptionalAction, default=None, help="include designated wilderness (on foot only; scored like the rest; default: include)")
+    rules.add_argument("--access-from", choices=("auto", "route", "roads"), help="what access is measured to: your route (default when you search along one) or roads and trails")
     run = ap.add_argument_group("running")
     run.add_argument("--estimate", action="store_true", help="only report how much would be downloaded and how long it might take")
     run.add_argument("--workers", type=int, help="processes to use (default: your cores minus 2)")
@@ -50,7 +51,7 @@ def build_parser() -> argparse.ArgumentParser:
 # command-line option -> settings name
 FLAGS = {"county": "area.county", "boundary": "area.boundary", "bbox": "area.bbox", "route": "area.route", "within": "area.within",
          "out": "output.name", "top": "output.top", "cells": "output.cells", "max_slope": "terrain.max_slope_pct",
-         "min_patch": "terrain.min_patch_m2", "res": "terrain.resolution_m", "wilderness": "land.wilderness", "workers": "run.workers", "downloads": "run.downloads",
+         "min_patch": "terrain.min_patch_m2", "res": "terrain.resolution_m", "wilderness": "land.wilderness", "access_from": "access.measure", "workers": "run.workers", "downloads": "run.downloads",
          "osm_pbf": "run.osm_pbf", "data_dir": "run.data_dir", "dem_cache": "run.dem_cache"}
 AREA = ("area.county", "area.boundary", "area.bbox", "area.route")
 
@@ -151,6 +152,14 @@ def report_estimate(cfg, area, excl, data, have_pbf: bool):
     return i
 
 
+def access_route(v: dict):
+    """The route to measure access from (lon/lat lines), or None to measure it from roads and trails."""
+    mode = v.get("access.measure") or "auto"
+    if mode == "route" and not v["area.route"]:
+        raise SystemExit("access.measure = route needs a route: give --route (or use access.measure = roads).")
+    return region.route_lines(v["area.route"]) if v["area.route"] and mode in ("auto", "route") else None
+
+
 def execute(v: dict):
     """Run (or estimate) resolved settings. Used by `dispersed run`."""
     cfg, area, excl, formats = plan(v)
@@ -161,7 +170,7 @@ def execute(v: dict):
     from . import pipeline
     if not v["run.osm_pbf"]:
         cfg = dataclasses.replace(cfg, osm_pbf=osmfetch.ensure(area, data))
-    result = pipeline.run(cfg, boundary=area, viewer=False, exclude=excl)
+    result = pipeline.run(cfg, boundary=area, viewer=False, exclude=excl, route=access_route(v))
     out = Path(v["output.name"]).expanduser()
     files = export.write_all(out, result, formats, top=v["output.top"], cells=v["output.cells"])
     export.write_search_area(out, area, excl, region.route_lines(v["area.route"]) if v["area.route"] else None)

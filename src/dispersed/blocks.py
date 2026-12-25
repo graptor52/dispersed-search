@@ -31,6 +31,7 @@ class Context:
     rule_list: list
     mvum: gpd.GeoDataFrame = None
     developed: gpd.GeoDataFrame = None  # polygons (already buffered), working CRS
+    route: gpd.GeoDataFrame = None  # the user's route, working CRS: when given, access is the distance to it instead of to roads
 
     def __post_init__(self):
         veh = self.roads[self.roads.code.isin([access.PAVED, access.DIRT])]
@@ -40,6 +41,8 @@ class Context:
         self.t_veh = shapely.STRtree(list(veh.geometry)) if len(veh) else None
         self.t_trl = shapely.STRtree(list(trl.geometry)) if len(trl) else None
         self.t_wat = shapely.STRtree(wat) if wat else None
+        self.by_route = self.route is not None and len(self.route) > 0
+        self.t_route = shapely.STRtree(list(self.route.geometry)) if self.by_route else None
         if self.mvum is None:
             self.mvum = gpd.GeoDataFrame({"kind": [], "route": [], "label": []}, geometry=[], crs=self.roads.crs)
         if self.developed is None:
@@ -147,6 +150,9 @@ def process_block(cfg, ctx: Context, dem, tf, core):
     d_trl, _ = nearest(ctx.t_trl, pts)
     d_wat, _ = nearest(ctx.t_wat, pts)
     d_mv, mi = nearest(ctx.t_mvum, pts)
+    d_real = d_veh  # the nearest drivable road, whatever access is measured to (shown for information)
+    if ctx.by_route:  # access is the way in along the route: the route stands in for the road, trails drop out
+        d_veh, d_trl = nearest(ctx.t_route, pts)[0], np.full(len(pts), np.inf)
 
     polys = {}
     for geom, v in shapes(labels.astype("int32"), mask=keep, transform=tf, connectivity=8):
@@ -158,8 +164,8 @@ def process_block(cfg, ctx: Context, dem, tf, core):
         out.append({
             "area_m2": float(area[k]), "mean_slope_pct": float(mean_slope[k]), "elev_m": float(mean_elev[k]),
             "owner": "USFS" if owner_code[k] == 1 else "BLM",
-            "dist_road_m": float(d_veh[m]), "dist_trail_m": float(d_trl[m]), "dist_water_m": float(d_wat[m]),
-            "road_class": access.CLASS_NAME[int(ctx.veh_codes[vi[m]])] if np.isfinite(d_veh[m]) else "none",
+            "dist_road_m": float(d_veh[m]), "dist_trail_m": float(d_trl[m]), "dist_water_m": float(d_wat[m]), "nearest_road_m": float(d_real[m]),
+            "road_class": access.CLASS_NAME[int(ctx.veh_codes[vi[m]])] if np.isfinite(d_real[m]) else "none",
             "road_status": access.mvum_status(
                 "USFS" if owner_code[k] == 1 else "BLM", d_mv[m],
                 ctx.mvum.iloc[mi[m]] if np.isfinite(d_mv[m]) else None),
@@ -178,8 +184,11 @@ def process_block(cfg, ctx: Context, dem, tf, core):
         parts.setdefault(int(v), []).append(shape(geom))
     cell_polys = np.array([shapely.unary_union(parts[i + 1]).simplify(cfg.cell_m * 0.75, preserve_topology=True)
                            for i in range(len(uk))], dtype=object)
-    c_road, _ = nearest(ctx.t_veh, cell_polys)
-    c_trail, _ = nearest(ctx.t_trl, cell_polys)
+    if ctx.by_route:
+        c_road, c_trail = nearest(ctx.t_route, cell_polys)[0], np.full(len(cell_polys), np.inf)
+    else:
+        c_road, _ = nearest(ctx.t_veh, cell_polys)
+        c_trail, _ = nearest(ctx.t_trl, cell_polys)
     c_area = np.bincount(inv, minlength=len(uk)) * cfg.cell_m ** 2
     c_slope = ndimage.mean(slope, sub, np.arange(1, len(uk) + 1))
     kmap = {int(l): k for k, l in enumerate(own)}

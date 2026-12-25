@@ -112,7 +112,7 @@ def estimate(cfg: Config, boundary=None, exclude=None) -> dict:
     return {"legal_km2": km2, "tiles": tiles_n, "tile_km": cfg.block_cells * cfg.cell_m / 1000, "download_mb": tiles_n * per_tile_mb}
 
 
-def run(cfg: Config, boundary=None, viewer: bool = True, exclude=None) -> dict:
+def run(cfg: Config, boundary=None, viewer: bool = True, exclude=None, route=None) -> dict:
     """Analyse cfg.bbox (cut to `boundary`, a lon/lat shapely polygon, when given).
     viewer=True also writes the web viewer's files (tiles, overlays) to cfg.out_dir; the `run` command passes False."""
     t0 = time.time()
@@ -143,7 +143,8 @@ def run(cfg: Config, boundary=None, viewer: bool = True, exclude=None) -> dict:
     src = terrain.make_source(cfg, grid, wanted)  # in the parent: downloads tiles / looks up the 1 m products once, before the workers start
     order = sorted(wanted, key=lambda t: (t[1], t[0]))
     ctx_args = (legal_utm, roads.to_crs(cfg.crs), lakes.to_crs(cfg.crs), streams.to_crs(cfg.crs), rule_list,
-                mvum.to_crs(cfg.crs), developed.to_mask_polygons(dev.to_crs(cfg.crs), cfg.developed_buffer_m))
+                mvum.to_crs(cfg.crs), developed.to_mask_polygons(dev.to_crs(cfg.crs), cfg.developed_buffer_m),
+                gpd.GeoDataFrame(geometry=route.to_crs(cfg.crs).reset_index(drop=True), crs=cfg.crs) if route is not None else None)
     rows, cell_rows, applied = [], [], set()
     ts = time.time()
     # Tiles are independent (a tile owns the patches whose top-left cell is inside it), so they run in parallel;
@@ -210,6 +211,7 @@ def run(cfg: Config, boundary=None, viewer: bool = True, exclude=None) -> dict:
         "id": np.arange(1, n + 1), "area_m2": np.round(area), "mean_slope_pct": np.round(mean_slope, 1),
         "elev_m": np.round([r["elev_m"] for r in rows]), "dist_road_m": finite(d_r),
         "dist_trail_m": finite(d_t), "dist_water_m": finite(d_w),
+        "nearest_road_m": finite(np.array([r["nearest_road_m"] for r in rows])), "access_from": "route" if route is not None else "roads",
         "road_class": [r["road_class"] for r in rows], "road_status": [r["road_status"] for r in rows],
         "land_owner": [r["owner"] for r in rows],
         "score": np.round(typical, 1), "score_best": np.round(best, 1),
