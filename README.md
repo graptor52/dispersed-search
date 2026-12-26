@@ -128,6 +128,7 @@ dispersed run  (--county "NAME, ST" | --boundary FILE | --bbox W S E N)  --out N
 | `--out NAME` | required | Output path without an extension, e.g. `~/maps/slo` |
 | `--formats` | `gpkg,kml,geojson,gpx` | Which files to write |
 | `--top N` | 300 | Candidates per group in the KML, GeoJSON and GPX |
+| `--units imperial\|metric` | imperial | Units in the descriptions inside the KML, GeoJSON and GPX (feet and square feet, or metres). The GeoPackage and CSV always hold metres |
 | `--no-cells` | off | Leave the cell layer out of the GeoPackage (much smaller) |
 | `--max-slope PCT` | 8 | Steepest ground that counts as flat |
 | `--min-patch M2` | 150 | Smallest flat patch to keep |

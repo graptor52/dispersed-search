@@ -60,7 +60,8 @@ footer{font-size:.8rem;color:var(--muted);margin-top:auto;padding-top:8px}
 .recap{margin:0;padding-left:18px;font-size:.9rem}
 .files{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
 .files li{border:1.5px solid var(--line);padding:8px 10px;background:var(--bg)}.files a{color:var(--green);font-weight:600}.files small{display:block;color:var(--muted)}
-#mute{position:absolute;left:10px;top:10px;background:var(--surface);border:1.5px solid var(--line2);padding:6px 10px;font-size:.85rem;border-radius:2px;display:flex;gap:6px;align-items:center;cursor:pointer}
+#basemap{position:absolute;left:10px;top:10px;background:var(--surface);border:1.5px solid var(--line2);padding:6px 10px;font-size:.85rem;border-radius:2px;display:flex;gap:12px;align-items:center}
+#basemap label{flex-direction:row;gap:6px;align-items:center;cursor:pointer;font-size:.85rem}
 .drawing #map canvas{cursor:crosshair}
 [hidden]{display:none!important}
 
@@ -68,7 +69,7 @@ h3{margin:0;font-size:.8rem;letter-spacing:.1em;text-transform:uppercase;color:v
 .rt{display:flex;flex-direction:column;gap:10px}.rt[hidden]{display:none}
 .inline.wrap{flex-wrap:wrap;justify-content:space-between}
 .tbl{max-height:46vh;overflow:auto;border:1.5px solid var(--line)}
-table{border-collapse:collapse;width:100%;font-size:.85rem}th,td{padding:5px 6px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:.85rem}th,td{padding:5px 4px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
 th{position:sticky;top:0;background:var(--surface);cursor:pointer;color:var(--muted)}th[data-k].on{color:var(--green)}
 tbody tr{cursor:pointer}tbody tr:hover{background:var(--bg)}td:first-child,th:first-child{text-align:center;width:28px}
 .star{border:0;background:none;cursor:pointer;font-size:1.1rem;color:var(--muted);padding:0;min-width:32px;min-height:32px}.star.on{color:var(--poppy)}
@@ -91,3 +92,5 @@ tbody tr:focus-visible{outline:2px solid var(--poppy);outline-offset:-2px}
 .typed summary{min-height:32px}
 .legend b{font-weight:600}.score-help p{margin:0}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+
+.units{flex-direction:row;align-items:center;gap:8px;margin-top:8px;font-size:.85rem;color:var(--muted)}.units select{width:auto;min-height:32px;padding:3px 6px}

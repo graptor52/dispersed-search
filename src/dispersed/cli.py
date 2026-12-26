@@ -36,6 +36,7 @@ def build_parser() -> argparse.ArgumentParser:
     rules.add_argument("--min-patch", type=float, help="smallest flat patch to keep, in square metres (default 150 at 1 m)")
     rules.add_argument("--exclude", action="append", metavar="FILE", help="polygon file of ground to rule out (repeatable)")
     rules.add_argument("--wilderness", action=argparse.BooleanOptionalAction, default=None, help="include designated wilderness (on foot only; scored like the rest; default: include)")
+    rules.add_argument("--units", choices=("imperial", "metric"), help="units in the KML, GeoJSON and GPX text (default imperial)")
     rules.add_argument("--access-from", choices=("auto", "route", "roads"), help="what access is measured to: your route (default when you search along one) or roads and trails")
     run = ap.add_argument_group("running")
     run.add_argument("--estimate", action="store_true", help="only report how much would be downloaded and how long it might take")
@@ -51,7 +52,7 @@ def build_parser() -> argparse.ArgumentParser:
 # command-line option -> settings name
 FLAGS = {"county": "area.county", "boundary": "area.boundary", "bbox": "area.bbox", "route": "area.route", "within": "area.within",
          "out": "output.name", "top": "output.top", "cells": "output.cells", "max_slope": "terrain.max_slope_pct",
-         "min_patch": "terrain.min_patch_m2", "res": "terrain.resolution_m", "wilderness": "land.wilderness", "access_from": "access.measure", "workers": "run.workers", "downloads": "run.downloads",
+         "min_patch": "terrain.min_patch_m2", "res": "terrain.resolution_m", "wilderness": "land.wilderness", "access_from": "access.measure", "units": "output.units", "workers": "run.workers", "downloads": "run.downloads",
          "osm_pbf": "run.osm_pbf", "data_dir": "run.data_dir", "dem_cache": "run.dem_cache"}
 AREA = ("area.county", "area.boundary", "area.bbox", "area.route")
 
@@ -172,7 +173,7 @@ def execute(v: dict):
         cfg = dataclasses.replace(cfg, osm_pbf=osmfetch.ensure(area, data))
     result = pipeline.run(cfg, boundary=area, viewer=False, exclude=excl, route=access_route(v))
     out = Path(v["output.name"]).expanduser()
-    files = export.write_all(out, result, formats, top=v["output.top"], cells=v["output.cells"])
+    files = export.write_all(out, result, formats, top=v["output.top"], cells=v["output.cells"], units=v["output.units"])
     export.write_search_area(out, area, excl, region.route_lines(v["area.route"]) if v["area.route"] else None)
     sp = result["spots"]
     print(f"\n{len(sp)} candidate patches ({int((sp['wild'] == 1).sum())} in wilderness). Best ones:")

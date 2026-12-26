@@ -144,7 +144,7 @@ class Results:
         g["candidate_id"] = self.cells["candidate_id"].to_numpy()[pos]
         return _geojson(g, ["cell_score", "cell_terrain", "cell_access", "wild", "candidate_id"])
 
-    def candidate(self, cid: int, p: dict) -> dict:
+    def candidate(self, cid: int, p: dict, units: str = "imperial") -> dict:
         q, s = self.scores(p)
         i = int(np.flatnonzero(self.cand["id"].to_numpy() == cid)[0])
         row = self.cand.iloc[i].drop(labels="geometry").to_dict()
@@ -152,9 +152,9 @@ class Results:
                    access_score=float(s["access_score"][i]), rank=int(s["rank"][i]))
         row = {k: (v.item() if hasattr(v, "item") else v) for k, v in row.items()}
         c = self.cand.geometry.iloc[i].representative_point()
-        return {"props": clean(row), "name": export._name(row), "description": export._desc(row), "lat": c.y, "lng": c.x}
+        return {"props": clean(row), "name": export._name(row), "description": export._desc(row, units), "lat": c.y, "lng": c.x}
 
-    def tuned_files(self, p: dict, formats, top: int) -> list:
+    def tuned_files(self, p: dict, formats, top: int, units: str = "imperial") -> list:
         """Write the planning-tool files again with the slider scores (never touching the originals)."""
         q, s = self.scores(p)
         cand = self.cand.copy()
@@ -165,7 +165,7 @@ class Results:
         cells = None
         out = self.folder / f"{self.name}_tuned"
         res = {"patches": cand, "spots": spots, "cells": cells}
-        return export.write_all(out, res, formats=[f for f in formats if f != "gpkg"], top=top, cells=False)
+        return export.write_all(out, res, formats=[f for f in formats if f != "gpkg"], top=top, cells=False, units=units)
 
     # -- shortlist: the candidates you starred, saved beside the results ----------------------------------------------------
     @property
@@ -189,7 +189,7 @@ class Results:
         self.shortlist_file.write_text(json.dumps({"items": clean_items}, indent=1))
         return clean_items
 
-    def shortlist_files(self, p: dict, formats) -> list:
+    def shortlist_files(self, p: dict, formats, units: str = "imperial") -> list:
         items = self.shortlist()
         if not items:
             raise SystemExit("Star at least one candidate first.")
@@ -199,7 +199,7 @@ class Results:
             cand[col] = s[col]
         spots = cand.copy()
         spots["geometry"] = cand.geometry.representative_point()
-        return export.write_shortlist(self.folder / f"{self.name}_shortlist", cand, spots, items, [f for f in formats if f in ("kml", "geojson", "gpx")])
+        return export.write_shortlist(self.folder / f"{self.name}_shortlist", cand, spots, items, [f for f in formats if f in ("kml", "geojson", "gpx")], units)
 
     # -- the sortable list ---------------------------------------------------------------------------------------------
     SORTS = ("rank", "score", "score_best", "terrain_score", "access_score", "area_m2", "dist_road_m", "elev_m", "mean_slope_pct", "canopy_pct", "id")
