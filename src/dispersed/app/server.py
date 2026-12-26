@@ -214,15 +214,14 @@ def make_handler(app: App):
                     if method == "POST":
                         return self._json({"items": r.set_shortlist(self.jbody().get("items", []))})
                     return self._json({"items": r.shortlist()})
-                if method == "POST" and what == "shortlistfiles":
-                    b = self.jbody()
-                    files = r.shortlist_files(b.get("params", {}), b.get("formats") or ["kml", "geojson", "gpx"], b.get("units") or "imperial")
-                    return self._json({"files": [f.name for f in files], "folder": str(r.folder)})
                 if method == "GET" and what == "table":
                     return self._json(r.table(q, q.get("sort", "rank"), q.get("dir") == "desc", q.get("scope", "all"), min(int(q.get("limit", 300)), 5000)))
-                if method == "GET" and what == "csv":
-                    return self._send(200, r.csv(q, q.get("scope", "all")), "text/csv; charset=utf-8",
-                                      {"Content-Disposition": f'attachment; filename="{r.name}.candidates.csv"'})
+                if method == "GET" and what in ("download", "sizes"):
+                    pick = dict(which=q.get("set", "all"), top=int(q.get("top", 0)), units=q.get("units") or "imperial")
+                    if what == "sizes":  # building them here also makes the click that follows immediate
+                        return self._json({f: len(r.download(f, q, **pick)[1]) for f in (q.get("formats") or "kml,gpx,csv,gpkg").split(",")})
+                    name, data = r.download(arg, q, **pick)
+                    return self._send(200, data, "application/octet-stream", {"Content-Disposition": f'attachment; filename="{name}"'})
                 if method == "GET" and what == "compare":
                     other = app.results.get(q.get("other", ""))
                     if not other:
@@ -237,18 +236,9 @@ def make_handler(app: App):
                     return self._send(200, json.dumps(r.cells_geojson(bbox, q), separators=(",", ":")).encode())
                 if method == "GET" and what == "candidate":
                     return self._json(r.candidate(int(arg), q, q.get("units") or "imperial"))
-                if method == "POST" and what == "export":
-                    b = self.jbody()
-                    files = r.tuned_files(b.get("params", {}), b.get("formats") or ["kml", "geojson", "gpx"], int(b.get("top", 300)), b.get("units") or "imperial")
-                    return self._json({"files": [f.name for f in files], "folder": str(r.folder)})
                 if method == "GET" and what == "settings":
                     return self._send(200, r.tuned_settings(q).encode(), "text/plain; charset=utf-8",
                                       {"Content-Disposition": f'attachment; filename="{r.name}.tuned.settings.toml"'})
-                if method == "GET" and what == "file":
-                    f = (r.folder / Path(arg).name)
-                    if not f.is_file():
-                        raise ApiError("No such file.", 404)
-                    return self._send(200, f.read_bytes(), "application/octet-stream", {"Content-Disposition": f'attachment; filename="{f.name}"'})
             raise ApiError("Not found.", 404)
 
     return H

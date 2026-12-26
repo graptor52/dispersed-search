@@ -94,14 +94,33 @@ def test_results_api_scores_move_with_the_sliders(served):
     assert get(base, app, "/api/results/nope/info")[0] == 404
 
 
-def test_tuned_export_leaves_originals_alone(served, tmp_path):
+def test_downloads_carry_the_scores_on_screen_and_write_nothing(served, tmp_path):
     base, app = served
-    before = (tmp_path / "t.gpkg").read_bytes()
-    req = urllib.request.Request(base + "/api/results/r1/export", data=json.dumps({"params": {"tw": 0.9}, "formats": ["kml", "gpx"], "top": 5}).encode(),
-                                 headers={"X-Token": app.token, "Content-Type": "application/json"})
-    out = json.loads(urllib.request.urlopen(req).read())
-    assert set(out["files"]) == {"t_tuned.kml", "t_tuned.gpx"} and (tmp_path / "t_tuned.kml").exists()
-    assert (tmp_path / "t.gpkg").read_bytes() == before
+    before = {f.name: f.read_bytes() for f in tmp_path.iterdir()}
+    t = json.loads(get(base, app, "/api/results/r1/table?tw=0.9")[1])["rows"]
+    csv_ = get(base, app, "/api/results/r1/download/csv?tw=0.9&top=5")[1].decode().splitlines()
+    assert csv_[0].startswith("rank,id,wild,score") and len(csv_) == 6
+    assert [int(r.split(",")[1]) for r in csv_[1:]] == [r["id"] for r in t[:5]]
+    kml = get(base, app, "/api/results/r1/download/kml?tw=0.9")[1].decode()
+    assert kml.count("<Placemark>") == 24 and f"#1 score {t[0]['score']:.0f}" in kml  # every spot: a shape and a waypoint each
+    (tmp_path / "dl").mkdir()
+    (tmp_path / "dl" / "x.gpkg").write_bytes(get(base, app, "/api/results/r1/download/gpkg?tw=0.9&top=5")[1])
+    new = Results(tmp_path / "dl" / "x.gpkg")
+    want = app.results["r1"].scores({"tw": 0.9})[1]
+    assert dict(zip(new.cand["id"], new.cand["score"])) == {r["id"]: r["score"] for r in t[:5]}
+    assert len(new.cells) == 10 and set(new.cells["cell_score"]) <= set(want["cell_score"])
+    sizes = json.loads(get(base, app, "/api/results/r1/sizes?tw=0.9&top=5&formats=csv,gpx")[1])
+    assert sizes["csv"] == len(get(base, app, "/api/results/r1/download/csv?tw=0.9&top=5")[1]) and sizes["gpx"] > 0
+    assert get(base, app, "/api/results/r1/download/exe")[0] == 400
+    assert {f.name: f.read_bytes() for f in tmp_path.iterdir() if f.is_file()} == before
+
+
+def test_a_result_without_cells_still_opens_and_downloads(tmp_path):
+    r = _result(12)
+    export.write_gpkg(tmp_path / "n.gpkg", r["patches"], r["spots"], None)
+    res = Results(tmp_path / "n.gpkg")
+    assert len(res.score_arrays({"tw": 0.9})["score"]) == 12
+    assert res.download("gpx", {})[0] == "n.gpx" and res.download("gpkg", {})[1][:6] == b"SQLite"
 
 
 def test_sniff_tells_a_trail_from_an_area(tmp_path):
@@ -135,15 +154,17 @@ def test_shortlist_is_saved_beside_the_results_and_exported_with_labels(served, 
     assert [i["id"] for i in saved] == [3, 5]  # unknown ids and duplicates dropped, order kept
     assert (tmp_path / "t.shortlist.json").exists()
     assert [i["id"] for i in json.loads(get(base, app, "/api/results/r1/shortlist")[1])["items"]] == [3, 5]
-    out = post(base, app, "/api/results/r1/shortlistfiles", {"params": {"tw": 0.9}, "formats": ["kml", "gpx", "geojson"]})
-    assert set(out["files"]) == {"t_shortlist.kml", "t_shortlist.gpx", "t_shortlist.geojson"}
-    kml = (tmp_path / "t_shortlist.kml").read_text()
+    dl = lambda f: get(base, app, f"/api/results/r1/download/{f}?set=short&tw=0.9")[1].decode()
+    kml = dl("kml")
     assert "Camp 1 (" in kml and "near the creek" in kml and kml.count("<Placemark>") == 4  # two polygons + two waypoints
-    gj = json.loads((tmp_path / "t_shortlist.geojson").read_text())
+    gj = json.loads(dl("geojson"))
     assert len(gj["features"]) == 4
+    assert dl("csv").splitlines()[1].startswith("Camp 1,near the creek,")
+    post(base, app, "/api/results/r1/shortlist", {"items": []})
+    assert get(base, app, "/api/results/r1/download/kml?set=short")[0] == 400
 
 
-def test_table_sorts_filters_and_exports_csv(served):
+def test_table_sorts_and_filters(served):
     base, app = served
     t = json.loads(get(base, app, "/api/results/r1/table?sort=area_m2&dir=desc&scope=outside&limit=4")[1])
     assert t["total"] == 9 and len(t["rows"]) == 4
@@ -152,8 +173,6 @@ def test_table_sorts_filters_and_exports_csv(served):
     w = json.loads(get(base, app, "/api/results/r1/table?scope=wild")[1])
     assert w["total"] == 3
     assert json.loads(get(base, app, "/api/results/r1/table?sort=evil;drop")[1])["total"] == 12  # unknown sort keys fall back, never reach pandas
-    csv_ = get(base, app, "/api/results/r1/csv")[1].decode().splitlines()
-    assert csv_[0].startswith("rank,id,wild,score") and len(csv_) == 13
 
 
 def test_compare_counts_candidates_that_overlap(served, tmp_path):

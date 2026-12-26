@@ -48,9 +48,9 @@ const EMPTY = { type: "FeatureCollection", features: [] };
 
 // ---- state ----------------------------------------------------------------------------------------------------
 const st = { kind: null, path: null, bbox: null, excl: [], area: null, est: null, estSeq: 0, job: null, rid: null, info: null, scores: null, base: null, cellSeq: 0, short: [], page: "where", drawing: false };
-const PAGES = ["where", "rules", "run", "working", "review", "export"];
-const STEP_OF = { where: "where", rules: "rules", run: "run", working: "run", review: "review", export: "export" };
-const ORDER = ["where", "rules", "run", "review", "export"];
+const PAGES = ["where", "rules", "run", "working", "review"];
+const STEP_OF = { where: "where", rules: "rules", run: "run", working: "run", review: "review" };
+const ORDER = ["where", "rules", "run", "review"];
 
 function go(page) {
   if (st.drawing) cancelDrawing();
@@ -62,17 +62,16 @@ function go(page) {
   nav.hidden = page === "working";
   back.hidden = ["where", "working"].includes(page);
   back.textContent = page === "review" ? "Change rules" : "Back";
-  next.hidden = ["run", "export", "working"].includes(page);
-  next.textContent = page === "review" ? "Get the files" : "Continue";
+  next.hidden = ["run", "working"].includes(page);
+  next.textContent = page === "review" ? "Save spots" : "Continue";
   syncNext();
-  const results = ["review", "export"].includes(page) ? "visible" : "none", setup = results === "visible" ? "none" : "visible";
+  const results = page === "review" ? "visible" : "none", setup = results === "visible" ? "none" : "visible";
   for (const id of ["pts", "cand-case", "cand-fill", "cand-line", "cell-fill", "sel-case", "sel-fill", "sel-line", "short-line", "cmp-line", "ran-fill", "ran-line", "ran-route", "ran-excl"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", results);
   for (const id of ["area-line", "area-fill"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", setup);
   if (results === "none") closeDetail();
   if (page === "rules") routeMode();
-  if (page === "run") { recap(); estimate(); }
+  if (page === "run") { suggestName(); recap(); estimate(); }
   if (page === "where") loadRecent();
-  if (page === "export") exportExtras();
   $("#panel").scrollTop = 0;
   if (st.started) { const h2 = $("#p-" + page + " h2"); if (h2) h2.focus({ preventScroll: true }); }
 }
@@ -82,9 +81,9 @@ function syncNext() {
   $("#need").hidden = !(off && $("#area-info").hidden);
 }
 $("#back").addEventListener("click", () => (st.page === "review" ? changeRules() : go(page_back())));
-$("#next").addEventListener("click", () => go(page_next()));
-const page_next = () => ({ where: "rules", rules: "run", review: "export" })[st.page];
-const page_back = () => ({ rules: "where", run: "rules", export: "review" })[st.page];
+$("#next").addEventListener("click", () => (st.page === "review" ? openSave() : go(page_next())));
+const page_next = () => ({ where: "rules", rules: "run" })[st.page];
+const page_back = () => ({ rules: "where", run: "rules" })[st.page];
 
 // ---- 1. where -------------------------------------------------------------------------------------------------
 function spec() {
@@ -112,7 +111,7 @@ $("#f-area").addEventListener("change", async (e) => {
   const f = e.target.files[0]; if (!f) return;
   try {
     notice(""); const j = await upload(f, true);
-    st.path = j.path; chosen(j.kind);
+    st.path = j.path; st.fileName = f.name; chosen(j.kind);
     $("#n-area").innerHTML = `<b>${f.name}</b><small>${j.kind === "route" ? "A trail or route: searching along it." : "An area: searching inside it."} Click to choose a different file.</small>`;
     areaChanged(true);
   } catch (err) { notice(err.message); }
@@ -216,7 +215,7 @@ $("#tw").addEventListener("input", tw); tw();
 function rules() {
   const s = { "terrain.max_slope_pct": +$("#slope").value, "score.terrain": +$("#tw").value, "score.access": +(1 - $("#tw").value).toFixed(3), "land.wilderness": $("#wild").checked,
     "land.exclude": st.excl.map((x) => x.path), "terrain.resolution_m": +$("#res").value, "access.road_decay_m": +$("#rd").dataset.m, "access.trail_decay_m": +$("#td").dataset.m, "access.trail_factor": +$("#tf").value,
-    "output.formats": ["gpkg", ...$$(".fmt:checked").map((c) => c.value)] };
+    "output.formats": ["gpkg"] };  // the app keeps this one; everything else is made when you save
   if (st.kind === "route") s["access.measure"] = $("#afrom").value;
   if ($("#minpatch").dataset.m !== "") s["terrain.min_patch_m2"] = +$("#minpatch").dataset.m;
   if ($("#sidepatch").dataset.m !== "") s["terrain.roadside_min_patch_m2"] = +$("#sidepatch").dataset.m;
@@ -252,7 +251,13 @@ async function estimate() {
     bx.innerHTML = h; $("#run").disabled = e.download_mb / 1000 > e.free_gb;
   } catch (err) { if (seq === st.estSeq) { bx.className = "est err"; bx.textContent = err.message; } }
 }
-$("#name").addEventListener("input", () => { if (!$("#folder").dataset.touched) $("#folder").placeholder = "~/dispersed/" + ($("#name").value || "camping"); });
+function suggestName() {
+  if ($("#name").dataset.touched) return;
+  const from = st.kind === "county" ? $("#county").value : st.kind === "bbox" ? "" : st.fileName || "";
+  $("#name").value = from.replace(/\.[a-z]+$/i, "").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "camping";
+  if (!$("#folder").dataset.touched) $("#folder").placeholder = "~/dispersed/" + $("#name").value;
+}
+$("#name").addEventListener("input", () => { $("#name").dataset.touched = "1"; if (!$("#folder").dataset.touched) $("#folder").placeholder = "~/dispersed/" + ($("#name").value || "camping"); });
 $("#folder").addEventListener("input", () => ($("#folder").dataset.touched = "1"));
 $("#run").addEventListener("click", async () => {
   notice("");
@@ -307,10 +312,7 @@ async function openResult({ job, rid, info }) {
   for (const [k, [id]] of Object.entries(SLIDERS)) { const el = $("#" + id); if (+el.max < i.base[k]) el.max = i.base[k] * 2; el.value = i.base[k]; }
   $("#rtabs [data-t=tune]").hidden = !i.has_cells;
   useRoute(i.access_from === "route");
-  $("#where-files").textContent = i.folder; $("#folder-out").textContent = i.folder;
   summary();
-  $("#files").innerHTML = i.files.map(fileItem).join("");
-  $("#exported").hidden = true;
   await ready; go("review");
   await loadCandidates();
   await loadShort(); clearCompare(); showTab("tune"); closeDetail(); await loadRan();
@@ -355,7 +357,7 @@ function closeDetail() {
   st.back = null;
 }
 $("#detail-x").addEventListener("click", closeDetail);
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") (st.drawing ? cancelDrawing() : closeDetail()); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#save").open) (st.drawing ? cancelDrawing() : closeDetail()); });
 // where the search was: the area (dashed), the route you gave, and anything you ruled out
 async function loadRan() {
   for (const l of ["ran-fill", "ran-line", "ran-route", "ran-excl"]) if (map.getLayer(l)) map.removeLayer(l);
@@ -433,34 +435,76 @@ async function showCandidate(id, focus) {
   } catch (err) { notice(err.message); }
 }
 map.on("click", (e) => {
-  if (!st.rid || !["review", "export"].includes(st.page) || st.drawing) return;
+  if (!st.rid || st.page !== "review" || st.drawing) return;
   const q = (l) => map.queryRenderedFeatures(e.point, { layers: [l] })[0];
   const f = q("pts") || q("cand-fill") || q("cell-fill");
   if (f) showCandidate(f.properties.id ?? f.properties.candidate_id, false);
 });
-map.on("mousemove", (e) => { if (["review", "export"].includes(st.page)) map.getCanvas().style.cursor = map.queryRenderedFeatures(e.point, { layers: ["cand-fill", "pts"] }).length ? "pointer" : ""; });
+map.on("mousemove", (e) => { if (st.page === "review") map.getCanvas().style.cursor = map.queryRenderedFeatures(e.point, { layers: ["cand-fill", "pts"] }).length ? "pointer" : ""; });
 
-// take it away
-const WHAT = { gpkg: "For QGIS and ArcGIS. All layers, already styled.", kml: "For CalTopo, Google Earth and Gaia. Folders by score.", geojson: "For CalTopo and web maps.", gpx: "For phones and GPS units. One waypoint per spot.", toml: "Your settings, to repeat or adjust this search." };
-function fileItem(f) {
-  const ext = f.split(".").pop(), tuned = /_tuned\./.test(f) ? " (with your slider scores)" : "";
-  return `<li><a href="${withT(`/api/results/${st.rid}/file/${encodeURIComponent(f)}`)}" download>${f}</a><small>${(WHAT[ext] || "") + tuned}</small></li>`;
+// ---- save spots: always the spots and scores on screen ------------------------------------------------------------------
+const APPS = [["CalTopo", "kml"], ["Google Earth", "kml"], ["Gaia or phone", "gpx"], ["QGIS", "gpkg"], ["Spreadsheet", "csv"]];
+const MANY = 1000;  // more than this is slow in CalTopo and on phones, so the best ones are offered first
+const save = { set: null, seq: 0 };
+function saveSets() {
+  const n = st.info.n, short = ["short", `Shortlist ${st.short.length}`, !st.short.length];
+  return n > MANY ? [["top", `Top ${fmt(MANY)}`], ["all", `All ${fmt(n)}`], short] : [["all", `All ${fmt(n)}`], short];
 }
-$("#export").addEventListener("click", async () => {
+const saveQuery = () => ({ ...params(), units, set: save.set === "short" ? "short" : "all", top: save.set === "top" ? MANY : 0 });
+async function openSave() {
+  if (!st.info.n) return notice("There are no spots to save.");
+  const sets = saveSets();
+  if (!sets.some(([k, , off]) => k === save.set && !off)) save.set = sets[0][0];
+  $("#save").showModal(); renderSave();
+}
+function renderSave() {
+  const box = $("#save-set"); box.innerHTML = "";
+  for (const [k, text, off] of saveSets()) {
+    const l = document.createElement("label"), i = document.createElement("input"), s = document.createElement("span");
+    i.type = "radio"; i.name = "save-set"; i.checked = k === save.set; i.disabled = !!off; s.textContent = text;
+    i.addEventListener("change", () => { save.set = k; saveRows(); }); l.append(i, s); box.append(l);
+  }
+  saveRows();
+}
+async function saveRows() {
+  const seq = ++save.seq, ul = $("#save-rows"); ul.innerHTML = ""; $("#save-msg").textContent = "";
+  for (const [app, ext] of APPS) {
+    const li = document.createElement("li"), n = document.createElement("b"), m = document.createElement("span"), b = document.createElement("button");
+    n.textContent = app; m.textContent = ext.toUpperCase(); m.dataset.ext = ext;
+    b.type = "button"; b.className = "btn"; b.textContent = "Download"; b.setAttribute("aria-label", `Download for ${app}`);
+    b.addEventListener("click", () => download(b, app, ext)); li.append(n, m, b); ul.append(li);
+  }
   try {
-    const r = await api(`/api/results/${st.rid}/export`, { params: params(), formats: ["kml", "geojson", "gpx"], top: 300, units });
-    $("#exported").hidden = false; $("#exported").textContent = `Wrote ${r.files.join(", ")}. The originals are untouched.`;
-    const have = new Set($$("#files a").map((a) => a.textContent));
-    r.files.filter((f) => !have.has(f)).forEach((f) => $("#files").insertAdjacentHTML("beforeend", fileItem(f)));
-  } catch (err) { notice(err.message); }
-});
+    await flushShort();
+    for (const f of ["kml", "gpx", "csv", "gpkg"]) {  // quick ones first
+      const s = await api(`/api/results/${st.rid}/sizes?` + new URLSearchParams({ ...saveQuery(), formats: f }));
+      if (seq !== save.seq || !$("#save").open) return;
+      $$(`#save-rows [data-ext=${f}]`).forEach((m) => (m.textContent = `${f.toUpperCase()} · ${sz(s[f] / 1e6)}`));
+    }
+  } catch { /* a size is only a nicety; the download itself reports problems */ }
+}
+async function download(b, app, ext) {
+  const say = (t, cls) => { $("#save-msg").className = "sr"; b.textContent = t; b.className = "btn " + cls; $("#save-msg").textContent = `${app}: ${t}`; };
+  b.disabled = true; say("Preparing…", "");
+  try {
+    await flushShort();
+    const r = await fetch(withT(`/api/results/${st.rid}/download/${ext}`, saveQuery()));
+    if (!r.ok) throw new Error((await r.json()).error);
+    const a = document.createElement("a"), url = URL.createObjectURL(await r.blob());
+    a.href = url; a.download = /filename="(.+)"/.exec(r.headers.get("Content-Disposition"))[1]; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    say("Downloaded ✓", "done");
+  } catch (err) { say("Try again", "failed"); $("#save-msg").textContent = err.message; $("#save-msg").className = "err"; }
+  b.disabled = false; b.focus();
+}
+$("#save-x").addEventListener("click", () => $("#save").close());
+$("#save").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });  // a click outside
 $("#save-settings").addEventListener("click", (e) => { e.currentTarget.href = withT(`/api/results/${st.rid}/settings`, params()); });
 $("#reveal").addEventListener("click", () => api("/api/reveal", { path: st.info.folder }));
 function changeRules() {
   const p = params(); $("#tw").value = p.tw; tw(); $("#rd").dataset.m = p.rd; $("#td").dataset.m = p.td; showField("rd"); showField("td"); $("#tf").value = p.tf;
   go("rules");
 }
-$("#again").addEventListener("click", changeRules);
 $("#new").addEventListener("click", () => { go("where"); });
 
 // ---- review tabs ---------------------------------------------------------------------------------------------
@@ -515,13 +559,13 @@ async function loadList() {
     tr.onkeydown = (e) => { if (e.target === tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); open(true); } };
     body.append(tr);
   }
-  $("#l-note").textContent = t.total > t.rows.length ? `Showing ${t.rows.length} of ${fmt(t.total)}. Download the CSV for all of them.` : `${fmt(t.total)} spots.`;
-  $("#csv").href = withT(`/api/results/${st.rid}/csv`, { ...params(), scope: "all" });
-  $("#csv2").href = $("#csv").href;
+  $("#l-note").textContent = t.total > t.rows.length ? `Showing ${t.rows.length} of ${fmt(t.total)}. Save spots has the rest.` : `${fmt(t.total)} spots.`;
 }
 
 // ---- shortlist ------------------------------------------------------------------------------------------------
-const saveShort = debounce(() => api(`/api/results/${st.rid}/shortlist`, { items: st.short }).catch((e) => notice(e.message)), 400);
+const flushShort = async () => { if (st.shortDirty) { st.shortDirty = false; await api(`/api/results/${st.rid}/shortlist`, { items: st.short }); } };
+const saveShortSoon = debounce(() => flushShort().catch((e) => notice(e.message)), 400);
+const saveShort = () => { st.shortDirty = true; saveShortSoon(); };
 async function loadShort() { st.short = (await api(`/api/results/${st.rid}/shortlist`)).items; shortChanged(false); }
 function toggleShort(id) {
   const i = st.short.findIndex((x) => x.id === id);
@@ -531,8 +575,7 @@ function toggleShort(id) {
 function shortChanged(save) {
   const ids = st.short.map((x) => x.id);
   for (const l of ["short-line"]) if (map.getLayer(l)) map.setFilter(l, ["in", ["get", "id"], ["literal", ids]]);
-  $("#short-n").textContent = $("#short-n2").textContent = ids.length;
-  $("#short-callout").hidden = !ids.length;
+  $("#short-n").textContent = ids.length;
   if (save) saveShort();
   if (!$("#rt-short").hidden) renderShort();
 }
@@ -548,18 +591,6 @@ function renderShort() {
     li.append(rm, inp, go2); ul.append(li);
   });
 }
-async function writeShort(msgEl) {
-  try {
-    const r = await api(`/api/results/${st.rid}/shortlistfiles`, { params: params(), formats: ["kml", "geojson", "gpx"], units });
-    msgEl.hidden = false; msgEl.textContent = `Wrote ${r.files.join(", ")} to ${r.folder}.`;
-    const have = new Set($$("#files a").map((a) => a.textContent));
-    r.files.filter((f) => !have.has(f)).forEach((f) => $("#files").insertAdjacentHTML("beforeend", fileItem(f)));
-  } catch (err) { notice(err.message); }
-}
-$("#short-write").addEventListener("click", () => { notice(""); writeShort($("#short-done")); });
-$("#short-write2").addEventListener("click", () => { notice(""); writeShort($("#exported")); });
-function exportExtras() { $("#csv2").href = withT(`/api/results/${st.rid}/csv`, { ...params(), scope: "all" }); shortChanged(false); }
-
 // ---- compare --------------------------------------------------------------------------------------------------
 async function loadCompareChoices() {
   const items = (await api("/api/recent")).items.filter((i) => i.path !== (st.info && st.info.path));

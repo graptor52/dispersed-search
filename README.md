@@ -23,17 +23,17 @@ dispersed
    county, or use the area the map is showing. The area is drawn on the map as you set it.
 2. **What counts.** How flat, flat ground versus easy access, wilderness on or off, and areas to rule out.
    The size of the job (download, time, disk) is worked out as you change things.
-3. **Run.** A progress bar, and a Cancel button. Your settings are saved next to the results.
+3. **Search.** A progress bar, and a Cancel button. Your settings are saved next to the results.
 4. **Results.** The candidates appear on the map. Drag the score sliders and the colors change live. Click a candidate for
-   its details; zoom in for the 25 m cells. Write KML/GPX/GeoJSON with your tuned scores, or save the slider values as a
-   settings file. "Change rules and rerun" goes back to step 2 (slope, patch size and excluded areas change *which*
+   its details; zoom in for the 25 m cells. **Save spots** downloads what is on the map, with the scores you see, for
+   CalTopo, Google Earth, Gaia, QGIS or a spreadsheet. "Change rules" goes back to step 2 (slope, patch size and excluded areas change *which*
    ground qualifies, so they need a new run; the sliders only change how it is scored).
 
-In the review step, besides the score sliders:
+On the results page, besides the score sliders:
 
-- **List** sorts every candidate by score, size, distance to a road or elevation. Click a row to fly to it; download it all as CSV.
-- **Shortlist** (star candidates in the list or on the map) is saved with your results. Name them ("Camp 1") and write just
-  those as a small KML/GPX/GeoJSON set to carry into CalTopo or a phone.
+- **List** sorts every candidate by score, size, distance to a road or elevation. Click a row to fly to it.
+- **Shortlist** (star candidates in the list or on the map) is saved with your results. Name them ("Camp 1") and pick
+  the shortlist in Save spots to download just those.
 - **Compare** lays another search over this one (blue outlines) with side-by-side counts, for example the same trail at 1 km
   and 3 km, or with and without wilderness.
 
@@ -88,7 +88,7 @@ dispersed run --route my_trek.gpx --within 2km --out trek        # camps within 
 
 The KML, GeoJSON and GPX hold only the best `--top` candidates (300 by default),
 because a county has tens of thousands of patches and planning tools get slow with that many shapes.
-The GeoPackage always keeps all of them.
+The GeoPackage always keeps all of them. (In the app, Save spots offers every spot, or the best 1,000 first when there are more.)
 
 **CalTopo:** use CalTopo's Import function and pick the `.kml` or `.gpx` file
 ([how import works](https://training.caltopo.com/all_users/import-export/import)). KML is the one to try first: it keeps the
