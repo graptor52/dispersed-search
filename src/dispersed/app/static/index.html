@@ -12,7 +12,7 @@
   <header><h1>dispersed</h1><p>Finds flat ground on Forest Service and BLM land and saves it as files for your planning tool.</p>
     <label class="units">Units <select id="units"><option value="imperial">US (feet, miles)</option><option value="metric">Metric (m, km)</option></select></label></header>
   <ol id="steps" aria-label="Steps">
-    <li data-s="where">Where</li><li data-s="rules">Rules</li><li data-s="run">Run</li><li data-s="review">Review</li><li data-s="export">Files</li>
+    <li data-s="where">Where</li><li data-s="rules">Rules</li><li data-s="run">Search</li><li data-s="review">Results</li>
   </ol>
   <div id="notice" role="alert" hidden></div>
 
@@ -85,11 +85,6 @@
       <label><span id="l-rd"></span> <input type="number" id="rd" value="400" min="10"></label>
       <label class="trail-only"><span id="l-td"></span> <input type="number" id="td" value="800" min="10"></label>
       <label class="trail-only">How much a trail counts compared with a road (1 = the same) <input type="number" id="tf" value="0.6" min="0" max="1" step="0.05"></label>
-      <fieldset><legend>Also write files for CalTopo and phones</legend>
-        <label class="check"><input type="checkbox" class="fmt" value="kml" checked> KML</label>
-        <label class="check"><input type="checkbox" class="fmt" value="geojson" checked> GeoJSON</label>
-        <label class="check"><input type="checkbox" class="fmt" value="gpx" checked> GPX waypoints</label>
-      </fieldset>
     </details>
   </section>
 
@@ -100,7 +95,7 @@
     <div id="est" class="est">Working out the size of the job...</div>
     <p class="hint">The slow part is downloading elevation data. It is kept on disk, so searching the same ground again is quick.</p>
     <label>Name this search <input type="text" id="name" value="camping"></label>
-    <label>Save the files in <input type="text" id="folder" placeholder="~/dispersed/camping"></label>
+    <details><summary>Where it is kept</summary><label>Folder <input type="text" id="folder" placeholder="~/dispersed/camping"></label></details>
     <button id="run" class="btn primary wide" disabled>Find campsites</button>
   </section>
 
@@ -127,7 +122,6 @@
     </details>
     <label class="check" id="ran-row" hidden><input type="checkbox" id="ran" checked> Show where I searched (dashed outline; blue line is your route)</label>
     <p class="hint">Click a spot for details. Zoom in to see the 25 m (80 ft) squares scored inside it.</p>
-    <div class="callout"><b>This page is a preview.</b> The result is the set of files in <span id="where-files"></span>. Open them in CalTopo, QGIS, Gaia or Google Earth to plan with them.</div>
     <div class="tabs" id="rtabs" role="tablist">
       <button role="tab" data-t="tune" aria-selected="true">Adjust scoring</button>
       <button role="tab" data-t="list" aria-selected="false">List</button>
@@ -143,16 +137,13 @@
       <button class="btn" id="reset">Back to the values used in the run</button>
     </div>
     <div class="rt" id="rt-list" hidden>
-      <div class="inline wrap"><label>Show <select id="l-scope"><option value="all">All</option><option value="outside">Outside wilderness</option><option value="wild">Wilderness only</option></select></label>
-        <a class="btn" id="csv" download>CSV</a></div>
+      <div class="inline wrap"><label>Show <select id="l-scope"><option value="all">All</option><option value="outside">Outside wilderness</option><option value="wild">Wilderness only</option></select></label></div>
       <div class="tbl"><table id="tbl"><thead><tr><th><span class="sr">Shortlist</span></th><th data-k="rank">#</th><th data-k="score">Score</th><th data-k="area_m2">Area</th><th data-k="dist_road_m">Road</th><th data-k="elev_m">Elev</th></tr></thead><tbody></tbody></table></div>
       <p class="hint" id="l-note"></p>
     </div>
     <div class="rt" id="rt-short" hidden>
-      <p class="hint">Star spots in the list or in their details. They are saved with your results and written as a small named set.</p>
+      <p class="hint">Star spots in the list or in their details.</p>
       <ul id="short" class="files"></ul>
-      <button class="btn" id="short-write">Write shortlist files (KML, GPX, GeoJSON)</button>
-      <p id="short-done" class="hint" hidden></p>
     </div>
     <div class="rt" id="rt-compare" hidden>
       <p class="hint">Lay another search over this one: blue outlines are the other search.</p>
@@ -160,39 +151,9 @@
       <div class="row"><button class="btn" id="cmp-go">Compare</button><button class="btn" id="cmp-clear">Clear</button></div>
       <div id="cmp-out"></div>
     </div>
+    <div class="quiet"><button type="button" id="new">New search</button><a id="save-settings" download>Save settings</a><button type="button" id="reveal">Open folder</button></div>
   </section>
 
-  <!-- 5 FILES -->
-  <section class="page" id="p-export" hidden>
-    <h2>Your files</h2>
-    <p class="hint">These files are saved in <b id="folder-out"></b>.</p>
-    <ul id="files" class="files"></ul>
-    <div class="callout">
-      <b>CalTopo:</b> Import, then choose the <code>.kml</code> (or <code>.geojson</code>) file. Spots appear as folders by score.<br>
-      <b>QGIS:</b> drag the <code>.gpkg</code> in; it is already styled.<br>
-      <b>Phone or GPS:</b> the <code>.gpx</code> file holds one waypoint per spot.
-    </div>
-    <div class="callout" id="short-callout" hidden>
-      <b>Your shortlist</b> has <span id="short-n2">0</span> spots.
-      <button class="btn" id="short-write2">Write shortlist files</button>
-    </div>
-    <div class="callout">
-      <b>Spreadsheet:</b> <a id="csv2" download>download every spot as CSV</a>, to sort and filter yourself.
-    </div>
-    <div id="tuned" class="callout">
-      <b>Changed the sliders?</b> The files above keep the scores from the run. Write copies that use your slider values:
-      <button class="btn" id="export">Write copies with my slider scores (KML, GPX, GeoJSON)</button>
-      <span id="exported" class="hint" hidden></span>
-    </div>
-    <div class="row">
-      <a class="btn" id="save-settings" download>Save these settings</a>
-      <button class="btn" id="reveal">Show folder</button>
-    </div>
-    <div class="row">
-      <button class="btn" id="again">Change rules and rerun</button>
-      <button class="btn" id="new">Start a new search</button>
-    </div>
-  </section>
   </div>
 
   <nav id="nav"><button class="btn" id="back">Back</button><button class="btn primary" id="next">Next</button></nav>
@@ -208,6 +169,12 @@
   <div id="tip" hidden></div>
   <aside id="detail" hidden aria-live="polite" aria-label="Spot details"><button id="detail-x" class="x" aria-label="Close details">×</button><div id="detail-body"></div></aside>
 </main>
+<dialog id="save" aria-labelledby="save-h">
+  <div class="save-top"><h2 id="save-h">Save spots</h2><button type="button" id="save-x" class="x" aria-label="Close">×</button></div>
+  <div class="seg" id="save-set" role="radiogroup" aria-label="Which spots"></div>
+  <ul id="save-rows"></ul>
+  <p id="save-msg" role="status" class="sr"></p>
+</dialog>
 <script src="/static/vendor/maplibre-gl.js"></script>
 <script src="/static/app.js"></script>
 </body>

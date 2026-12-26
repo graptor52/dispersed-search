@@ -1,6 +1,7 @@
 """A finished result (a GeoPackage written by `dispersed run`) opened for the app: candidates, cells, and live rescoring."""
 import dataclasses
 import json
+import tempfile
 import threading
 from pathlib import Path
 
@@ -57,6 +58,7 @@ class Results:
         self.base_cfg = self._cfg({})
         self._lock = threading.Lock()
         self._memo = (None, None)
+        self._dl_lock, self._dl = threading.Lock(), {}  # recent downloads, so a size shown is a file ready to send
         self._cand_json = None
         self._pts = None
         self.bounds = [float(v) for v in self.cand.total_bounds]
@@ -86,10 +88,11 @@ class Results:
         with self._lock:
             if self._memo[0] == key:
                 return self._memo[1]
-            if not self.has_cells:
-                raise SystemExit("This result has no cell_detail layer (it was made with --no-cells), so scores cannot be retuned.")
             cand = self.cand
-            if q == self.base_params():
+            if not self.has_cells:  # made with --no-cells: only the stored scores exist
+                q = self.base_params()
+                out = {k: cand[k].to_numpy() for k in ("score", "score_best", "terrain_score", "access_score", "rank")}
+            elif q == self.base_params():
                 out = {"score": cand["score"].to_numpy(), "score_best": cand["score_best"].to_numpy(), "terrain_score": cand["terrain_score"].to_numpy(),
                        "access_score": cand["access_score"].to_numpy(), "rank": cand["rank"].to_numpy(),
                        "cell_score": self.cells["cell_score"].to_numpy(), "cell_terrain": self.cells["cell_terrain"].to_numpy(),
@@ -154,18 +157,60 @@ class Results:
         c = self.cand.geometry.iloc[i].representative_point()
         return {"props": clean(row), "name": export._name(row), "description": export._desc(row, units), "lat": c.y, "lng": c.x}
 
-    def tuned_files(self, p: dict, formats, top: int, units: str = "imperial") -> list:
-        """Write the planning-tool files again with the slider scores (never touching the originals)."""
+    # -- downloads: the spots and scores on screen, built when asked for (nothing is written next to the results) ------------
+    DOWNLOADS = ("kml", "gpx", "geojson", "gpkg", "csv")
+
+    def download(self, fmt: str, p: dict, which: str = "all", top: int = 0, units: str = "imperial") -> tuple:
+        """(file name, bytes) for one format. which: "all" (the best `top`, 0 = every one) or "short" (the shortlist)."""
+        if fmt not in self.DOWNLOADS:
+            raise SystemExit(f"Unknown format {fmt!r}; use one of {', '.join(self.DOWNLOADS)}.")
         q, s = self.scores(p)
+        items = self.shortlist() if which == "short" else None
+        if which == "short" and not items:
+            raise SystemExit("The shortlist is empty.")
+        stem = self.name + ("-shortlist" if items else "")
+        key = (fmt, tuple(sorted(q.items())), json.dumps(items), top, units)
+        with self._dl_lock:
+            if key not in self._dl:
+                while len(self._dl) >= 12:
+                    self._dl.pop(next(iter(self._dl)))
+                self._dl[key] = self._build(fmt, stem, s, items, top, units)
+            return f"{stem}.{fmt}", self._dl[key]
+
+    def _build(self, fmt, stem, s, items, top, units) -> bytes:
         cand = self.cand.copy()
-        for col, key in (("score", "score"), ("score_best", "score_best"), ("terrain_score", "terrain_score"), ("access_score", "access_score"), ("rank", "rank")):
-            cand[col] = s[key]
+        for col in ("score", "score_best", "terrain_score", "access_score", "rank"):
+            cand[col] = s[col]
+        if items:
+            info = {i["id"]: i for i in items}
+            cand = cand.set_index("id", drop=False).loc[list(info)].reset_index(drop=True)
+            cand["label"], cand["note"] = [info[i]["label"] for i in cand["id"]], [info[i]["note"] for i in cand["id"]]
+        else:
+            cand = cand.sort_values("rank")
+            cand = cand.head(top) if top else cand
         spots = cand.copy()
         spots["geometry"] = cand.geometry.representative_point()
-        cells = None
-        out = self.folder / f"{self.name}_tuned"
-        res = {"patches": cand, "spots": spots, "cells": cells}
-        return export.write_all(out, res, formats=[f for f in formats if f != "gpkg"], top=top, cells=False, units=units)
+        if fmt == "csv":
+            cols = [c for c in self.LIST_COLS if c not in ("lat", "lng")]
+            t = pd.DataFrame(cand[(["label", "note"] if items else []) + cols])
+            t["lat"], t["lng"] = spots.geometry.y.round(6).to_numpy(), spots.geometry.x.round(6).to_numpy()
+            return t.to_csv(index=False).encode()
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / stem
+            if fmt == "gpkg":
+                cells = None
+                if self.has_cells:
+                    cells = pyogrio.read_dataframe(self.path, layer="cell_detail", fid_as_index=True)
+                    pos = self.cells.index.get_indexer(cells.index)
+                    for col in ("cell_score", "cell_terrain", "cell_access"):
+                        cells[col] = s[col][pos]
+                    cells = cells[cells["candidate_id"].isin(cand["id"])].reset_index(drop=True)
+                export.write_gpkg(export._ext(out, fmt), cand, spots, cells)
+            elif items:
+                export.write_shortlist(out, cand, spots, items, (fmt,), units)
+            else:
+                export.write_all(out, {"patches": cand, "spots": spots}, (fmt,), top=len(cand), units=units)
+            return export._ext(out, fmt).read_bytes()
 
     # -- shortlist: the candidates you starred, saved beside the results ----------------------------------------------------
     @property
@@ -188,18 +233,6 @@ class Results:
                 clean_items.append({"id": i, "label": str(it.get("label", ""))[:80], "note": str(it.get("note", ""))[:400]})
         self.shortlist_file.write_text(json.dumps({"items": clean_items}, indent=1))
         return clean_items
-
-    def shortlist_files(self, p: dict, formats, units: str = "imperial") -> list:
-        items = self.shortlist()
-        if not items:
-            raise SystemExit("Star at least one candidate first.")
-        q, s = self.scores(p)
-        cand = self.cand.copy()
-        for col in ("score", "score_best", "terrain_score", "access_score", "rank"):
-            cand[col] = s[col]
-        spots = cand.copy()
-        spots["geometry"] = cand.geometry.representative_point()
-        return export.write_shortlist(self.folder / f"{self.name}_shortlist", cand, spots, items, [f for f in formats if f in ("kml", "geojson", "gpx")], units)
 
     # -- the sortable list ---------------------------------------------------------------------------------------------
     SORTS = ("rank", "score", "score_best", "terrain_score", "access_score", "area_m2", "dist_road_m", "elev_m", "mean_slope_pct", "canopy_pct", "id")
@@ -226,16 +259,6 @@ class Results:
         rows = df[self.LIST_COLS].to_dict("records")
         return {"rows": clean(rows), "total": total}
 
-    def csv(self, p: dict, scope="all") -> bytes:
-        t = self.table(p, "rank", False, scope, 10**9)["rows"]
-        import csv
-        import io
-        buf = io.StringIO()
-        w = csv.DictWriter(buf, fieldnames=self.LIST_COLS)
-        w.writeheader()
-        w.writerows(t)
-        return buf.getvalue().encode()
-
     # -- comparing with another result --------------------------------------------------------------------------------
     def compare(self, other: "Results") -> dict:
         import geopandas as gpd
@@ -251,14 +274,14 @@ class Results:
     def tuned_settings(self, p: dict) -> str:
         q, _ = self.cfg_for(p)
         vals = dict(self.base_values)
+        vals.pop("output.formats", None)  # the app only keeps a GeoPackage; a rerun from this file should write the usual set
         vals.update({"score.terrain": round(q["tw"], 3), "score.access": round(1 - q["tw"], 3), "access.road_decay_m": q["rd"],
                      "access.trail_decay_m": q["td"], "access.trail_factor": q["tf"]})
         return settings.dumps(vals)
 
     def info(self) -> dict:
         c = self.cand
-        files = sorted(f.name for f in self.folder.glob(f"{self.name}*") if f.suffix in (".gpkg", ".kml", ".geojson", ".gpx", ".toml"))
         return {"name": self.name, "path": str(self.path), "folder": str(self.folder), "bounds": self.bounds, "n": len(c), "n_wild": int((c["wild"] == 1).sum()),
                 "access_from": str(self.cand["access_from"].iloc[0]) if "access_from" in self.cand and len(self.cand) else "roads",
-                "has_cells": self.has_cells, "base": self.base_params(), "files": files, "has_area": (self.folder / f"{self.name}.area.json").exists(),
+                "has_cells": self.has_cells, "base": self.base_params(), "has_area": (self.folder / f"{self.name}.area.json").exists(),
                 "km2": float(c["area_m2"].sum() / 1e6), "best": clean(float(c["score"].max())) if len(c) else None}
