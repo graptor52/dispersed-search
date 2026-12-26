@@ -12,7 +12,9 @@ async function api(path, body, method) {
   return j;
 }
 const withT = (p, q = {}) => p + "?" + new URLSearchParams({ t: TOKEN, ...q });
-const notice = (msg) => { const n = $("#notice"); n.textContent = msg || ""; n.hidden = !msg; };
+const notice = (msg) => { const n = $("#notice"); n.textContent = msg || ""; n.hidden = !msg; if (msg) n.scrollIntoView({ block: "nearest" }); };
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const dur = (ms) => (REDUCED ? 0 : ms);
 const debounce = (f, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => f(...a), ms); }; };
 const fmt = (n, d = 0) => Number(n).toLocaleString(undefined, { maximumFractionDigits: d });
 
@@ -34,16 +36,18 @@ const STEP_OF = { where: "where", rules: "rules", run: "run", working: "run", re
 const ORDER = ["where", "rules", "run", "review", "export"];
 
 function go(page) {
+  if (st.drawing) cancelDrawing();
   st.page = page; notice("");
   PAGES.forEach((p) => ($("#p-" + p).hidden = p !== page));
   const cur = ORDER.indexOf(STEP_OF[page]);
-  $$("#steps li").forEach((li, i) => { li.className = i < cur ? "done" : i === cur ? "now" : ""; });
+  $$("#steps li").forEach((li, i) => { li.className = i < cur ? "done" : i === cur ? "now" : ""; i === cur ? li.setAttribute("aria-current", "step") : li.removeAttribute("aria-current"); });
   const back = $("#back"), next = $("#next"), nav = $("#nav");
   nav.hidden = page === "working";
-  back.hidden = ["where", "review", "working"].includes(page);
+  back.hidden = ["where", "working"].includes(page);
+  back.textContent = page === "review" ? "Change rules" : "Back";
   next.hidden = ["run", "export", "working"].includes(page);
   next.textContent = page === "review" ? "Get the files" : "Continue";
-  next.disabled = page === "where" && !st.area;
+  syncNext();
   const results = ["review", "export"].includes(page) ? "visible" : "none", setup = results === "visible" ? "none" : "visible";
   for (const id of ["pts", "cand-case", "cand-fill", "cand-line", "cell-fill", "sel-case", "sel-fill", "sel-line", "short-line", "cmp-line", "ran-fill", "ran-line", "ran-route", "ran-excl"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", results);
   for (const id of ["area-line", "area-fill"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", setup);
@@ -53,8 +57,14 @@ function go(page) {
   if (page === "where") loadRecent();
   if (page === "export") exportExtras();
   $("#panel").scrollTop = 0;
+  if (st.started) { const h2 = $("#p-" + page + " h2"); if (h2) h2.focus({ preventScroll: true }); }
 }
-$("#back").addEventListener("click", () => go(page_back()));
+function syncNext() {
+  const off = st.page === "where" && !st.area;
+  $("#next").disabled = off;
+  $("#need").hidden = !(off && $("#area-info").hidden);
+}
+$("#back").addEventListener("click", () => (st.page === "review" ? changeRules() : go(page_back())));
 $("#next").addEventListener("click", () => go(page_next()));
 const page_next = () => ({ where: "rules", rules: "run", review: "export" })[st.page];
 const page_back = () => ({ rules: "where", run: "rules", export: "review" })[st.page];
@@ -99,9 +109,17 @@ function renderExcl() {
   st.excl.forEach((x, i) => { const li = document.createElement("li"); li.textContent = x.name; const b = document.createElement("button"); b.textContent = "×"; b.setAttribute("aria-label", "Remove " + x.name); b.onclick = () => { st.excl.splice(i, 1); renderExcl(); }; li.append(b); ul.append(li); });
 }
 const syncWithin = (v) => { $("#within-n").value = v; $("#within-r").value = v; };
-$("#within-n").addEventListener("input", (e) => { syncWithin(e.target.value); areaChangedSoon(); });
-$("#within-r").addEventListener("input", (e) => { syncWithin(e.target.value); areaChangedSoon(); });
-$("#within-u").addEventListener("change", () => { const u = $("#within-u").value, r = $("#within-r"); r.max = u === "m" ? 25000 : u === "mi" ? 15 : 25; r.step = u === "m" ? 100 : 0.25; areaChanged(); });
+const UNIT_M = { km: 1000, mi: 1609.344, m: 1 }, UNIT_LIM = { m: [100, 25000, 100], mi: [0.25, 15, 0.25], km: [0.25, 25, 0.25] };
+let withinUnit = "km";
+let withinM = 2000;  // the distance in metres, so switching units never drifts
+const typedWithin = (e) => { syncWithin(e.target.value); withinM = (+e.target.value || 0) * UNIT_M[withinUnit]; areaChangedSoon(); };
+$("#within-n").addEventListener("input", typedWithin);
+$("#within-r").addEventListener("input", typedWithin);
+$("#within-u").addEventListener("change", () => {  // keep the same distance when the unit changes
+  const u = $("#within-u").value, r = $("#within-r"), n = $("#within-n"), meters = withinM, [lo, hi, step] = UNIT_LIM[u];
+  withinUnit = u; r.min = n.min = lo; r.max = hi; r.step = step; n.step = u === "m" ? 50 : 0.5;
+  syncWithin(Math.min(hi, Math.max(lo, +(meters / UNIT_M[u]).toFixed(u === "m" ? 0 : 2)))); areaChanged();
+});
 $("#county").addEventListener("input", debounce(() => { if ($("#county").value.trim()) { chosen("county"); areaChanged(true); } }, 700));
 
 // draw a box: drag on the map
@@ -116,12 +134,23 @@ function setDrawing(on) {
 const rect = (a, b) => ({ type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [[[a.lng, a.lat], [b.lng, a.lat], [b.lng, b.lat], [a.lng, b.lat], [a.lng, a.lat]]] } });
 map.on("mousedown", (e) => { if (st.drawing) { box.a = e.lngLat; e.preventDefault(); } });
 map.on("mousemove", (e) => { if (st.drawing && box.a && map.getSource("area")) map.getSource("area").setData(rect(box.a, e.lngLat)); });
-map.on("mouseup", (e) => {
-  if (!st.drawing || !box.a) return;
-  const a = box.a, b = e.lngLat; box.a = null;
+function finishBox(b) {
+  if (!st.drawing || !box.a || !b) return;
+  const a = box.a; box.a = null;
   if (Math.abs(a.lng - b.lng) < 1e-4 || Math.abs(a.lat - b.lat) < 1e-4) return;
   st.bbox = [Math.min(a.lng, b.lng), Math.min(a.lat, b.lat), Math.max(a.lng, b.lng), Math.max(a.lat, b.lat)].map((v) => +v.toFixed(4));
   setDrawing(false); chosen("bbox"); areaChanged(false);
+}
+map.on("mouseup", (e) => finishBox(e.lngLat));
+map.on("touchstart", (e) => { if (st.drawing && e.points.length === 1) { box.a = e.lngLat; box.last = e.lngLat; } });
+map.on("touchmove", (e) => { if (st.drawing && box.a) { box.last = e.lngLat; map.getSource("area").setData(rect(box.a, e.lngLat)); } });
+map.on("touchend", () => finishBox(box.last));
+function cancelDrawing() { setDrawing(false); box.a = null; drawArea(false); }
+$("#bx-go").addEventListener("click", () => {
+  const [w, e, s, n] = ["w", "e", "s", "n"].map((k) => parseFloat($("#bx-" + k).value));
+  if ([w, e, s, n].some(Number.isNaN)) return notice("Fill in all four corners.");
+  if (!(w < e && s < n) || Math.abs(w) > 180 || Math.abs(e) > 180 || Math.abs(s) > 90 || Math.abs(n) > 90) return notice("Check the corners: west must be less than east, south less than north, and latitude between -90 and 90.");
+  notice(""); st.bbox = [w, s, e, n].map((v) => +v.toFixed(4)); chosen("bbox"); areaChanged(true);
 });
 
 async function ensureArea() {
@@ -134,27 +163,26 @@ async function ensureArea() {
 async function drawArea(fit) {
   await ensureArea();
   map.getSource("area").setData(st.area ? st.area.geojson : EMPTY);
-  if (fit && st.area) { const [w, s, e, n] = st.area.bounds; map.fitBounds([[w, s], [e, n]], { padding: 60, duration: 600 }); }
+  if (fit && st.area) { const [w, s, e, n] = st.area.bounds; map.fitBounds([[w, s], [e, n]], { padding: 60, duration: dur(600) }); }
 }
 let areaSeq = 0;
 async function areaChanged(fit) {
   const seq = ++areaSeq; notice("");
-  st.area = null; $("#next").disabled = true;
+  st.area = null; syncNext();
   if (!specReady()) { drawArea(false); return; }
-  const info = $("#area-info"); info.hidden = false; info.style.color = ""; info.textContent = "Reading the area...";
+  const info = $("#area-info"); info.hidden = false; info.style.color = ""; info.textContent = "Reading the area..."; syncNext();
   try {
     const a = await api("/api/area", spec());
-    if (seq !== seq && false) return;
     if (seq !== areaSeq) return;
-    st.area = a; info.hidden = true; $("#next").disabled = false; drawArea(fit);
+    st.area = a; info.hidden = true; syncNext(); drawArea(fit);
   } catch (err) { if (seq === areaSeq) { info.textContent = err.message; info.style.color = "var(--poppy)"; } }
 }
 const areaChangedSoon = debounce(() => areaChanged(false), 300);
 
 function useRoute(on) {  // access measured to the route: roads and trails drop out, so hide their settings
   $$(".trail-only").forEach((e) => (e.hidden = on));
-  $("#l-rd").textContent = on ? "Route access fades over (m)" : "Road access fades over (m)";
-  $("#l-srd").textContent = on ? "Route access fades over" : "Road access fades over";
+  $("#l-rd").textContent = on ? "Distance from your route where access falls to a third (m)" : "Distance from a road where access falls to a third (m)";
+  $("#l-srd").textContent = on ? "Route distance where access falls to a third" : "Road distance where access falls to a third";
 }
 function routeMode() {
   $("#access-from").hidden = st.kind !== "route";
@@ -162,7 +190,7 @@ function routeMode() {
 }
 $("#afrom").addEventListener("change", routeMode);
 // ---- 2. rules -------------------------------------------------------------------------------------------------
-function tw() { const v = +$("#tw").value; $("#tw-v").textContent = `terrain ${Math.round(v * 100)} / access ${Math.round((1 - v) * 100)}`; }
+function tw() { const v = +$("#tw").value, t = `flat ground ${Math.round(v * 100)}, access ${Math.round((1 - v) * 100)}`; $("#tw-v").textContent = t; $("#tw").setAttribute("aria-valuetext", t); }
 $("#tw").addEventListener("input", tw); tw();
 function rules() {
   const s = { "terrain.max_slope_pct": +$("#slope").value, "score.terrain": +$("#tw").value, "score.access": +(1 - $("#tw").value).toFixed(3), "land.wilderness": $("#wild").checked,
@@ -179,9 +207,11 @@ function rules() {
 function recap() {
   const s = spec(), r = rules(), li = [];
   li.push(s.kind === "route" ? `Along your trail, within ${s.within.replace(/(\d)([a-z]+)$/, "$1 $2")}` : s.kind === "boundary" ? "Inside your area" : s.kind === "county" ? s.value : "Inside the box you drew");
-  li.push(`Flat means under ${r["terrain.max_slope_pct"]}% slope`);
-  const t = Math.round(r["score.terrain"] * 100); li.push(t === 55 ? "Flat ground and access weighed about evenly" : `${t}% flat ground, ${100 - t}% access`);
+  li.push(`Flat means under ${r["terrain.max_slope_pct"]}% slope (up to ${Math.round(r["terrain.max_slope_pct"] * 1.5)}% right beside a road or trail at 1 m)`);
+  const t = Math.round(r["score.terrain"] * 100); li.push(t === 55 ? "Flat ground 55%, access 45% (the default mix)" : `Flat ground ${t}%, access ${100 - t}%`);
   li.push(r["land.wilderness"] ? "Wilderness included (on foot)" : "Wilderness left out");
+  li.push(st.kind === "route" ? (r["access.measure"] === "route" ? "Access judged from your route" : "Access judged from roads and trails") : "Access judged from roads and trails");
+  li.push(r["terrain.resolution_m"] === 1 ? "1 m elevation data" : `${r["terrain.resolution_m"]} m elevation data (coarse: small flat spots are missed)`);
   if (st.excl.length) li.push(`${st.excl.length} excluded area file${st.excl.length > 1 ? "s" : ""}`);
   $("#recap").innerHTML = ""; li.forEach((x) => { const e = document.createElement("li"); e.textContent = x; $("#recap").append(e); });
 }
@@ -206,24 +236,32 @@ $("#run").addEventListener("click", async () => {
   notice("");
   try {
     const r = await api("/api/run", { spec: spec(), settings: rules(), name: $("#name").value, folder: $("#folder").value });
-    st.job = r.job; go("working"); poll();
+    st.job = r.job; rememberJob(r.job); go("working"); poll();
   } catch (err) { notice(err.message); }
 });
 $("#cancel").addEventListener("click", () => api(`/api/job/${st.job}/cancel`, {}));
+const JOBKEY = "dispersed.job";
+const rememberJob = (id) => { try { id ? sessionStorage.setItem(JOBKEY, id) : sessionStorage.removeItem(JOBKEY); } catch { /* private mode */ } };
+let pollFails = 0;
 async function poll() {
   let s;
-  try { s = await api("/api/job/" + st.job); } catch (err) { notice(err.message); return; }
+  try { s = await api("/api/job/" + st.job); pollFails = 0; }
+  catch (err) {
+    if (++pollFails < 6) { $("#quiet").hidden = false; $("#quiet").textContent = "Lost touch with the app. Retrying."; return setTimeout(poll, 2000); }
+    rememberJob(null); notice(err.message); return;
+  }
   $("#bar-fill").style.width = Math.round(s.frac * 100) + "%";
   $("#stage").textContent = s.stage;
   $("#elapsed").textContent = `${Math.floor(s.seconds / 60)}m ${s.seconds % 60}s elapsed`;
   $("#quiet").hidden = s.quiet_s < 45;
-  $("#quiet").textContent = `Nothing new for ${s.quiet_s} s. That is normal while a large file downloads or a server is slow to answer. It is still working.`;
+  $("#quiet").textContent = `No new output for ${s.quiet_s} s. Large downloads and slow servers do this. The search is still running.`;
   $("#log").textContent = s.log.join("\n");
-  if (s.state === "done") return openResult({ job: st.job });
-  if (s.state === "failed") { go("run"); notice("The run stopped: " + (s.error || "unknown error")); return; }
-  if (s.state === "cancelled") { go("run"); notice("Cancelled."); return; }
+  if (s.state === "done") { rememberJob(null); return openResult({ job: st.job }); }
+  if (s.state === "failed") { rememberJob(null); go(st.kind ? "run" : "where"); notice("The run stopped: " + (s.error || "unknown error")); return; }
+  if (s.state === "cancelled") { rememberJob(null); go(st.kind ? "run" : "where"); notice("Cancelled."); return; }
   setTimeout(poll, 1500);
 }
+
 $("#open-btn").addEventListener("click", async () => {
   try { const r = await api("/api/open", { path: $("#open-path").value.trim() }); openResult({ rid: r.rid, info: r.info }); } catch (err) { notice(err.message); }
 });
@@ -233,7 +271,7 @@ function mute() { const on = $("#muted").checked; map.setPaintProperty("topo", "
 $("#muted").addEventListener("change", mute); ready.then(mute);
 
 // ---- results --------------------------------------------------------------------------------------------------
-const SLIDERS = { tw: ["s-tw", "o-tw", (v) => `terrain ${Math.round(v * 100)} / access ${Math.round((1 - v) * 100)}`], rd: ["s-rd", "o-rd", (v) => v + " m"], td: ["s-td", "o-td", (v) => v + " m"], tf: ["s-tf", "o-tf", (v) => Math.round(v * 100) + "% of a road"] };
+const SLIDERS = { tw: ["s-tw", "o-tw", (v) => `flat ground ${Math.round(v * 100)}, access ${Math.round((1 - v) * 100)}`], rd: ["s-rd", "o-rd", (v) => v + " m"], td: ["s-td", "o-td", (v) => v + " m"], tf: ["s-tf", "o-tf", (v) => Math.round(v * 100) + "% of a road"] };
 const params = () => Object.fromEntries(Object.entries(SLIDERS).map(([k, [id]]) => [k, +$("#" + id).value]));
 
 async function openResult({ job, rid, info }) {
@@ -248,13 +286,13 @@ async function openResult({ job, rid, info }) {
   $("#rtabs [data-t=tune]").hidden = !i.has_cells;
   useRoute(i.access_from === "route");
   $("#where-files").textContent = i.folder; $("#folder-out").textContent = i.folder;
-  $("#summary").innerHTML = `<b>${fmt(i.n)}</b> candidates` + (i.n_wild ? ` (${fmt(i.n_wild)} in wilderness, on foot only)` : "") + `, ${i.km2 < 1 ? fmt(i.km2 * 100) + " ha" : i.km2.toFixed(1) + " km²"} of flat ground.` + (i.best != null ? ` Best score ${i.best.toFixed(0)}.` : "");
+  $("#summary").innerHTML = `<b>${fmt(i.n)}</b> spots` + (i.n_wild ? ` (${fmt(i.n_wild)} in wilderness, on foot only)` : "") + `, ${i.km2 < 1 ? fmt(i.km2 * 100) + " ha" : i.km2.toFixed(1) + " km²"} of flat ground.` + (i.best != null ? ` Best score ${i.best.toFixed(0)}.` : "");
   $("#files").innerHTML = i.files.map(fileItem).join("");
   $("#exported").hidden = true;
   await ready; go("review");
   await loadCandidates();
   await loadShort(); clearCompare(); showTab("tune"); closeDetail(); await loadRan();
-  const [w, s, e, n] = i.bounds; map.fitBounds([[w, s], [e, n]], { padding: 50, duration: 800 });
+  const [w, s, e, n] = i.bounds; map.fitBounds([[w, s], [e, n]], { padding: 50, duration: dur(800) });
   await applyScores();
 }
 async function loadCandidates() {
@@ -285,9 +323,13 @@ function selectCandidate(id) {
   for (const l of ["sel-case", "sel-fill", "sel-line"]) if (map.getLayer(l)) map.setFilter(l, id == null ? NONE : ["==", ["get", "id"], id]);
   if (map.getLayer("pts")) map.setFilter("pts", id == null ? null : ["!=", ["get", "id"], id]);  // the selected one is drawn as its outline instead of a dot
 }
-function closeDetail() { $("#detail").hidden = true; selectCandidate(null); }
+function closeDetail() {
+  const was = !$("#detail").hidden; $("#detail").hidden = true; selectCandidate(null);
+  if (was && st.back && st.back.isConnected) st.back.focus();
+  st.back = null;
+}
 $("#detail-x").addEventListener("click", closeDetail);
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDetail(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") (st.drawing ? cancelDrawing() : closeDetail()); });
 // where the search was: the area (dashed), the route you gave, and anything you ruled out
 async function loadRan() {
   for (const l of ["ran-fill", "ran-line", "ran-route", "ran-excl"]) if (map.getLayer(l)) map.removeLayer(l);
@@ -307,7 +349,7 @@ async function loadRan() {
 }
 function setRanVisible(on) { for (const l of ["ran-fill", "ran-line", "ran-route", "ran-excl"]) if (map.getLayer(l)) map.setLayoutProperty(l, "visibility", on ? "visible" : "none"); }
 $("#ran").addEventListener("change", (e) => setRanVisible(e.target.checked));
-function classColor(scoreExpr, wildExpr) {
+function classColor(scoreExpr) {
   return ["step", scoreExpr, COLORS.fair, 60, COLORS.good, 75, COLORS.ex];
 }
 const CELL_RAMP = ["step", ["get", "cell_score"], "#d73027", 30, "#f46d43", 40, "#fdae61", 50, "#fee08b", 60, "#d9ef8b", 70, "#91cf60", 80, "#1a9850"];
@@ -317,16 +359,17 @@ async function applyScores() {
   if (seq !== st.cellSeq) return;
   st.scores = sc;
   const at = ["at", ["get", "i"], ["literal", sc.score.map((v) => (v == null ? 0 : v))]];
-  const color = classColor(at, ["get", "wild"]);
+  const color = classColor(at);
   map.setPaintProperty("cand-fill", "fill-color", color);
   map.setPaintProperty("cand-line", "line-color", color);
   map.setPaintProperty("pts", "circle-color", color);
-  for (const [k, [id, out, f]] of Object.entries(SLIDERS)) $("#" + out).textContent = f(+$("#" + id).value);
+  syncOut();
   loadCells();
   if (!$("#rt-list").hidden) loadList();
 }
 const applyScoresSoon = debounce(applyScores, 120);
-for (const [, [id]] of Object.entries(SLIDERS)) $("#" + id).addEventListener("input", () => { for (const [k, [i2, o, f]] of Object.entries(SLIDERS)) $("#" + o).textContent = f(+$("#" + i2).value); applyScoresSoon(); });
+function syncOut() { for (const [, [id, out, f]] of Object.entries(SLIDERS)) { const t = f(+$("#" + id).value); $("#" + out).textContent = t; $("#" + id).setAttribute("aria-valuetext", t); } }
+for (const [, [id]] of Object.entries(SLIDERS)) $("#" + id).addEventListener("input", () => { syncOut(); applyScoresSoon(); });
 $("#reset").addEventListener("click", () => { for (const [k, [id]] of Object.entries(SLIDERS)) $("#" + id).value = st.base[k]; applyScores(); });
 
 async function loadCells() {
@@ -338,7 +381,7 @@ async function loadCells() {
     const r = await fetch(withT(`/api/results/${st.rid}/cells`, { bbox, ...params() }), { headers: { "X-Token": TOKEN } });
     const g = await r.json();
     if (seq !== st.cellSeq) return;
-    if (g.truncated) { $("#tip").hidden = false; $("#tip").textContent = "Zoom in a little more to see the cells."; map.getSource("cells").setData(EMPTY); return; }
+    if (g.truncated) { $("#tip").hidden = false; $("#tip").textContent = "Zoom in a little more to see the scored squares."; map.getSource("cells").setData(EMPTY); return; }
     $("#tip").hidden = true;
     map.setPaintProperty("cell-fill", "fill-color", CELL_RAMP);
     map.getSource("cells").setData(g);
@@ -348,7 +391,7 @@ map.on("moveend", debounce(loadCells, 250));
 
 // click a candidate (or a cell inside one) for details
 const isShort = (id) => st.short.some((x) => x.id === id);
-async function showCandidate(id, lngLat) {
+async function showCandidate(id, focus) {
   try {
     const d = await api(`/api/results/${st.rid}/candidate/${id}?` + new URLSearchParams(params()));
     const el = $("#detail-body"); el.innerHTML = "";
@@ -360,18 +403,19 @@ async function showCandidate(id, lngLat) {
     el.append(document.createElement("br"));
     const a = document.createElement("a"); a.href = `https://www.google.com/maps/search/?api=1&query=${d.lat},${d.lng}`; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Open in Google Maps"; el.append(a);
     $("#detail").hidden = false; selectCandidate(id);
+    if (focus) { st.back = document.activeElement; const h3 = $("#detail-body h3"); h3.tabIndex = -1; h3.focus(); }
   } catch (err) { notice(err.message); }
 }
 map.on("click", (e) => {
   if (!st.rid || !["review", "export"].includes(st.page) || st.drawing) return;
   const q = (l) => map.queryRenderedFeatures(e.point, { layers: [l] })[0];
   const f = q("pts") || q("cand-fill") || q("cell-fill");
-  if (f) showCandidate(f.properties.id ?? f.properties.candidate_id, e.lngLat);
+  if (f) showCandidate(f.properties.id ?? f.properties.candidate_id, false);
 });
 map.on("mousemove", (e) => { if (["review", "export"].includes(st.page)) map.getCanvas().style.cursor = map.queryRenderedFeatures(e.point, { layers: ["cand-fill", "pts"] }).length ? "pointer" : ""; });
 
 // take it away
-const WHAT = { gpkg: "For QGIS and ArcGIS. All layers, already styled.", kml: "For CalTopo, Google Earth and Gaia. Folders by score.", geojson: "For CalTopo and web maps.", gpx: "For phones and GPS units. One waypoint per candidate.", toml: "Your settings, to repeat or adjust this search." };
+const WHAT = { gpkg: "For QGIS and ArcGIS. All layers, already styled.", kml: "For CalTopo, Google Earth and Gaia. Folders by score.", geojson: "For CalTopo and web maps.", gpx: "For phones and GPS units. One waypoint per spot.", toml: "Your settings, to repeat or adjust this search." };
 function fileItem(f) {
   const ext = f.split(".").pop(), tuned = /_tuned\./.test(f) ? " (with your slider scores)" : "";
   return `<li><a href="${withT(`/api/results/${st.rid}/file/${encodeURIComponent(f)}`)}" download>${f}</a><small>${(WHAT[ext] || "") + tuned}</small></li>`;
@@ -386,46 +430,64 @@ $("#export").addEventListener("click", async () => {
 });
 $("#save-settings").addEventListener("click", (e) => { e.currentTarget.href = withT(`/api/results/${st.rid}/settings`, params()); });
 $("#reveal").addEventListener("click", () => api("/api/reveal", { path: st.info.folder }));
-$("#again").addEventListener("click", () => {
+function changeRules() {
   const p = params(); $("#tw").value = p.tw; tw(); $("#rd").value = p.rd; $("#td").value = p.td; $("#tf").value = p.tf;
   go("rules");
-});
+}
+$("#again").addEventListener("click", changeRules);
 $("#new").addEventListener("click", () => { go("where"); });
 
 // ---- review tabs ---------------------------------------------------------------------------------------------
 function showTab(t) {
-  $$("#rtabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.t === t));
+  if (t === "tune" && $("#rtabs [data-t=tune]").hidden) t = "list";  // no squares stored: nothing to tune
+  $$("#rtabs button").forEach((b) => { b.setAttribute("aria-selected", b.dataset.t === t); b.tabIndex = b.dataset.t === t ? 0 : -1; });
   for (const x of ["tune", "list", "short", "compare"]) $("#rt-" + x).hidden = x !== t;
   if (t === "list") loadList();
   if (t === "short") renderShort();
   if (t === "compare") loadCompareChoices();
 }
-$$("#rtabs button").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.t)));
+$$("#rtabs button").forEach((b) => {
+  b.id = "tab-" + b.dataset.t; b.setAttribute("aria-controls", "rt-" + b.dataset.t);
+  const p = $("#rt-" + b.dataset.t); p.setAttribute("role", "tabpanel"); p.setAttribute("aria-labelledby", b.id);
+  b.addEventListener("click", () => showTab(b.dataset.t));
+});
+$("#rtabs").addEventListener("keydown", (e) => {  // arrow keys move between tabs
+  const tabs = $$("#rtabs button").filter((b) => !b.hidden), i = tabs.indexOf(document.activeElement);
+  if (i < 0 || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+  e.preventDefault();
+  const n = e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : (i + (e.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+  tabs[n].focus(); showTab(tabs[n].dataset.t);
+});
 
 // ---- list -----------------------------------------------------------------------------------------------------
 const lst = { sort: "rank", dir: "asc", seq: 0 };
-$$("#tbl th[data-k]").forEach((th) => th.addEventListener("click", () => {
-  const k = th.dataset.k;
-  lst.dir = lst.sort === k ? (lst.dir === "asc" ? "desc" : "asc") : (k === "rank" || k === "dist_road_m" ? "asc" : "desc"); lst.sort = k; loadList();
-}));
+$$("#tbl th[data-k]").forEach((th) => {
+  const b = document.createElement("button"); b.type = "button"; b.textContent = th.textContent; th.textContent = ""; th.append(b);
+  b.addEventListener("click", () => {
+    const k = th.dataset.k;
+    lst.dir = lst.sort === k ? (lst.dir === "asc" ? "desc" : "asc") : (k === "rank" || k === "dist_road_m" ? "asc" : "desc"); lst.sort = k; loadList();
+  });
+});
 $("#l-scope").addEventListener("change", loadList);
 async function loadList() {
   const seq = ++lst.seq, scope = $("#l-scope").value;
   const q = { ...params(), sort: lst.sort, dir: lst.dir, scope, limit: 300 };
   const t = await api(`/api/results/${st.rid}/table?` + new URLSearchParams(q));
   if (seq !== lst.seq) return;
-  $$("#tbl th[data-k]").forEach((th) => th.classList.toggle("on", th.dataset.k === lst.sort));
+  $$("#tbl th[data-k]").forEach((th) => { th.classList.toggle("on", th.dataset.k === lst.sort); th.setAttribute("aria-sort", th.dataset.k === lst.sort ? (lst.dir === "asc" ? "ascending" : "descending") : "none"); });
   const body = $("#tbl tbody"); body.innerHTML = "";
   for (const r of t.rows) {
     const tr = document.createElement("tr");
-    const star = document.createElement("button"); star.className = "star" + (isShort(r.id) ? " on" : ""); star.textContent = isShort(r.id) ? "★" : "☆"; star.setAttribute("aria-label", "Toggle shortlist");
+    const star = document.createElement("button"); star.className = "star" + (isShort(r.id) ? " on" : ""); star.textContent = isShort(r.id) ? "★" : "☆"; star.setAttribute("aria-label", "Add or remove spot " + r.id + " on the shortlist");
     star.onclick = (e) => { e.stopPropagation(); toggleShort(r.id); star.className = "star" + (isShort(r.id) ? " on" : ""); star.textContent = isShort(r.id) ? "★" : "☆"; };
     const c0 = document.createElement("td"); c0.append(star); tr.append(c0);
     for (const v of [r.rank, r.score, r.area_m2, r.dist_road_m, r.elev_m]) { const td = document.createElement("td"); td.textContent = v == null ? "-" : fmt(v); tr.append(td); }
-    tr.onclick = () => { map.flyTo({ center: [r.lng, r.lat], zoom: Math.max(map.getZoom(), 15.5), duration: 700 }); setTimeout(() => showCandidate(r.id, [r.lng, r.lat]), 800); };
+    const open = (kb) => { map.flyTo({ center: [r.lng, r.lat], zoom: Math.max(map.getZoom(), 15.5), duration: dur(700) }); setTimeout(() => showCandidate(r.id, kb), dur(800)); };
+    tr.tabIndex = 0; tr.onclick = () => open(false);
+    tr.onkeydown = (e) => { if (e.target === tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); open(true); } };
     body.append(tr);
   }
-  $("#l-note").textContent = t.total > t.rows.length ? `Showing ${t.rows.length} of ${fmt(t.total)}. Download the CSV for all of them.` : `${fmt(t.total)} candidates.`;
+  $("#l-note").textContent = t.total > t.rows.length ? `Showing ${t.rows.length} of ${fmt(t.total)}. Download the CSV for all of them.` : `${fmt(t.total)} spots.`;
   $("#csv").href = withT(`/api/results/${st.rid}/csv`, { ...params(), scope: "all" });
   $("#csv2").href = $("#csv").href;
 }
@@ -440,7 +502,7 @@ function toggleShort(id) {
 }
 function shortChanged(save) {
   const ids = st.short.map((x) => x.id);
-  for (const l of ["short-line", "short-ring"]) if (map.getLayer(l)) map.setFilter(l, ["in", ["get", "id"], ["literal", ids]]);
+  for (const l of ["short-line"]) if (map.getLayer(l)) map.setFilter(l, ["in", ["get", "id"], ["literal", ids]]);
   $("#short-n").textContent = $("#short-n2").textContent = ids.length;
   $("#short-callout").hidden = !ids.length;
   if (save) saveShort();
@@ -448,12 +510,12 @@ function shortChanged(save) {
 }
 function renderShort() {
   const ul = $("#short"); ul.innerHTML = "";
-  if (!st.short.length) { ul.innerHTML = '<li class="hint">Nothing yet. Use the ☆ in the List tab or in a candidate\'s popup.</li>'; return; }
+  if (!st.short.length) { ul.innerHTML = '<li class="hint">Nothing yet. Use the ☆ in the List tab or in a spot\'s details.</li>'; return; }
   st.short.forEach((x, i) => {
     const li = document.createElement("li");
-    const inp = document.createElement("input"); inp.type = "text"; inp.value = x.label; inp.placeholder = `Camp ${i + 1} (candidate ${x.id})`; inp.setAttribute("aria-label", "Name for candidate " + x.id);
+    const inp = document.createElement("input"); inp.type = "text"; inp.value = x.label; inp.placeholder = `Camp ${i + 1} (spot ${x.id})`; inp.setAttribute("aria-label", "Name for spot " + x.id);
     inp.oninput = () => { x.label = inp.value; saveShort(); };
-    const go2 = document.createElement("button"); go2.className = "btn"; go2.textContent = "Show"; go2.onclick = async () => { const d = await api(`/api/results/${st.rid}/candidate/${x.id}?` + new URLSearchParams(params())); map.flyTo({ center: [d.lng, d.lat], zoom: 16, duration: 700 }); setTimeout(() => showCandidate(x.id, [d.lng, d.lat]), 800); };
+    const go2 = document.createElement("button"); go2.className = "btn"; go2.textContent = "Show"; go2.onclick = async () => { const d = await api(`/api/results/${st.rid}/candidate/${x.id}?` + new URLSearchParams(params())); map.flyTo({ center: [d.lng, d.lat], zoom: 16, duration: dur(700) }); setTimeout(() => showCandidate(x.id, true), dur(800)); };
     const rm = document.createElement("button"); rm.className = "star on"; rm.textContent = "★"; rm.setAttribute("aria-label", "Remove from shortlist"); rm.onclick = () => toggleShort(x.id);
     li.append(rm, inp, go2); ul.append(li);
   });
@@ -475,7 +537,7 @@ async function loadCompareChoices() {
   const items = (await api("/api/recent")).items.filter((i) => i.path !== (st.info && st.info.path));
   const sel = $("#cmp-with"); sel.innerHTML = "";
   if (!items.length) sel.innerHTML = "<option value=''>No other searches yet</option>";
-  items.forEach((i) => { const o = document.createElement("option"); o.value = i.path; o.textContent = `${i.name} (${fmt(i.n || 0)} candidates)`; sel.append(o); });
+  items.forEach((i) => { const o = document.createElement("option"); o.value = i.path; o.textContent = `${i.name} (${fmt(i.n || 0)} spots)`; sel.append(o); });
 }
 function clearCompare() { ["cmp-line"].forEach((id) => map.getLayer(id) && map.removeLayer(id)); map.getSource("cmp") && map.removeSource("cmp"); $("#cmp-out").innerHTML = ""; }
 $("#cmp-clear").addEventListener("click", clearCompare);
@@ -492,9 +554,9 @@ $("#cmp-go").addEventListener("click", async () => {
     const row = (l, a, b) => `<tr><td>${l}</td><td>${a ?? "-"}</td><td>${b ?? "-"}</td></tr>`;
     const f = (v, d = 0) => (v == null ? null : fmt(v, d));
     $("#cmp-out").innerHTML = `<table class="cmp"><thead><tr><th></th><th>This (${c.a.name})</th><th style="color:#1f5fd1">Other (${c.b.name})</th></tr></thead><tbody>` +
-      row("Candidates", f(c.a.n), f(c.b.n)) + row("Score 75+", f(c.a.excellent), f(c.b.excellent)) + row("Best score", f(c.a.best), f(c.b.best)) + row("Typical score", f(c.a.typical), f(c.b.typical)) +
+      row("Spots", f(c.a.n), f(c.b.n)) + row("Score 75+", f(c.a.excellent), f(c.b.excellent)) + row("Best score", f(c.a.best), f(c.b.best)) + row("Average score", f(c.a.typical), f(c.b.typical)) +
       row("Flat ground km²", f(c.a.km2, 2), f(c.b.km2, 2)) + row("Wilderness", f(c.a.wild), f(c.b.wild)) + `</tbody></table>` +
-      `<p class="hint">${fmt(c.a_in_b)} of this search's ${fmt(c.n_a)} candidates overlap one in the other search; ${fmt(c.b_in_a)} of the other's ${fmt(c.n_b)} overlap one here. Scores are the stored ones from each run.</p>`;
+      `<p class="hint">${fmt(c.a_in_b)} of this search's ${fmt(c.n_a)} spots overlap one in the other search; ${fmt(c.b_in_a)} of the other's ${fmt(c.n_b)} overlap one here. Scores are the stored ones from each run.</p>`;
   } catch (err) { $("#cmp-out").textContent = ""; notice(err.message); }
 });
 
@@ -508,7 +570,7 @@ async function loadRecent() {
     const li = document.createElement("li");
     const b = document.createElement("button"); b.className = "btn wide"; b.style.justifyContent = "space-between";
     const d = new Date(i.when * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-    b.innerHTML = ""; const n = document.createElement("b"); n.textContent = i.name; const m = document.createElement("small"); m.textContent = `${fmt(i.n || 0)} candidates, ${d}`; b.append(n, m);
+    b.innerHTML = ""; const n = document.createElement("b"); n.textContent = i.name; const m = document.createElement("small"); m.textContent = `${fmt(i.n || 0)} spots, ${d}`; b.append(n, m);
     b.onclick = async () => { try { const r = await api("/api/open", { path: i.path }); openResult({ rid: r.rid, info: r.info }); } catch (err) { notice(err.message); } };
     li.append(b); ul.append(li);
   }
@@ -516,5 +578,11 @@ async function loadRecent() {
 
 // ---- start ----------------------------------------------------------------------------------------------------
 const openId = new URLSearchParams(location.search).get("open");
+$$(".page h2").forEach((h) => (h.tabIndex = -1));
 go("where");
+st.started = true;
 if (openId) ready.then(() => openResult({ rid: openId }));
+else {
+  let saved = null; try { saved = sessionStorage.getItem(JOBKEY); } catch { /* private mode */ }
+  if (saved) api("/api/job/" + saved).then((s) => { if (!["done", "failed", "cancelled"].includes(s.state)) { st.job = saved; go("working"); poll(); } else rememberJob(null); }).catch(() => rememberJob(null));
+}
