@@ -28,15 +28,33 @@ def _name(r) -> str:
     return f"#{int(r['rank'])} score {r['score']:.0f}"
 
 
-def _desc(r) -> str:
+UNITS = ("imperial", "metric")
+
+
+def _units(units):
+    if units not in UNITS:
+        raise SystemExit(f"units must be one of {', '.join(UNITS)}, not {units!r}.")
+    return units
+
+
+def _len(m, units) -> str:
+    return f"{m * 3.28084:,.0f} ft" if units == "imperial" else f"{m:,.0f} m"
+
+
+def _area(m2, units) -> str:
+    return f"{m2 * 10.7639:,.0f} sq ft" if units == "imperial" else f"{m2:,.0f} m2"
+
+
+def _desc(r, units: str = "imperial") -> str:
+    units = _units(units)
     bits = [f"Score {r['score']:.0f} (best cell {r['score_best']:.0f}); terrain {r['terrain_score']:.0f}, access {r['access_score']:.0f}"]
     if r["wild"] == 1:
         bits += ["Inside designated wilderness: on foot only"]
-    bits += [f"{r['area_m2']:,.0f} m2 flat, mean slope {r['mean_slope_pct']:.1f}%, elevation {r['elev_m']:.0f} m"]
+    bits += [f"{_area(r['area_m2'], units)} flat, mean slope {r['mean_slope_pct']:.1f}%, elevation {_len(r['elev_m'], units)}"]
     if r.get("access_from") == "route":
-        bits += [f"{r['dist_road_m']:.0f} m from your route" + (f"; nearest road {r['nearest_road_m']:.0f} m ({r['road_class']}); {r['road_status']}" if r.get("nearest_road_m") == r.get("nearest_road_m") else "")]
+        bits += [f"{_len(r['dist_road_m'], units)} from your route" + (f"; nearest road {_len(r['nearest_road_m'], units)} ({r['road_class']}); {r['road_status']}" if r.get("nearest_road_m") == r.get("nearest_road_m") else "")]
     elif r["dist_road_m"] == r["dist_road_m"]:
-        bits += [f"nearest road {r['dist_road_m']:.0f} m ({r['road_class']}); {r['road_status']}"]
+        bits += [f"nearest road {_len(r['dist_road_m'], units)} ({r['road_class']}); {r['road_status']}"]
     owner = r["land_owner"] + (f" {r['land_designation']}" if r["land_designation"] else "")
     bits += [f"Land: {owner}" + (f"; canopy {r['canopy_pct']:.0f}%" if r["canopy_pct"] == r["canopy_pct"] else "")]
     bits += ["Candidate only: check current orders, closures and the ground."]
@@ -49,11 +67,11 @@ def _klass(r):
             return label, color
 
 
-def select(patches, spots, top: int):
+def select(patches, spots, top: int, units: str = "imperial"):
     """The best `top` patches overall (wilderness included), with names, descriptions and classes."""
     sel = patches.sort_values("rank").head(top).copy()
     sel["name"] = sel.apply(_name, axis=1)
-    sel["description"] = sel.apply(_desc, axis=1)
+    sel["description"] = sel.apply(_desc, axis=1, units=units)
     sel["klass"], sel["color"] = zip(*sel.apply(_klass, axis=1)) if len(sel) else ([], [])
     pts = spots.set_index("id").loc[sel["id"]].reset_index()
     pts["name"], pts["description"], pts["klass"], pts["color"] = sel["name"].values, sel["description"].values, sel["klass"].values, sel["color"].values
@@ -122,7 +140,7 @@ def write_gpx(path: Path, pts, title: str):
                     f"<metadata><name>{escape(title)}</name></metadata>{wpts}</gpx>\n", encoding="utf-8")
 
 
-def write_shortlist(out: Path, patches, spots, items: list, formats=("kml", "geojson", "gpx")) -> list:
+def write_shortlist(out: Path, patches, spots, items: list, formats=("kml", "geojson", "gpx"), units: str = "imperial") -> list:
     """The candidates the user starred, with their own labels, as one small set for a planning tool.
     items: [{"id": 5, "label": "Camp 1", "note": "near the creek"}, ...] in the order to keep."""
     import geopandas as gpd  # noqa: F401  (patches/spots are GeoDataFrames)
@@ -138,7 +156,7 @@ def write_shortlist(out: Path, patches, spots, items: list, formats=("kml", "geo
 
     def text(r):
         note = (info[int(r["id"])].get("note") or "").strip()
-        return (note + "\n" if note else "") + _desc(r)
+        return (note + "\n" if note else "") + _desc(r, units)
     sel["name"] = sel.apply(label, axis=1)
     sel["description"] = sel.apply(text, axis=1)
     sel["klass"], sel["color"] = "Shortlist", "#B5452B"
@@ -210,7 +228,7 @@ def write_search_area(out: Path, area, excl=None, route=None):
     Path(f"{out}.area.json").write_text(json.dumps(fc, separators=(",", ":")))
 
 
-def write_all(out: Path, result: dict, formats=FORMATS, top: int = 300, cells: bool = True) -> list:
+def write_all(out: Path, result: dict, formats=FORMATS, top: int = 300, cells: bool = True, units: str = "imperial") -> list:
     """Write the chosen formats next to `out` (a path without extension); returns the files written."""
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -220,7 +238,7 @@ def write_all(out: Path, result: dict, formats=FORMATS, top: int = 300, cells: b
         write_gpkg(_ext(out, "gpkg"), result["patches"], result["spots"], result["cells"] if cells else None)
         written.append(_ext(out, "gpkg"))
     if {"kml", "geojson", "gpx"} & set(formats):
-        sel, pts = select(result["patches"], result["spots"], top)
+        sel, pts = select(result["patches"], result["spots"], top, units)
         if "kml" in formats:
             write_kml(_ext(out, "kml"), sel, pts, title); written.append(_ext(out, "kml"))
         if "geojson" in formats:

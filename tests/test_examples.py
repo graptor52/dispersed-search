@@ -100,8 +100,12 @@ def test_descriptions_say_how_far_from_the_route():
     r = {"rank": 1, "score": 70.0, "score_best": 75.0, "terrain_score": 60.0, "access_score": 80.0, "wild": 0, "area_m2": 500.0, "mean_slope_pct": 3.0,
          "elev_m": 800.0, "dist_road_m": 120.0, "nearest_road_m": 3000.0, "road_class": "dirt road", "road_status": "Not on the MVUM", "access_from": "route",
          "land_owner": "USFS", "land_designation": "", "canopy_pct": 10.0}
-    assert "120 m from your route; nearest road 3000 m" in export._desc(r)
-    assert "nearest road 120 m" in export._desc({**r, "access_from": "roads"})
+    assert "120 m from your route; nearest road 3,000 m" in export._desc(r, "metric")
+    assert "nearest road 120 m" in export._desc({**r, "access_from": "roads"}, "metric")
+    assert "394 ft from your route; nearest road 9,843 ft" in export._desc(r)  # imperial is the default
+    assert "5,382 sq ft flat" in export._desc(r) and "elevation 2,625 ft" in export._desc(r)
+    with pytest.raises(SystemExit):
+        export._desc(r, "furlongs")
 
 
 def test_a_failed_refresh_of_the_osm_extract_list_uses_the_saved_copy(tmp_path, monkeypatch):

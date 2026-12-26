@@ -42,6 +42,7 @@ SCHEMA = [
     S("output", "name", "str", None, "Output path without an extension, e.g. ~/maps/slo."),
     S("output", "formats", "list", ["gpkg", "kml", "geojson", "gpx"], "Files to write: gpkg, kml, geojson, gpx."),
     S("output", "top", "int", 300, "Candidates per group in the KML, GeoJSON and GPX files.", 1, 100000),
+    S("output", "units", "choice", "imperial", "Units in the text of the KML, GeoJSON and GPX files: imperial (feet, square feet) or metric (metres).", choices=("imperial", "metric")),
     S("output", "cells", "bool", True, "Include the 25 m cell layer in the GeoPackage (large)."),
     S("terrain", "max_slope_pct", "float", 8.0, "Steepest ground that counts as flat, in percent.", 1, 30),
     S("terrain", "min_patch_m2", "float", None, "Smallest flat patch to keep, in m2 (default 150 at 1 m, 300 at 10 m).", 10, 100000),

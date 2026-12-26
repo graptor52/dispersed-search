@@ -216,7 +216,7 @@ def make_handler(app: App):
                     return self._json({"items": r.shortlist()})
                 if method == "POST" and what == "shortlistfiles":
                     b = self.jbody()
-                    files = r.shortlist_files(b.get("params", {}), b.get("formats") or ["kml", "geojson", "gpx"])
+                    files = r.shortlist_files(b.get("params", {}), b.get("formats") or ["kml", "geojson", "gpx"], b.get("units") or "imperial")
                     return self._json({"files": [f.name for f in files], "folder": str(r.folder)})
                 if method == "GET" and what == "table":
                     return self._json(r.table(q, q.get("sort", "rank"), q.get("dir") == "desc", q.get("scope", "all"), min(int(q.get("limit", 300)), 5000)))
@@ -236,10 +236,10 @@ def make_handler(app: App):
                     bbox = [float(x) for x in q["bbox"].split(",")]
                     return self._send(200, json.dumps(r.cells_geojson(bbox, q), separators=(",", ":")).encode())
                 if method == "GET" and what == "candidate":
-                    return self._json(r.candidate(int(arg), q))
+                    return self._json(r.candidate(int(arg), q, q.get("units") or "imperial"))
                 if method == "POST" and what == "export":
                     b = self.jbody()
-                    files = r.tuned_files(b.get("params", {}), b.get("formats") or ["kml", "geojson", "gpx"], int(b.get("top", 300)))
+                    files = r.tuned_files(b.get("params", {}), b.get("formats") or ["kml", "geojson", "gpx"], int(b.get("top", 300)), b.get("units") or "imperial")
                     return self._json({"files": [f.name for f in files], "folder": str(r.folder)})
                 if method == "GET" and what == "settings":
                     return self._send(200, r.tuned_settings(q).encode(), "text/plain; charset=utf-8",
