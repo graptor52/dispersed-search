@@ -121,7 +121,7 @@ class Job:
         done = 0.65 * dlf + 0.35 * cf if dl else cf
         if self.dl_started and 0.03 < done < 1:
             left = (time.time() - self.dl_started) * (1 - done) / done
-            parts.append(f"about {left / 60:.0f} min left" if left >= 90 else "under 2 min left")
+            parts.append(f"About {left / 60:.0f} min left" if left >= 90 else "Under 2 min left")
         self.stage = ". ".join(parts) if parts else "Preparing elevation tiles"
 
     def _line(self, line: str):

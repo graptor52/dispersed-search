@@ -1,5 +1,7 @@
 """Legal-land layer from PAD-US (USGS Protected Areas Database)."""
 import json
+import os
+import threading
 import time
 
 import geopandas as gpd
@@ -130,9 +132,30 @@ def fetch_legal_land(cfg):
                     gpd.GeoDataFrame({"agency": [], "geometry": []}, geometry="geometry", crs="EPSG:4326"))
         raise SystemExit("The BLM land-ownership service returned nothing for this area (it does this when it is overloaded). "
                          "Run the same command again in a few minutes.")
-    pad = gpd.GeoDataFrame.from_features(fc["features"], crs="EPSG:4326")
-    sma = gpd.GeoDataFrame.from_features(sma_fc["features"], crs="EPSG:4326")
-    return build_legal(pad, sma, cfg)
+    # Repairing national-forest outlines takes about 10 s, so the answer is kept until the downloads or the land rules change.
+    src = [cache.path(cfg.cache_dir, n, *cfg.bbox, ext="geojson") for n in ("padus", "sma")]
+    rules = [sorted(cfg.legal_managers), sorted(cfg.legal_pub_access), sorted(cfg.excluded_designations), sorted(dict(cfg.wilderness_designations).items())]
+    kept = cache.path(cfg.cache_dir, "legal", *cfg.bbox, *map(str, rules), *(f.stat().st_mtime_ns for f in src if f.exists()), ext="json")
+    if kept.exists():
+        try:
+            return tuple(gpd.GeoDataFrame(d["cols"], geometry=shapely.from_wkb(d["wkb"]), crs="EPSG:4326") for d in json.loads(kept.read_text()))
+        except (ValueError, KeyError, shapely.errors.GEOSException):  # cut short by a crash: build it again
+            pass
+    pad = _trim(gpd.GeoDataFrame.from_features(fc["features"], crs="EPSG:4326"), cfg.bbox)
+    sma = _trim(gpd.GeoDataFrame.from_features(sma_fc["features"], crs="EPSG:4326"), cfg.bbox)
+    out = build_legal(pad, sma, cfg)
+    tmp = kept.with_suffix(f".{os.getpid()}.{threading.get_ident()}.tmp")
+    tmp.write_text(json.dumps([{"cols": {c: g[c].tolist() for c in g.columns if c != "geometry"}, "wkb": shapely.to_wkb(g.geometry.to_numpy(), hex=True).tolist()} for g in out]))
+    tmp.replace(kept)
+    return out
+
+
+def _trim(gdf, bbox, pad=0.001):
+    """Cut statewide shapes to the area. Invalid ones are repaired whole first: cutting them as they are could misplace land."""
+    g = gdf.geometry.to_numpy().copy()
+    bad = ~shapely.is_valid(g)
+    g[bad] = shapely.make_valid(g[bad])
+    return gdf.assign(geometry=shapely.clip_by_rect(g, bbox[0] - pad, bbox[1] - pad, bbox[2] + pad, bbox[3] + pad))
 
 
 def designation_at(legal: gpd.GeoDataFrame, points) -> list:

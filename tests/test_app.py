@@ -193,3 +193,34 @@ def test_recent_searches_remember_what_you_opened(tmp_path, monkeypatch):
     assert [(i["name"], i["n"]) for i in recent.load()] == [("a", 6)]
     f.unlink()
     assert recent.load() == []  # files that are gone drop out
+
+
+def test_download_all_is_a_zip_of_every_type(served):
+    import io
+    import zipfile
+    base, app = served
+    z = zipfile.ZipFile(io.BytesIO(get(base, app, "/api/results/r1/download/zip?tw=0.9&top=5")[1]))
+    assert sorted(z.namelist()) == ["t.csv", "t.geojson", "t.gpkg", "t.gpx", "t.kml"]
+    assert z.read("t.csv") == get(base, app, "/api/results/r1/download/csv?tw=0.9&top=5")[1]
+
+
+def test_the_chosen_route_and_exclusions_come_back_with_the_area(served, tmp_path):
+    from shapely.geometry import LineString
+    base, app = served
+    gpd.GeoDataFrame(geometry=[LineString([(-120.3, 35.3), (-120.29, 35.31)])], crs=4326).to_file(tmp_path / "r.geojson", driver="GeoJSON")
+    gpd.GeoDataFrame(geometry=[box(-120.3, 35.3, -120.29, 35.31)], crs=4326).to_file(tmp_path / "x.geojson", driver="GeoJSON")
+    a = post(base, app, "/api/area", {"kind": "route", "path": str(tmp_path / "r.geojson"), "within": "1mi", "exclude": [str(tmp_path / "x.geojson")]})
+    assert [f["properties"]["kind"] for f in a["geojson"]["features"]] == ["area", "exclude", "route"]
+    b = post(base, app, "/api/area", {"kind": "boundary", "path": str(tmp_path / "x.geojson")})
+    assert [f["properties"]["kind"] for f in b["geojson"]["features"]] == ["area"]
+
+
+def test_every_output_uses_the_same_score_colors():
+    import re
+    from pathlib import Path
+    want = {c.lower() for _, _, c in export.CLASSES}
+    js = (server.STATIC / "app.js").read_text()
+    assert set(re.findall(r"#[0-9a-f]{6}", js[js.index("const RAMP"):].splitlines()[0])) == want
+    rgb = {",".join(str(int(c[i:i + 2], 16)) for i in (1, 3, 5)) for c in want}
+    for qml in Path(export.STYLES).glob("*.qml"):
+        assert all(f"{v},255" in qml.read_text() or f"{v},230" in qml.read_text() for v in rgb), qml.name

@@ -9,8 +9,10 @@
 </head>
 <body>
 <aside id="panel" aria-label="Search steps">
-  <header><h1>dispersed</h1><p>Finds flat ground on Forest Service and BLM land and saves it as files for your planning tool.</p>
-    <label class="units">Units <select id="units"><option value="imperial">US (feet, miles)</option><option value="metric">Metric (m, km)</option></select></label></header>
+  <header>
+    <h1>dispersed</h1>
+    <select id="units" aria-label="Units"><option value="imperial">Feet</option><option value="metric">Meters</option></select>
+  </header>
   <ol id="steps" aria-label="Steps">
     <li data-s="where">Where</li><li data-s="rules">Rules</li><li data-s="run">Search</li><li data-s="review">Results</li>
   </ol>
@@ -20,37 +22,33 @@
   <!-- 1 WHERE -->
   <section class="page" id="p-where">
     <h2>Where do you want to camp?</h2>
-    <p class="hint">Choose one.</p>
     <div class="choice" id="c-file">
-      <label class="file"><input type="file" id="f-area" accept=".gpx,.geojson,.json,.kml,.gpkg,.shp,.zip"><span id="n-area"><b>Upload a trail or an area</b><small>GPX track, GeoJSON, KML, GeoPackage or zipped shapefile. A line (a trail or route) searches along it; a polygon searches inside it.</small></span></label>
+      <label class="file"><input type="file" id="f-area" accept=".gpx,.geojson,.json,.kml,.gpkg,.shp,.zip"><span id="n-area"><b>Upload a route or area</b><small>GPX, KML, GeoJSON, GeoPackage, shapefile</small></span></label>
       <div id="route-opts" hidden>
-        <label>Search within <span class="inline"><input type="number" id="within-n" value="1.5" min="0.1" step="0.25"><select id="within-u"><option value="mi">mi</option><option value="ft">ft</option><option value="km">km</option><option value="m">m</option></select></span> of the trail</label>
-        <input type="range" id="within-r" min="0.25" max="15" step="0.25" value="1.5" aria-label="Search distance">
+        <label for="within-n">Distance from route</label>
+        <div class="within"><input type="range" id="within-r" min="0.25" max="15" step="0.25" value="1.5" aria-label="Distance from route"><input type="number" id="within-n" value="1.5" min="0.1" step="0.25"><select id="within-u" aria-label="Distance unit"><option value="mi">mi</option><option value="ft">ft</option><option value="km">km</option><option value="m">m</option></select></div>
       </div>
     </div>
     <div class="choice" id="c-county">
-      <label>Or pick a county <input type="text" id="county" placeholder="San Luis Obispo, CA" autocomplete="off"></label>
+      <label>County <input type="text" id="county" placeholder="San Luis Obispo, CA" autocomplete="off"></label>
     </div>
     <div class="choice" id="c-box">
-      <button type="button" id="draw" class="btn wide"><b>Or draw a box on the map</b></button>
-      <p class="hint" id="draw-hint" hidden>Click and drag on the map, or touch and drag. Press Esc to cancel.</p>
-      <details class="typed"><summary>Or type the corners of a box</summary>
+      <button type="button" id="draw" class="btn wide">Draw a box on the map</button>
+      <details class="typed"><summary>Type coordinates</summary>
         <div class="grid2">
-          <label>West (longitude) <input type="number" id="bx-w" step="any" placeholder="-120.9"></label>
-          <label>East (longitude) <input type="number" id="bx-e" step="any" placeholder="-120.5"></label>
-          <label>South (latitude) <input type="number" id="bx-s" step="any" placeholder="35.2"></label>
-          <label>North (latitude) <input type="number" id="bx-n" step="any" placeholder="35.4"></label>
+          <label>West <input type="number" id="bx-w" step="any" placeholder="-120.9"></label>
+          <label>East <input type="number" id="bx-e" step="any" placeholder="-120.5"></label>
+          <label>South <input type="number" id="bx-s" step="any" placeholder="35.2"></label>
+          <label>North <input type="number" id="bx-n" step="any" placeholder="35.4"></label>
         </div>
         <button type="button" class="btn" id="bx-go">Use this box</button>
       </details>
     </div>
-    <p id="area-info" class="info" hidden></p>
-    <p id="need" class="hint">Choose a trail, an area, a county or a box to continue.</p>
     <div id="recent-box" hidden>
-      <h3>Recent searches</h3>
-      <ul id="recent" class="files"></ul>
+      <h3>Recent</h3>
+      <ul id="recent" class="rows"></ul>
     </div>
-    <details class="open-old"><summary>Open a result by path</summary>
+    <details class="open-old"><summary>Open a saved search</summary>
       <label>Path to a .gpkg <input type="text" id="open-path" placeholder="/path/to/camping.gpkg"></label>
       <button type="button" id="open-btn" class="btn">Open</button>
     </details>
@@ -59,120 +57,108 @@
   <!-- 2 RULES -->
   <section class="page" id="p-rules" hidden>
     <h2>What makes a good spot?</h2>
-    <p class="hint">The defaults work for most searches.</p>
-    <label>Count ground as flat if it is under <span class="inline"><input type="number" id="slope" value="8" min="1" max="30" step="0.5"> % slope</span></label>
+    <label class="line">Steepest slope <span class="inline"><input type="number" id="slope" value="8" min="1" max="30" step="0.5">%</span></label>
     <label>What matters more
-      <input type="range" id="tw" min="0" max="1" step="0.05" value="0.55" aria-describedby="tw-v">
-      <span class="scale" aria-hidden="true"><span>Easy access</span><span id="tw-v"></span><span>Flat ground</span></span>
+      <input type="range" id="tw" min="0" max="1" step="0.05" value="0.55">
+      <span class="scale" aria-hidden="true"><span id="tw-a"></span><span id="tw-f"></span></span>
     </label>
-    <label id="access-from" hidden>How should access be judged?
+    <label id="access-from" hidden>Access from
       <select id="afrom">
-        <option value="route">From my route (backpacking)</option>
-        <option value="roads">From roads and trails (driving)</option>
+        <option value="route">My route</option>
+        <option value="roads">Any road or trail</option>
       </select>
-      <span class="hint">Route: spots close to the trail you uploaded score best. Roads: spots close to any road or trail do.</span>
     </label>
-    <label class="check"><input type="checkbox" id="wild" checked> Include designated wilderness (on foot only, scored like other land)</label>
+    <label class="check"><input type="checkbox" id="wild" checked> Include wilderness (on foot only)</label>
     <div>
-      <label class="file small"><input type="file" id="f-excl" multiple accept=".geojson,.json,.kml,.gpkg,.zip"><span>Add areas to exclude (fire closures, private land)</span></label>
+      <label class="file small"><input type="file" id="f-excl" multiple accept=".geojson,.json,.kml,.gpkg,.zip"><span>Exclude an area</span></label>
       <ul id="excl" class="chips"></ul>
     </div>
     <details>
       <summary>More settings</summary>
-      <label>Elevation resolution <select id="res"><option value="1">1 m (best, large downloads)</option><option value="10">10 m (fast, cannot see small flat spots)</option></select></label>
+      <label>Elevation data <select id="res"><option value="1">1 m (best)</option><option value="10">10 m (fast, misses small spots)</option></select></label>
       <label>Smallest flat area (<span class="u-area"></span>) <input type="number" id="minpatch" placeholder="default" min="10"></label>
-      <label>Smallest flat area beside a road or trail, for turnouts (<span class="u-area"></span>) <input type="number" id="sidepatch" min="0"></label>
+      <label>Smallest roadside flat area (<span class="u-area"></span>) <input type="number" id="sidepatch" min="0"></label>
       <label><span id="l-rd"></span> <input type="number" id="rd" value="400" min="10"></label>
       <label class="trail-only"><span id="l-td"></span> <input type="number" id="td" value="800" min="10"></label>
-      <label class="trail-only">How much a trail counts compared with a road (1 = the same) <input type="number" id="tf" value="0.6" min="0" max="1" step="0.05"></label>
+      <label class="trail-only">Trails compared with roads (1 = same) <input type="number" id="tf" value="0.6" min="0" max="1" step="0.05"></label>
     </details>
   </section>
 
-  <!-- 3 RUN -->
+  <!-- 3 SEARCH -->
   <section class="page" id="p-run" hidden>
     <h2>Ready to search</h2>
-    <ul id="recap" class="recap"></ul>
-    <div id="est" class="est">Working out the size of the job...</div>
-    <p class="hint">The slow part is downloading elevation data. It is kept on disk, so searching the same ground again is quick.</p>
-    <label>Name this search <input type="text" id="name" value="camping"></label>
-    <details><summary>Where it is kept</summary><label>Folder <input type="text" id="folder" placeholder="~/dispersed/camping"></label></details>
-    <button id="run" class="btn primary wide" disabled>Find campsites</button>
+    <p id="recap" class="sub"></p>
+    <dl id="est" class="stats">
+      <div><dt>Time</dt><dd id="e-time"></dd></div><div><dt>Download</dt><dd id="e-size"></dd></div><div><dt>Public land</dt><dd id="e-land"></dd></div>
+    </dl>
+    <p id="est-err" class="err" role="alert" hidden></p>
+    <label>Name <input type="text" id="name" value="camping"></label>
+    <button id="run" class="btn primary wide" disabled><span class="spin" aria-hidden="true"></span><span id="run-t" role="status">Start search</span></button>
+    <details><summary>Save location</summary><label>Folder <input type="text" id="folder" placeholder="~/dispersed/camping"></label></details>
   </section>
 
-  <!-- RUNNING -->
+  <!-- SEARCHING -->
   <section class="page" id="p-working" hidden>
     <h2>Searching</h2>
     <div class="bar"><div id="bar-fill"></div></div>
     <p id="stage" class="stage">Starting</p>
-    <p id="elapsed" class="hint"></p>
-    <p id="quiet" class="hint" hidden></p>
-    <p class="hint">You can leave this tab open and come back. Keep the terminal running.</p>
-    <details><summary>Details</summary><pre id="log"></pre></details>
+    <p class="sub"><span id="elapsed"></span> · Keep the terminal open</p>
+    <p id="quiet" class="sub" hidden></p>
     <button id="cancel" class="btn">Cancel</button>
+    <details><summary>Log</summary><pre id="log"></pre></details>
   </section>
 
-  <!-- 4 REVIEW -->
+  <!-- 4 RESULTS -->
   <section class="page" id="p-review" hidden>
-    <h2>Results</h2>
-    <p id="summary" class="info"></p>
-    <div class="legend"><b>Spot score</b> <i style="background:#1a7a3a"></i>75+ <i style="background:#6db35b"></i>60 to 75 <i style="background:#d9c24a"></i>under 60</div>
-    <div class="legend"><b>Squares</b> (zoomed in) <i style="background:#d73027"></i>under 30 <i style="background:#f46d43"></i>30 <i style="background:#fdae61"></i>40 <i style="background:#fee08b"></i>50 <i style="background:#d9ef8b"></i>60 <i style="background:#91cf60"></i>70 <i style="background:#1a9850"></i>80+</div>
-    <details class="score-help"><summary>What does the score mean?</summary>
-      <p class="hint">A number from 0 to 100 that blends how flat the ground is with how easy it is to reach. By default that is 55% flat ground and 45% access. The sliders below change the mix. It says nothing about shade, views, water or whether camping is allowed there.</p>
-    </details>
-    <label class="check" id="ran-row" hidden><input type="checkbox" id="ran" checked> Show where I searched (dashed outline; blue line is your route)</label>
-    <p class="hint">Click a spot for details. Zoom in to see the 25 m (80 ft) squares scored inside it.</p>
+    <h2 id="r-n">Results</h2>
+    <p id="summary" class="sub"></p>
     <div class="tabs" id="rtabs" role="tablist">
-      <button role="tab" data-t="tune" aria-selected="true">Adjust scoring</button>
-      <button role="tab" data-t="list" aria-selected="false">List</button>
-      <button role="tab" data-t="short" aria-selected="false">Shortlist <span id="short-n">0</span></button>
+      <button role="tab" data-t="list" aria-selected="true">List</button>
+      <button role="tab" data-t="short" aria-selected="false">Shortlist <span id="short-n"></span></button>
+      <button role="tab" data-t="tune" aria-selected="false">Scoring</button>
       <button role="tab" data-t="compare" aria-selected="false">Compare</button>
     </div>
-    <div class="rt" id="rt-tune">
-      <p class="hint">The map recolors as you drag. Slope, patch size and excluded areas need a new run.</p>
-      <label>Flat ground vs access <output id="o-tw"></output><input type="range" id="s-tw" min="0" max="1" step="0.05"><span class="scale" aria-hidden="true"><span>Easy access</span><span>Flat ground</span></span></label>
-      <label><span id="l-srd"></span> <output id="o-rd"></output><input type="range" id="s-rd" min="50" max="3000" step="50"></label>
-      <label class="trail-only">How far access reaches from a trail <output id="o-td"></output><input type="range" id="s-td" min="50" max="5000" step="50"></label>
-      <label class="trail-only">How much a trail counts compared with a road <output id="o-tf"></output><input type="range" id="s-tf" min="0" max="1" step="0.05"></label>
-      <button class="btn" id="reset">Back to the values used in the run</button>
-    </div>
-    <div class="rt" id="rt-list" hidden>
-      <div class="inline wrap"><label>Show <select id="l-scope"><option value="all">All</option><option value="outside">Outside wilderness</option><option value="wild">Wilderness only</option></select></label></div>
-      <div class="tbl"><table id="tbl"><thead><tr><th><span class="sr">Shortlist</span></th><th data-k="rank">#</th><th data-k="score">Score</th><th data-k="area_m2">Area</th><th data-k="dist_road_m">Road</th><th data-k="elev_m">Elev</th></tr></thead><tbody></tbody></table></div>
-      <p class="hint" id="l-note"></p>
+    <div class="rt" id="rt-list">
+      <select id="l-scope" aria-label="Show"><option value="all">All spots</option><option value="outside">Outside wilderness</option><option value="wild">Wilderness only</option></select>
+      <table id="tbl"><thead><tr><th><span class="sr">Shortlist</span></th><th data-k="score">Score</th><th data-k="area_m2">Area</th><th data-k="dist_road_m">Road</th><th data-k="elev_m">Elev</th></tr></thead><tbody></tbody></table>
+      <p class="sub" id="l-note"></p>
     </div>
     <div class="rt" id="rt-short" hidden>
-      <p class="hint">Star spots in the list or in their details.</p>
-      <ul id="short" class="files"></ul>
+      <ul id="short" class="rows"></ul>
+    </div>
+    <div class="rt" id="rt-tune" hidden>
+      <label>What matters more<input type="range" id="s-tw" min="0" max="1" step="0.05"><span class="scale" aria-hidden="true"><span id="stw-a"></span><span id="stw-f"></span></span></label>
+      <label><span class="line"><span id="l-srd"></span><output id="o-rd"></output></span><input type="range" id="s-rd" min="50" max="3000" step="50"></label>
+      <label class="trail-only"><span class="line">Easy walk from a trail<output id="o-td"></output></span><input type="range" id="s-td" min="50" max="5000" step="50"></label>
+      <label class="trail-only"><span class="line">Trails compared with roads<output id="o-tf"></output></span><input type="range" id="s-tf" min="0" max="1" step="0.05"></label>
+      <button class="btn" id="reset">Reset</button>
     </div>
     <div class="rt" id="rt-compare" hidden>
-      <p class="hint">Lay another search over this one: blue outlines are the other search.</p>
       <label>Compare with <select id="cmp-with"></select></label>
       <div class="row"><button class="btn" id="cmp-go">Compare</button><button class="btn" id="cmp-clear">Clear</button></div>
       <div id="cmp-out"></div>
     </div>
     <div class="quiet"><button type="button" id="new">New search</button><a id="save-settings" download>Save settings</a><button type="button" id="reveal">Open folder</button></div>
   </section>
-
+  <footer>Check current orders, fire restrictions and the ground before you go.</footer>
   </div>
 
   <nav id="nav"><button class="btn" id="back">Back</button><button class="btn primary" id="next">Next</button></nav>
-  <footer>These are candidates, not confirmed campsites. Check current USFS/BLM orders, fire restrictions and the ground before you go. Maps: © OpenTopoMap (CC-BY-SA), © OpenStreetMap contributors; imagery from the USGS National Map. Map tiles load from those servers in your browser.</footer>
 </aside>
 <main>
   <div id="map" role="region" aria-label="Map"></div>
-  <div id="basemap" role="group" aria-label="Basemap">
-    <label><input type="radio" name="bm" value="topo" checked> Topo</label>
-    <label><input type="radio" name="bm" value="imagery"> Imagery</label>
-    <label id="mute-l"><input type="checkbox" id="muted" checked> Muted</label>
+  <div id="corner">
+    <button type="button" id="basemap"></button>
+    <div id="legend" hidden><b>Score</b><ol></ol></div>
   </div>
-  <div id="tip" hidden></div>
+  <div id="tip" role="status" hidden></div>
   <aside id="detail" hidden aria-live="polite" aria-label="Spot details"><button id="detail-x" class="x" aria-label="Close details">×</button><div id="detail-body"></div></aside>
 </main>
 <dialog id="save" aria-labelledby="save-h">
   <div class="save-top"><h2 id="save-h">Save spots</h2><button type="button" id="save-x" class="x" aria-label="Close">×</button></div>
   <div class="seg" id="save-set" role="radiogroup" aria-label="Which spots"></div>
   <ul id="save-rows"></ul>
+  <button type="button" id="save-all" class="btn primary wide" data-ext="zip"></button>
   <p id="save-msg" role="status" class="sr"></p>
 </dialog>
 <script src="/static/vendor/maplibre-gl.js"></script>

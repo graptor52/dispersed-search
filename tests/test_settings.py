@@ -133,3 +133,31 @@ def test_area_with_no_legal_land_gets_a_plain_message(monkeypatch):
     monkeypatch.setattr(land, "fetch_legal_land", lambda c: (ok, inh))
     with pytest.raises(SystemExit, match="excluded areas cover all"):
         pipeline._legal_land(cfg, None, box(-121, 35, -120, 36))
+
+
+def test_repaired_land_is_kept_until_its_sources_change(tmp_path, monkeypatch):
+    import dataclasses, json, os
+    from dispersed import cache, land
+    from dispersed.config import for_res
+    sq = lambda x0, x1: {"type": "Polygon", "coordinates": [[[x0, 35], [x1, 35], [x1, 36], [x0, 36], [x0, 35]]]}
+    cfg = dataclasses.replace(for_res(1, bbox=(-120.5, 35.2, -120.3, 35.4)), cache_dir=tmp_path)
+    def put(name, feats):
+        p = cache.path(tmp_path, name, *cfg.bbox, ext="geojson"); p.write_text(json.dumps({"features": feats})); return p
+    put("padus", [{"type": "Feature", "properties": {"Mang_Name": "USFS", "Des_Tp": "NF", "Pub_Access": "OA"}, "geometry": sq(-121, -120)}])
+    sma = put("sma", [{"type": "Feature", "properties": {"ADMIN_AGENCY_CODE": "USFS"}, "geometry": sq(-121, -120.4)},
+                      {"type": "Feature", "properties": {"ADMIN_AGENCY_CODE": "PVT"}, "geometry": sq(-120.4, -120)}])
+    monkeypatch.setattr(land, "_download", lambda c: json.loads(cache.path(tmp_path, "padus", *cfg.bbox, ext="geojson").read_text()))
+    monkeypatch.setattr(land, "_download_sma", lambda c: json.loads(sma.read_text()))
+    first, inh = land.fetch_legal_land(cfg)
+    west = 0.1 * 0.2
+    assert first.cx[-120.5:-120.3, 35.2:35.4].clip((-120.5, 35.2, -120.3, 35.4)).area.sum() == pytest.approx(west)  # only the federal half
+    built = []
+    real = land.build_legal
+    monkeypatch.setattr(land, "build_legal", lambda *a: built.append(1) or real(*a))
+    again, inh2 = land.fetch_legal_land(cfg)
+    assert not built and again.geometry.equals(first.geometry) and list(again["owner"]) == list(first["owner"]) and list(inh2["agency"]) == list(inh["agency"])
+    land.fetch_legal_land(dataclasses.replace(cfg, wilderness_designations={}))
+    assert len(built) == 1  # other rules, other answer
+    os.utime(sma, ns=(1, 1))
+    land.fetch_legal_land(cfg)
+    assert len(built) == 2

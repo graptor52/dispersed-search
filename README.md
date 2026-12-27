@@ -25,8 +25,8 @@ dispersed
    The size of the job (download, time, disk) is worked out as you change things.
 3. **Search.** A progress bar, and a Cancel button. Your settings are saved next to the results.
 4. **Results.** The candidates appear on the map. Drag the score sliders and the colors change live. Click a candidate for
-   its details; zoom in for the 25 m cells. **Save spots** downloads what is on the map, with the scores you see, for
-   CalTopo, Google Earth, Gaia, QGIS or a spreadsheet. "Change rules" goes back to step 2 (slope, patch size and excluded areas change *which*
+   its details; zoom in for the 25 m cells. **Save spots** downloads what is on the map, with the scores you see, as
+   KML, GPX, GeoJSON, GeoPackage, CSV or all of them in a zip. "Change rules" goes back to step 2 (slope, patch size and excluded areas change *which*
    ground qualifies, so they need a new run; the sliders only change how it is scored).
 
 On the results page, besides the score sliders:
@@ -36,6 +36,8 @@ On the results page, besides the score sliders:
   the shortlist in Save spots to download just those.
 - **Compare** lays another search over this one (blue outlines) with side-by-side counts, for example the same trail at 1 km
   and 3 km, or with and without wilderness.
+
+Map tiles come from OpenTopoMap and the USGS National Map, so those servers see which area you are looking at.
 
 The start page lists your recent searches. Reopen one later with `dispersed open slo.gpkg`.
 
@@ -101,7 +103,7 @@ in the file), with readable field names. Each layer's description is in its Prop
 ### Candidates and cell detail
 
 - **`candidates`** is the layer to use. Each polygon is one flat area you could camp on, ranked best first
-  (`rank`), with its `score` and the details behind it. Colors: dark green 75+, light green 60 to 75, yellow below 60.
+  (`rank`), with its `score` and the details behind it. Colors run from pale yellow (under 30) to dark green (75 and up), the same for spots and squares.
   `wild` = 1 marks candidates inside designated wilderness (on foot only); they are scored and ranked like the rest.
 - **`candidate_points`** is one point inside each candidate, for labels, waypoints and quick clicking.
 - **`cell_detail`** cuts each candidate into roughly 25 m squares, each scored on its own. It shows where *within* a

@@ -17,7 +17,8 @@ from xml.sax.saxutils import escape
 FORMATS = ("gpkg", "kml", "geojson", "gpx")
 
 # Quality classes by score, with a color each (KML wants AABBGGRR; GeoJSON takes #RRGGBB).
-CLASSES = [(75, "Excellent (75+)", "#1a7a3a"), (60, "Good (60-75)", "#6db35b"), (0, "Fair (under 60)", "#d9c24a")]
+# One scale for everything that shows a score: spots, squares, the app (app.js RAMP) and QGIS (tools/make_styles.py).
+CLASSES = [(75, "75+", "#14602f"), (60, "60 to 75", "#4f9a45"), (45, "45 to 60", "#a9c455"), (30, "30 to 45", "#e3c84f"), (0, "Under 30", "#f1e6b0")]
 
 
 def _ext(out: Path, ext: str) -> Path:
@@ -220,12 +221,16 @@ def write_gpkg(path: Path, patches, spots, cells):
     _embed(path, names)
 
 
-def write_search_area(out: Path, area, excl=None, route=None):
-    """Remember where this search was (the area, anything ruled out, the route) in `NAME.area.json`, so the app can show it again."""
+def search_geojson(area, excl=None, route=None) -> dict:
+    """Where a search is: the area, anything ruled out and the route, each feature marked with its `kind`."""
     feats = [("area", area)] + ([("exclude", excl)] if excl is not None and not excl.is_empty else [])
     feats += [("route", g) for g in route] if route is not None else []
-    fc = {"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"kind": k}, "geometry": shapely.geometry.mapping(g)} for k, g in feats]}
-    Path(f"{out}.area.json").write_text(json.dumps(fc, separators=(",", ":")))
+    return {"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"kind": k}, "geometry": shapely.geometry.mapping(g)} for k, g in feats]}
+
+
+def write_search_area(out: Path, area, excl=None, route=None):
+    """Remember where this search was in `NAME.area.json`, so the app can show it again."""
+    Path(f"{out}.area.json").write_text(json.dumps(search_geojson(area, excl, route), separators=(",", ":")))
 
 
 def write_all(out: Path, result: dict, formats=FORMATS, top: int = 300, cells: bool = True, units: str = "imperial") -> list:
