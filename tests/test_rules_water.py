@@ -83,3 +83,13 @@ def test_wilderness_is_legal_despite_restricted_access_and_labelled():
     assert wild.area == pytest.approx(16)                                  # the wilderness is kept, as its own row
     assert legal.geometry.union_all().area == pytest.approx(100 - 4)       # only the NCA_X corner (2x2) is cut
     assert designation_at(legal, gpd.GeoSeries([Point(2, 2), Point(5, 5)], crs=4326)) == ["Wilderness", ""]
+
+
+def test_special_areas_are_named_and_nothing_else_is():
+    from shapely.geometry import box, mapping, Point
+    from dispersed.land import special_at
+    f = lambda kind, name, g, who="BLM": {"properties": {"Des_Tp": kind, "Mang_Name": who, "Unit_Nm": name}, "geometry": mapping(g)}  # noqa: E731
+    feats = [f("ACEC", "Dunes ACEC", box(3, 0, 6, 4)), f("NM", "Plain National Monument", box(0, 0, 4, 4)), f("WA", "A Wilderness", box(6, 6, 9, 9)),
+             f("NM", "Someone else's", box(6, 0, 9, 4), "NPS")]
+    pts = gpd.GeoSeries([Point(1, 1), Point(3.5, 1), Point(5, 1), Point(7, 7), Point(7, 1)], crs=4326)
+    assert special_at(feats, pts) == ["Plain National Monument", "Plain National Monument", "Dunes ACEC", "", ""]

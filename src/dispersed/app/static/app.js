@@ -7,6 +7,7 @@ const RAMP = [[0, "#f1e6b0"], [30, "#e3c84f"], [45, "#a9c455"], [60, "#4f9a45"],
 const ramp = (expr) => ["step", expr, RAMP[0][1], ...RAMP.slice(1).flat()];
 const color = (score) => RAMP.filter(([lo]) => score >= lo).pop()[1];
 const badge = (tag, score) => { const b = el(tag, "score" + (score >= 75 ? " hi" : ""), fmt(score)); b.style.setProperty("--c", color(score)); return b; };
+const special = (name) => { const d = el("p", "special"); d.append(el("b", "", "Special area: check local rules"), el("span", "", name)); return d; };
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const sz = (mb) => (mb < 1 ? `${Math.max(1, Math.round(mb * 1000))} KB` : mb < 1000 ? `${Math.round(mb)} MB` : `${(mb / 1000).toFixed(1)} GB`);
 
@@ -506,7 +507,7 @@ async function showCandidate(id, focus) {
     const star = el("button", "btn"), paint = () => (star.textContent = isShort(id) ? "★ Shortlisted" : "☆ Shortlist"); star.type = "button";
     paint(); star.onclick = () => { toggleShort(id); paint(); };
     const a = el("a", "btn", "Google Maps"); a.href = `https://www.google.com/maps/search/?api=1&query=${d.lat},${d.lng}`; a.target = "_blank"; a.rel = "noopener";
-    const acts = el("div", "acts"); acts.append(star, a); body.replaceChildren(h, m, lead, facts, acts);
+    const acts = el("div", "acts"); acts.append(star, a); body.replaceChildren(h, m, lead, ...(p.special_area ? [special(p.special_area)] : []), facts, acts);
     $("#detail").hidden = false; selectCandidate(id);
     if (focus) { st.back = document.activeElement; const h3 = $("#detail-body h3"); h3.tabIndex = -1; h3.focus(); }
   } catch (err) { notice(err.message); }

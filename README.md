@@ -187,6 +187,8 @@ all cores except two; lower `--workers` if you need the machine for other things
 1. **Land.** USFS and BLM land open to the public (PAD-US), with private inholdings carved out using BLM's surface
    ownership layer, and developed land, highway strips and water removed. Dispersed camping is *generally* allowed on
    this land; rules vary by district and area. Designated wilderness is included but flagged (`wild`): it is on foot only, but its candidates are scored and ranked like the rest.
+   Candidates in a national monument, conservation area or similar are labelled (`special_area`), because those often have their own
+   camping rules. The label does not change the score.
 2. **Flat ground.** The 1 m elevation model (USGS 3DEP) is smoothed and anything steeper than the slope limit is
    dropped. What is left are connected flat patches of at least the minimum size and a few metres wide.
 3. **Terrain score** (0 to 100): how flat the ground is, and how big the patch is.
