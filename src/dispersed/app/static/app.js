@@ -684,7 +684,8 @@ RAMP.forEach(([lo, c]) => { const li = el("li", "", lo); li.style.setProperty("-
 const openId = new URLSearchParams(location.search).get("open");
 $$(".page h2").forEach((h) => (h.tabIndex = -1));
 go("where");
-ready.then(() => { applyUnits(); setBase(st.base_map); });
+applyUnits();  // not after the map: a slow map must not leave metric numbers under feet labels
+ready.then(() => setBase(st.base_map));
 st.started = true;
 if (openId) ready.then(() => openResult({ rid: openId }));
 else {
