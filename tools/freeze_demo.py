@@ -21,6 +21,7 @@ from dispersed import tiles as mvt  # noqa: E402
 
 DST = ROOT / "demo" / "public" / "snapshot"
 UTM, NEAR_M, CAMP_M, MI2 = 32610, 91, 46, 2589988.11  # 300 ft, 150 ft
+MILE = 1609.344
 LIMITS, DEFAULT = (4, 6, 8, 10, 12), 8  # slope limits on the demo's slider; 8% is the tool's own
 
 
@@ -34,16 +35,14 @@ def write_geo(name, g, digits=5):
     g[~g.geometry.is_empty].to_file(DST / name, driver="GeoJSON", COORDINATE_PRECISION=digits, WRITE_BBOX="NO")
 
 
-def squares(cells, size=1000):
-    """One square per kilometre (split by near/far from a road, wilderness and monument), drawn at the true area of its flat ground."""
+def squares(cells, size=MILE):
+    """One square per square mile (split by wilderness and monument). It records how much of the square is flat ground, so the map can fade the sparse ones."""
     p, m2 = cells.geometry.centroid, cells.cell_m2.to_numpy()
-    d = pd.DataFrame({"gx": p.x // size, "gy": p.y // size, "near": cells.r <= NEAR_M, "w": cells.w, "n": cells.n, "m2": m2,
-                      "x": p.x * m2, "y": p.y * m2, "t": cells.t * m2, "a": cells.a * m2})
-    g = d.groupby(["gx", "gy", "near", "w", "n"], as_index=False).sum()
-    half = np.sqrt(g.m2) / 2
-    x, y = g.x / g.m2, g.y / g.m2
-    return gpd.GeoDataFrame({"t": (g.t / g.m2).round(1), "a": (g.a / g.m2).round(1), "r": np.where(g.near, 0, 999), "w": g.w, "n": g.n},
-                            geometry=shapely.box(x - half, y - half, x + half, y + half), crs=UTM)
+    d = pd.DataFrame({"gx": p.x // size, "gy": p.y // size, "near": m2 * (cells.r <= NEAR_M), "w": cells.w, "n": cells.n, "m2": m2, "t": cells.t * m2, "a": cells.a * m2})
+    g = d.groupby(["gx", "gy", "w", "n"], as_index=False).sum()
+    x, y, pad = g.gx * size, g.gy * size, size * 0.04   # a small gap, so neighbours read as separate squares
+    return gpd.GeoDataFrame({"t": (g.t / g.m2).round(1), "a": (g.a / g.m2).round(1), "r": np.where(g.near / g.m2 >= 0.5, 0, 999), "w": g.w, "n": g.n, "f": (g.m2 / size**2).round(3)},
+                            geometry=shapely.box(x + pad, y + pad, x + size - pad, y + size - pad), crs=UTM)
 
 
 def overlap(sites):
@@ -108,7 +107,7 @@ def one_limit(limit, src, cu, nm, lu, camps, pts):
     write_json(f"s{limit}/sites.json", {"cols": list(s.columns), "rows": json.loads(s.to_json(orient="values"))})
     flat, ov = cells.cell_m2.sum(), overlap(s)
     share = lambda m: round(100 * cells[m].cell_m2.sum() / flat)  # noqa: E731
-    return {"limit": limit, "flat_mi2": round(everything / MI2), "flat_pct": round(100 * everything / lu.area), "nm_pct": round(100 * (1 - flat / everything)),
+    return {"limit": limit, "flat_mi2": round(everything / MI2), "flat_pct": round(100 * everything / lu.area, 1), "nm_pct": round(100 * (1 - flat / everything)),
             "left_mi2": round(flat / MI2, 1), "left_pct": round(100 * flat / lu.area, 1), "sites": len(s),
             "near_pct": share(cells.r <= NEAR_M), "wild_flat_pct": share(cells.w == 1),
             "by_road": [["Under 300 ft", share(cells.r <= NEAR_M)], ["300 ft to 1/4 mile", share((cells.r > NEAR_M) & (cells.r <= 402))],

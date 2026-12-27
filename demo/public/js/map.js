@@ -8,6 +8,7 @@ export const grade = (s) => CUTS.filter((c) => s >= c).length;
 export const score = (p, w) => w * p.t + (1 - w) * p.a;
 export const state = { limit: 8, view: "land", w: 0.55, min: 0, wild: true, roads: false, camps: false, sat: false };
 
+const FRAC = ["interpolate", ["linear"], ["get", "f"], 0, 0.5, 0.2, 1];   // a square with little flat ground in it is fainter
 const NEAR = 91;   // metres, 300 ft: "next to a road"
 const isWild = ["==", ["get", "w"], 1];
 const scoreExp = () => ["+", ["*", state.w, ["get", "t"]], ["*", 1 - state.w, ["get", "a"]]];
@@ -32,8 +33,8 @@ export function addLayers(map) {
   L({ id: "monument", type: "line", source: "monument", paint: { "line-width": 2.4 } });
   L({ id: "roads", type: "line", source: "roads", "source-layer": "roads", paint: { "line-width": z(9, 0.4, 14, 1.4) } });
   // From far away, one square per kilometer, drawn at the true size of the flat ground inside it.
-  L({ id: "bins", type: "fill", source: "bins", maxzoom: 12, paint: { "fill-opacity": z(11, 1, 12, 0) } });
-  L({ id: "bins-nm", type: "fill", source: "bins", minzoom: 11, paint: {} });  // the monument is only drawn this way, at every zoom
+  L({ id: "bins", type: "fill", source: "bins", maxzoom: 12, paint: { "fill-opacity": z(11, FRAC, 12, 0) } });
+  L({ id: "bins-nm", type: "fill", source: "bins", minzoom: 11, paint: { "fill-opacity": FRAC } });  // the monument is only drawn this way, at every zoom
   L({ id: "patches", type: "fill", source: "patches", "source-layer": "patches", minzoom: 11, maxzoom: 14, paint: { "fill-opacity": z(11, 0, 11.8, 1, 13.2, 1, 14, 0) } });
   L({ id: "cells", type: "fill", source: "cells", "source-layer": "cells", minzoom: 13, paint: { "fill-opacity": z(13, 0, 13.4, 0.9) } });
   L({ id: "camps", type: "circle", source: "camps", paint: { "circle-radius": z(8, 5, 13, 9), "circle-stroke-width": 2.5 } });

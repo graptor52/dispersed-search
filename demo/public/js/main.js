@@ -11,7 +11,14 @@ const still = matchMedia("(prefers-reduced-motion: reduce)");
 let map, meta, all, stats, sites, byId, step = 0, ready = false, queued = 0;
 
 const repaint = () => { if (!ready || queued) return; queued = requestAnimationFrame(() => { queued = 0; paint(map); legend(); if (openSite) details(openSite); }); };
-const base = () => { if (ready) setBase(map); $("credit").textContent = credit(state.sat); };
+const base = () => { if (ready) { setBase(map); thumb(); } $("credit").textContent = credit(state.sat); };
+// The corner square shows the other map, from the tile under the middle of this one.
+function thumb() {
+  const z = Math.max(2, Math.min(15, Math.round(map.getZoom()))), c = map.getCenter(), n = 2 ** z, r = (c.lat * Math.PI) / 180, b = $("basemap");
+  const x = Math.floor(((c.lng + 180) / 360) * n), y = Math.floor(((1 - Math.asinh(Math.tan(r)) / Math.PI) / 2) * n);
+  b.style.backgroundImage = `url("${sourceDef(!state.sat).tiles[0].replace("{z}", z).replace("{x}", x).replace("{y}", y)}")`;
+  b.title = state.sat ? "Topo map" : "Satellite"; b.setAttribute("aria-label", state.sat ? "Switch to topo map" : "Switch to satellite");
+}
 const tables = {};
 async function loadSites() {
   const n = state.limit, t = await (tables[n] ||= fetch(`${SNAPSHOT}s${n}/sites.json`).then((r) => r.json()));
@@ -33,7 +40,7 @@ function legend() {
   const box = $("legend"); box.replaceChildren();
   if (rows) for (const [c, t] of rows) { const r = el("div", "row"); r.append(el("i", c), el("span", "", t)); box.append(r); }
   else { const r = el("div", "ramp"); [0, 30, 45, 60, 75].forEach((n, i) => { const k = el("span", "", n); k.prepend(el("i", "s" + i)); r.append(k); }); box.append(el("b", "", "Score"), r); }
-  if (state.view !== "land" && map.getZoom() < 11.5) box.append(el("small", "", "Each square is as big as the flat ground around it"));
+  if (state.view !== "land" && map.getZoom() < 11.5) box.append(el("small", "", "Each square is one square mile. Fainter squares have less flat ground in them."));
 }
 
 let openSite = null, from = null;
@@ -62,7 +69,6 @@ function show(i, focus = true) {
   closeSite();
   Object.assign(state, { view: s.view, camps: !!s.camps, min: 0, wild: true, roads: false }); if (step < 4) state.w = 0.55;
   if (step === 0 && state.limit !== all.default) return limit(all.default).then(() => show(0, focus));
-  if (step !== LAST && state.sat) { state.sat = false; base(); }
   words();
   $("back").disabled = step === 0; $("next").textContent = step === LAST ? "Start over" : "Next"; $("skip").hidden = step === LAST;
   $("scroll").scrollTop = 0; if (focus) $("title").focus({ preventScroll: true });
@@ -94,7 +100,7 @@ async function boot() {
   map.touchZoomRotate.disableRotation(); window.__map = map;
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
   map.once("style.load", () => {   // not "load": that waits for every map tile
-    addLayers(map); ready = true; paint(map); legend(); if (step) move(STEPS[step].camera); document.body.dataset.ready = "1";
+    addLayers(map); ready = true; thumb(); map.on("moveend", thumb); $("basemap").onclick = () => { state.sat = !state.sat; base(); }; paint(map); legend(); if (step) move(STEPS[step].camera); document.body.dataset.ready = "1";
     let far = map.getZoom() < 11.5; map.on("zoom", () => { const f = map.getZoom() < 11.5; if (f !== far) { far = f; legend(); } });
     map.on("click", (ev) => {
       if (state.view === "land") return;

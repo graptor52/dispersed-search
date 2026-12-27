@@ -1,7 +1,7 @@
 # Demo notes
 
 ## What it is
-An 8-step tour of the tool's results for all of San Luis Obispo County, ending in a map to explore. Two things can be changed: the slope limit (4, 6, 8, 10 or 12%) and how much flatness counts against accessibility.
+A 7-step tour of the tool's results for all of San Luis Obispo County, ending in a map to explore. Two things can be changed: the slope limit (4, 6, 8, 10 or 12%) and how much flatness counts against accessibility.
 
 ## Files
 - `public/js/tour.js`: the words, camera and map view of each step. Numbers are `{placeholders}` filled from `snapshot/stats.json`; don't type a result into the text.
