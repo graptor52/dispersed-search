@@ -225,7 +225,7 @@ def make_handler(app: App):
                 if method == "GET" and what == "table":
                     return self._json(r.table(q, q.get("sort", "rank"), q.get("dir") == "desc", q.get("scope", "all"), min(int(q.get("limit", 300)), 5000)))
                 if method == "GET" and what in ("download", "sizes"):
-                    pick = dict(which=q.get("set", "all"), top=int(q.get("top", 0)), units=q.get("units") or "imperial")
+                    pick = dict(which=q.get("set", "all"), top=int(q.get("top", 0)), units=q.get("units") or "imperial", scope=q.get("scope", "all"))
                     if what == "sizes":  # building them here also makes the click that follows immediate
                         return self._json({f: len(r.download(f, q, **pick)[1]) for f in (q.get("formats") or "kml,gpx,csv,gpkg").split(",")})
                     name, data = r.download(arg, q, **pick)

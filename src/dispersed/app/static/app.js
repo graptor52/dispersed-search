@@ -45,7 +45,7 @@ const TIPS = {
   exclude: () => "Upload polygons to exclude from search. (GeoJSON, KML, GeoPackage, zipped shapefile)",
   far: () => "Distance at which accessibility score is near 0.",
   weight: () => "Percentage of road proximity score",
-  list: () => "The list stops at 300 to stay fast. Every site is on the map and in the downloads.",
+  list: () => "The list stops at 300 to stay fast. The rest are on the map and in the downloads.",
   folder: () => `Where this search is saved, with its settings and your uploaded files: ${st.info ? st.info.folder : ""}`,
 };
 const tipOn = (e, key) => { e.dataset.tip = key; if (!e.matches("button,a,input,.file")) e.tabIndex = 0; };
@@ -376,7 +376,8 @@ async function openResult({ job, rid, info }) {
 }
 function summary() {
   const i = st.info; if (!i) return;
-  $("#r-n").textContent = i.n ? `${fmt(i.n)} site${i.n === 1 ? "" : "s"}` : "No sites found";
+  const scope = $("#l-scope").value, some = scope === "all" ? "" : `${fmt(scope === "wild" ? i.n_wild : i.n - i.n_wild)} of `;
+  $("#r-n").textContent = i.n ? `${some}${fmt(i.n)} site${i.n === 1 ? "" : "s"}` : "No sites found";
   $("#summary").textContent = "Adjust search area and score parameters"; $("#summary").hidden = !!i.n;
 }
 async function loadCandidates() {
@@ -402,10 +403,18 @@ async function loadCandidates() {
   if (st.sel) selectCandidate(st.sel);
 }
 const NONE = ["==", ["get", "id"], -1];
+// the list's wilderness filter decides what the map shows too
+const inScope = (wild, scope) => scope === "all" || !!wild === (scope === "wild");
+function mapFilter() {
+  const scope = $("#l-scope").value, w = scope === "all" ? [] : [["==", ["get", "wild"], scope === "wild" ? 1 : 0]], set = (l, ...f) => map.getLayer(l) && map.setFilter(l, ["all", ...w, ...f]);
+  for (const l of ["cand-case", "cand-fill", "cand-line", "cell-fill"]) set(l);
+  if (st.sel != null) set("pts", ["!=", ["get", "id"], st.sel]); else set("pts");  // the selected one is drawn as its outline instead of a dot
+  set("short-line", ["in", ["get", "id"], ["literal", st.short.map((x) => x.id)]]);
+}
 function selectCandidate(id) {
   st.sel = id; $$("#tbl tbody tr").forEach((tr) => tr.classList.toggle("sel", +tr.dataset.id === id));
   for (const l of ["sel-case", "sel-fill", "sel-line"]) if (map.getLayer(l)) map.setFilter(l, id == null ? NONE : ["==", ["get", "id"], id]);
-  if (map.getLayer("pts")) map.setFilter("pts", id == null ? null : ["!=", ["get", "id"], id]);  // the selected one is drawn as its outline instead of a dot
+  mapFilter();
 }
 function closeDetail() {
   const was = !$("#detail").hidden; $("#detail").hidden = true; selectCandidate(null);
@@ -496,17 +505,21 @@ const TYPES = [["KML", "kml"], ["GPX", "gpx"], ["GeoJSON", "geojson"], ["GeoPack
 const MANY = 1000;  // more than this is slow in CalTopo and on phones, so the best ones are offered first
 const save = { set: null, seq: 0 };
 function saveSets() {
-  const n = st.info.n, short = ["short", `Shortlist ${st.short.length || ""}`.trim(), !st.short.length];
+  const scope = $("#save-scope").value, n = scope === "all" ? st.info.n : scope === "wild" ? st.info.n_wild : st.info.n - st.info.n_wild;
+  const wild = scope !== "all" && st.scores ? new Map(st.scores.id.map((id, i) => [id, st.scores.wild[i]])) : null;
+  const k = wild ? st.short.filter((x) => inScope(wild.get(x.id), scope)).length : st.short.length, short = ["short", `Shortlist ${k || ""}`.trim(), !k];
   return n > MANY ? [["top", `Top ${fmt(MANY)}`], ["all", `All ${fmt(n)}`], short] : [["all", `All ${fmt(n)}`], short];
 }
-const saveQuery = () => ({ ...params(), units, set: save.set === "short" ? "short" : "all", top: save.set === "top" ? MANY : 0 });
+const saveQuery = () => ({ ...params(), units, scope: $("#save-scope").value, set: save.set === "short" ? "short" : "all", top: save.set === "top" ? MANY : 0 });
 async function openSave() {
   if (!st.info.n) return notice("There are no sites to download.");
-  const sets = saveSets();
-  if (!sets.some(([k, , off]) => k === save.set && !off)) save.set = sets[0][0];
+  $("#save-scope").value = "all"; $("#save-more").open = false; $("#save-more").hidden = $("#l-scope").hidden;  // everything, unless asked otherwise
   $("#save").showModal(); renderSave();
 }
+$("#save-scope").addEventListener("change", () => renderSave());
 function renderSave() {
+  const sets = saveSets();
+  if (!sets.some(([k, , off]) => k === save.set && !off)) save.set = sets[0][0];
   const box = $("#save-set"); box.innerHTML = "";
   for (const [k, text, off] of saveSets()) {
     const l = document.createElement("label"), i = document.createElement("input"), s = document.createElement("span");
@@ -589,7 +602,11 @@ $$("#tbl th[data-k]").forEach((th) => {
     lst.dir = lst.sort === k ? (lst.dir === "asc" ? "desc" : "asc") : (k === "dist_road_m" || k === "rank" ? "asc" : "desc"); lst.sort = k; loadList();
   });
 });
-$("#l-scope").addEventListener("change", loadList);
+$("#l-scope").addEventListener("change", () => {
+  const s = st.scores, i = s && st.sel != null ? s.id.indexOf(st.sel) : -1;
+  if (i >= 0 && !inScope(s.wild[i], $("#l-scope").value)) closeDetail();  // the open site was just filtered out
+  mapFilter(); summary(); loadList();
+});
 async function loadList() {
   const seq = ++lst.seq, scope = $("#l-scope").value;
   const q = { ...params(), sort: lst.sort, dir: lst.dir, scope, limit: 300 };
@@ -624,7 +641,7 @@ function toggleShort(id) {
 }
 function shortChanged(save) {
   const ids = st.short.map((x) => x.id);
-  for (const l of ["short-line"]) if (map.getLayer(l)) map.setFilter(l, ["in", ["get", "id"], ["literal", ids]]);
+  mapFilter();
   $("#short-n").textContent = ids.length || "";
   if (save) saveShort();
   if (!$("#rt-short").hidden) renderShort();

@@ -174,16 +174,23 @@ class Results:
     # -- downloads: the spots and scores on screen, built when asked for (nothing is written next to the results) ------------
     DOWNLOADS = ("kml", "gpx", "geojson", "gpkg", "csv", "zip")  # zip: all the others together
 
-    def download(self, fmt: str, p: dict, which: str = "all", top: int = 0, units: str = "imperial") -> tuple:
-        """(file name, bytes) for one format. which: "all" (the best `top`, 0 = every one) or "short" (the shortlist)."""
+    def download(self, fmt: str, p: dict, which: str = "all", top: int = 0, units: str = "imperial", scope: str = "all") -> tuple:
+        """(file name, bytes) for one format. which: "all" (the best `top`, 0 = every one) or "short" (the shortlist).
+        scope: "all", "outside" (no wilderness) or "wild" (wilderness only)."""
         if fmt not in self.DOWNLOADS:
             raise SystemExit(f"Unknown format {fmt!r}; use one of {', '.join(self.DOWNLOADS)}.")
         q, s = self.scores(p)
         items = self.shortlist() if which == "short" else None
         if which == "short" and not items:
             raise SystemExit("The shortlist is empty.")
-        stem = self.name + ("-shortlist" if items else "")
-        key = (fmt, tuple(sorted(q.items())), json.dumps(items), top, units)
+        keep = self._in_scope(self.cand, scope)
+        if items:
+            ids = set(keep["id"].tolist())
+            items = [i for i in items if i["id"] in ids]
+        if not len(keep) or items == []:
+            raise SystemExit("No sites match that choice.")
+        stem = self.name + ("-shortlist" if items else "") + {"outside": "-no-wilderness", "wild": "-wilderness"}.get(scope, "")
+        key = (fmt, tuple(sorted(q.items())), json.dumps(items), top, units, scope)
         with self._dl_lock:
             if key not in self._dl:
                 while len(self._dl) >= 12:
@@ -192,13 +199,17 @@ class Results:
                     buf = io.BytesIO()
                     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
                         for f in self.DOWNLOADS[:-1]:
-                            z.writestr(*self.download(f, p, which, top, units))
+                            z.writestr(*self.download(f, p, which, top, units, scope))
                     self._dl[key] = buf.getvalue()
                 else:
-                    self._dl[key] = self._build(fmt, stem, s, items, top, units)
+                    self._dl[key] = self._build(fmt, stem, s, items, top, units, scope)
             return f"{stem}.{fmt}", self._dl[key]
 
-    def _build(self, fmt, stem, s, items, top, units) -> bytes:
+    @staticmethod
+    def _in_scope(df, scope):
+        return df[df["wild"] == 0] if scope == "outside" else df[df["wild"] == 1] if scope == "wild" else df
+
+    def _build(self, fmt, stem, s, items, top, units, scope) -> bytes:
         cand = self.cand.copy()
         for col in ("score", "score_best", "terrain_score", "access_score", "rank"):
             cand[col] = s[col]
@@ -207,7 +218,7 @@ class Results:
             cand = cand.set_index("id", drop=False).loc[list(info)].reset_index(drop=True)
             cand["label"], cand["note"] = [info[i]["label"] for i in cand["id"]], [info[i]["note"] for i in cand["id"]]
         else:
-            cand = cand.sort_values("rank")
+            cand = self._in_scope(cand, scope).sort_values("rank")
             cand = cand.head(top) if top else cand
         spots = cand.copy()
         spots["geometry"] = cand.geometry.representative_point()
@@ -269,10 +280,7 @@ class Results:
             c = self.cand.geometry.representative_point()
             self._pts = (c.x.to_numpy(), c.y.to_numpy())
         df["lng"], df["lat"] = self._pts
-        if scope == "outside":
-            df = df[df["wild"] == 0]
-        elif scope == "wild":
-            df = df[df["wild"] == 1]
+        df = self._in_scope(df, scope)
         if sort not in self.SORTS:
             sort = "rank"
         if sort == "score":  # the same order, with ties in rank order

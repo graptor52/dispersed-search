@@ -116,6 +116,7 @@ th{color:var(--muted);font-weight:400;font-size:.8rem}th button{font:inherit;col
 #save-rows button{font:inherit;color:inherit;background:none;border:0;width:100%;min-height:46px;padding:0;display:grid;grid-template-columns:1fr auto auto;gap:14px;align-items:center;text-align:left;cursor:pointer}
 #save-rows b{font-weight:600;color:var(--green);text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}#save-rows small{font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums}
 #save-rows em{font-style:normal;color:var(--green);min-width:1.2em;text-align:right}#save-rows .failed em{color:var(--poppy)}#save-rows button:hover b{color:var(--ink)}
+#save-more{margin:-6px 0 14px}#save-more select{width:auto}
 #save-msg.err{margin-top:10px}
 
 @media (max-width:760px){body{grid-template-columns:1fr;grid-template-rows:42vh 58vh}#panel{height:auto;order:2;border-right:0;border-top:1.5px solid var(--line2)}main{order:1}
