@@ -33,7 +33,7 @@ label.check{flex-direction:row;gap:8px;align-items:center}
 input[type=text],input[type=number],select{font:inherit;color:inherit;background:var(--bg);border:1.5px solid var(--line2);border-radius:2px;padding:7px 8px;min-height:40px;width:100%}
 input[type=range]{width:100%;accent-color:var(--green)}input[type=checkbox]{accent-color:var(--green);width:16px;height:16px;margin:0}
 .inline{display:flex;gap:6px;align-items:center}.inline input{width:80px}.unit{min-width:1.6em;color:var(--muted)}
-[data-tip]:not(button){text-decoration:underline dotted;text-underline-offset:3px;text-decoration-thickness:1px;cursor:help}
+[data-tip]:not(button,.file){text-decoration:underline dotted;text-underline-offset:3px;text-decoration-thickness:1px;cursor:help}
 #hint{position:fixed;z-index:9;max-width:min(280px,calc(100vw - 16px));padding:7px 10px;background:var(--ink);color:var(--surface);border-radius:3px;font-size:.8rem;line-height:1.35;overflow-wrap:anywhere;pointer-events:none}
 .scale{display:flex;justify-content:space-between;font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums}
 output{color:var(--muted);font-variant-numeric:tabular-nums}

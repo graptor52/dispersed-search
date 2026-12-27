@@ -70,12 +70,11 @@
     </label>
     <label class="check"><input type="checkbox" id="wild" checked> Include wilderness areas (non-motorized)</label>
     <div>
-      <label class="file small"><input type="file" id="f-excl" multiple accept=".geojson,.json,.kml,.gpkg,.zip"><span>Custom exclusions</span></label>
+      <label class="file small" data-tip="exclude"><input type="file" id="f-excl" multiple accept=".geojson,.json,.kml,.gpkg,.zip"><span>Custom exclusions</span></label>
       <ul id="excl" class="chips"></ul>
     </div>
     <details>
       <summary>Advanced</summary>
-      <label>Data quality <select id="res"><option value="1">1 m (best)</option><option value="10">10 m (fast, misses small spots)</option></select></label>
       <label class="line">Minimum site area <span class="inline"><input type="number" id="minpatch" min="10"><span class="u-area unit"></span></span></label>
       <div class="line" id="side-row"><label class="check"><input type="checkbox" id="side-on" checked> Minimum roadside site area</label><span class="inline"><input type="number" id="sidepatch" min="1" aria-label="Minimum roadside site area"><span class="u-area unit"></span></span></div>
       <label class="line"><span id="l-rd" data-tip="far"></span><span class="inline"><input type="number" id="rd" value="400" min="0.01" step="any"><span class="u-far unit"></span></span></label>
