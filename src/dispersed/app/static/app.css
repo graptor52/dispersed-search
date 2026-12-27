@@ -32,7 +32,9 @@ label.check{flex-direction:row;gap:8px;align-items:center}
 .line{display:flex;flex-direction:row;justify-content:space-between;align-items:center;gap:8px}
 input[type=text],input[type=number],select{font:inherit;color:inherit;background:var(--bg);border:1.5px solid var(--line2);border-radius:2px;padding:7px 8px;min-height:40px;width:100%}
 input[type=range]{width:100%;accent-color:var(--green)}input[type=checkbox]{accent-color:var(--green);width:16px;height:16px;margin:0}
-.inline{display:flex;gap:6px;align-items:center}.inline input{width:80px}
+.inline{display:flex;gap:6px;align-items:center}.inline input{width:80px}.unit{min-width:1.6em;color:var(--muted)}
+[data-tip]:not(button){text-decoration:underline dotted;text-underline-offset:3px;text-decoration-thickness:1px;cursor:help}
+#hint{position:fixed;z-index:9;max-width:min(280px,calc(100vw - 16px));padding:7px 10px;background:var(--ink);color:var(--surface);border-radius:3px;font-size:.8rem;line-height:1.35;overflow-wrap:anywhere;pointer-events:none}
 .scale{display:flex;justify-content:space-between;font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums}
 output{color:var(--muted);font-variant-numeric:tabular-nums}
 .btn{font:inherit;font-weight:600;min-height:42px;padding:8px 12px;border:1.5px solid var(--line2);background:none;color:var(--ink);border-radius:2px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:10px}
@@ -41,7 +43,7 @@ output{color:var(--muted);font-variant-numeric:tabular-nums}
 .row{display:flex;gap:8px}.row .btn{flex:1}
 .x{border:0;background:none;color:var(--muted);font-size:1.5rem;line-height:1;cursor:pointer;min-width:40px;min-height:40px}.x:hover{color:var(--ink)}
 .star{border:0;background:none;cursor:pointer;font-size:1.1rem;color:var(--muted);padding:0;min-width:32px;min-height:32px}.star.on{color:var(--poppy)}
-details summary{cursor:pointer;color:var(--muted);font-size:.9rem;padding:4px 0}details>label{margin:8px 0 12px}
+details summary{cursor:pointer;color:var(--muted);font-size:.9rem;padding:4px 0}details>label,details>.line{margin:8px 0 12px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
 .file input{position:absolute;opacity:0;width:1px;height:1px}
 .file>span{display:block;border:1.5px dashed var(--line2);border-radius:2px;padding:14px 10px;text-align:center;cursor:pointer;overflow-wrap:anywhere}
@@ -74,10 +76,12 @@ dt{color:var(--muted);font-size:.8rem}dd{margin:0}.stats dd{font-size:1.05rem;fo
 table{border-collapse:collapse;width:100%;font-size:.9rem;font-variant-numeric:tabular-nums}
 th,td{padding:4px 6px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}th:first-child,td:first-child{width:32px;padding-left:0}th:last-child,td:last-child{padding-right:0}
 th{color:var(--muted);font-weight:400;font-size:.8rem}th button{font:inherit;color:inherit;background:none;border:0;padding:4px 0;cursor:pointer}th.on{color:var(--ink);font-weight:600}
-#tbl th[data-k=score],#tbl td:nth-child(3){text-align:left}#tbl td:nth-child(2){color:var(--muted)}
+#tbl th[data-k=score],#tbl td:nth-child(3){text-align:left}
+#tbl th:nth-child(-n+2),#tbl td:nth-child(-n+2){width:1px;padding:4px 0}#tbl td:nth-child(2){color:var(--muted);text-align:left;padding-right:12px}
 #tbl tbody tr{cursor:pointer}#tbl tbody tr:hover,#tbl tbody tr.sel{background:var(--bg)}tbody tr:focus-visible{outline-offset:-2px}
 .chip{display:inline-block;width:12px;height:12px;border-radius:50%;border:1px solid var(--ink);margin-right:7px;vertical-align:-1px}
 #short li{display:flex;gap:8px;align-items:center;padding:6px 0}#short input{flex:1;min-width:0}#short .none{color:var(--muted);border:0}
+.cmp{table-layout:fixed}.cmp th{white-space:normal;overflow-wrap:anywhere;vertical-align:bottom}.cmp .other{color:#1f5fd1}.cmp td:first-child{white-space:normal}.hint{margin:8px 0 0;font-size:.85rem;color:var(--muted)}
 .cmp td:first-child,.cmp th:first-child{text-align:left;width:auto}
 .quiet{display:flex;flex-wrap:wrap;gap:0 18px}
 .quiet button,.quiet a{font:inherit;font-size:.85rem;color:var(--muted);background:none;border:0;padding:6px 0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}.quiet button:hover,.quiet a:hover{color:var(--ink)}

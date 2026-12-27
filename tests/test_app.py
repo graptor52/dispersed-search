@@ -224,3 +224,19 @@ def test_every_output_uses_the_same_score_colors():
     rgb = {",".join(str(int(c[i:i + 2], 16)) for i in (1, 3, 5)) for c in want}
     for qml in Path(export.STYLES).glob("*.qml"):
         assert all(f"{v},255" in qml.read_text() or f"{v},230" in qml.read_text() for v in rgb), qml.name
+
+
+def test_the_two_grades_combine_to_the_score(served):
+    base, app = served
+    r = app.results["r1"]
+    for p in ({"tw": 0.9}, {"tw": 0.2, "rd": 900}):
+        q, s = r.scores({k: str(v) for k, v in p.items()})
+        both = q["tw"] * np.asarray(s["terrain_score"]) + (1 - q["tw"]) * np.asarray(s["access_score"])
+        assert np.allclose(both, s["score"], atol=0.25), p
+
+
+def test_list_by_score_counts_up_through_ties(served):
+    base, app = served
+    r = app.results["r1"]
+    p = {"tw": "1", "rd": "1"}
+    assert [x["rank"] for x in r.table(p, sort="score", desc=True)["rows"]] == list(range(1, r.table(p)["total"] + 1))
