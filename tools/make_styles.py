@@ -19,13 +19,16 @@ CELLS_FROM = 30000   # cells appear when zoomed in past 1:30,000
 POINTS_FROM = 60000
 
 # (label, filter, color); wilderness candidates are scored and coloured like the rest (the `wild` field marks them).
-CLASSES = [("Excellent (75+)", '"score" >= 75', "26,122,58"), ("Good (60-75)", '"score" >= 60 AND "score" < 75', "109,179,91"),
-           ("Fair (under 60)", '"score" < 60', "217,194,74")]
-# cells: seven score classes
-CELL_CLASSES = [("Score 90+", '"cell_score" >= 90', "26,122,58"), ("80-90", '"cell_score" >= 80 AND "cell_score" < 90', "58,154,74"),
-                ("70-80", '"cell_score" >= 70 AND "cell_score" < 80', "109,179,91"), ("60-70", '"cell_score" >= 60 AND "cell_score" < 70', "201,216,74"),
-                ("50-60", '"cell_score" >= 50 AND "cell_score" < 60', "247,197,72"), ("40-50", '"cell_score" >= 40 AND "cell_score" < 50', "239,140,58"),
-                ("Under 40", '"cell_score" < 40', "217,83,43")]
+# The same scale as export.CLASSES, for spots and squares alike.
+RAMP = [(75, "75+", "20,96,47"), (60, "60 to 75", "79,154,69"), (45, "45 to 60", "169,196,85"), (30, "30 to 45", "227,200,79"), (0, "Under 30", "241,230,176")]
+
+
+def _classes(field):
+    tops = [None] + [lo for lo, _, _ in RAMP]
+    return [(label, f'"{field}" >= {lo}' + (f' AND "{field}" < {hi}' if hi else ""), c) for (lo, label, c), hi in zip(RAMP, tops)]
+
+
+CLASSES, CELL_CLASSES = _classes("score"), _classes("cell_score")
 ALIASES = {
     "score": "Score (typical, 0-100)", "score_best": "Score of best cell", "terrain_score": "Terrain score", "access_score": "Access score",
     "rank": "Rank (best first)", "area_m2": "Flat area (m2)", "mean_slope_pct": "Mean slope (%)", "elev_m": "Elevation (m)",
@@ -58,7 +61,7 @@ def candidates(layer):
 def points(layer):
     syms = []
     for label, filt, c in CLASSES:
-        syms.append((label, filt, QgsMarkerSymbol.createSimple({"name": "circle", "color": f"{c},255", "outline_color": "255,255,255,255", "size": "2.6", "outline_width": "0.4"})))
+        syms.append((label, filt, QgsMarkerSymbol.createSimple({"name": "circle", "color": f"{c},255", "outline_color": "43,38,32,255", "size": "2.6", "outline_width": "0.2"})))
     _rules(layer, syms)
     layer.setScaleBasedVisibility(True)
     layer.setMinimumScale(POINTS_FROM)

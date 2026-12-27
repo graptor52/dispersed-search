@@ -16,7 +16,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
-from .. import cli, region, settings
+from shapely.ops import unary_union
+
+from .. import cli, export, region, settings
 from ..config import data_dir
 from . import jobs, recent
 from .results import Results, clean
@@ -38,7 +40,10 @@ class App:
         self.port = port
         self.jobs, self.results = {}, {}
         self.uploads = data_dir() / "uploads"
-        self.estimates = {}
+        self._checks = {}
+
+    def check_lock(self, bbox):
+        return self._checks.setdefault(bbox, threading.Lock())
 
     def area(self, spec: dict):
         kind = spec.get("kind")
@@ -159,13 +164,16 @@ def make_handler(app: App):
             if method == "POST" and path == "/api/area":
                 spec = self.jbody()
                 poly = app.area(spec)
-                simp = poly.simplify(max(poly.length * 1e-5, 1e-5), preserve_topology=True)
-                return self._json({"geojson": {"type": "Feature", "properties": {}, "geometry": simp.__geo_interface__}, "bounds": list(poly.bounds)})
+                simp = lambda g: g.simplify(max(g.length * 1e-5, 1e-5), preserve_topology=True)
+                excl = unary_union([region.load_boundary(f) for f in spec["exclude"]]) if spec.get("exclude") else None
+                route = [simp(g) for g in region.route_lines(spec["path"])] if spec.get("kind") == "route" else None
+                return self._json({"geojson": export.search_geojson(simp(poly), simp(excl) if excl is not None else None, route), "bounds": list(poly.bounds)})
             if method == "POST" and path == "/api/estimate":
                 b = self.jbody()
                 v = cli.resolve_values(jobs.values_from_request(b.get("spec", {}), b.get("settings", {})))
                 cfg, area, excl, _ = cli.plan(v)
-                return self._json(cli.estimate_info(cfg, area, excl, data_dir(), bool(v["run.osm_pbf"])))
+                with app.check_lock(cfg.bbox):  # the page starts this early; a second request for the same area waits for that one
+                    return self._json(cli.estimate_info(cfg, area, excl, data_dir(), bool(v["run.osm_pbf"])))
             if method == "POST" and path == "/api/run":
                 b = self.jbody()
                 name = re.sub(r"[^A-Za-z0-9._-]+", "-", b.get("name") or "camping").strip("-") or "camping"

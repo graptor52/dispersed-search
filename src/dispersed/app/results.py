@@ -1,8 +1,10 @@
 """A finished result (a GeoPackage written by `dispersed run`) opened for the app: candidates, cells, and live rescoring."""
 import dataclasses
+import io
 import json
 import tempfile
 import threading
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -58,7 +60,7 @@ class Results:
         self.base_cfg = self._cfg({})
         self._lock = threading.Lock()
         self._memo = (None, None)
-        self._dl_lock, self._dl = threading.Lock(), {}  # recent downloads, so a size shown is a file ready to send
+        self._dl_lock, self._dl = threading.RLock(), {}  # recent downloads, so a size shown is a file ready to send
         self._cand_json = None
         self._pts = None
         self.bounds = [float(v) for v in self.cand.total_bounds]
@@ -158,7 +160,7 @@ class Results:
         return {"props": clean(row), "name": export._name(row), "description": export._desc(row, units), "lat": c.y, "lng": c.x}
 
     # -- downloads: the spots and scores on screen, built when asked for (nothing is written next to the results) ------------
-    DOWNLOADS = ("kml", "gpx", "geojson", "gpkg", "csv")
+    DOWNLOADS = ("kml", "gpx", "geojson", "gpkg", "csv", "zip")  # zip: all the others together
 
     def download(self, fmt: str, p: dict, which: str = "all", top: int = 0, units: str = "imperial") -> tuple:
         """(file name, bytes) for one format. which: "all" (the best `top`, 0 = every one) or "short" (the shortlist)."""
@@ -174,7 +176,14 @@ class Results:
             if key not in self._dl:
                 while len(self._dl) >= 12:
                     self._dl.pop(next(iter(self._dl)))
-                self._dl[key] = self._build(fmt, stem, s, items, top, units)
+                if fmt == "zip":
+                    buf = io.BytesIO()
+                    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+                        for f in self.DOWNLOADS[:-1]:
+                            z.writestr(*self.download(f, p, which, top, units))
+                    self._dl[key] = buf.getvalue()
+                else:
+                    self._dl[key] = self._build(fmt, stem, s, items, top, units)
             return f"{stem}.{fmt}", self._dl[key]
 
     def _build(self, fmt, stem, s, items, top, units) -> bytes:
