@@ -552,7 +552,7 @@ $$("#tbl th[data-k]").forEach((th) => {
   const b = document.createElement("button"); b.type = "button"; b.textContent = th.textContent; th.textContent = ""; th.append(b);
   b.addEventListener("click", () => {
     const k = th.dataset.k;
-    lst.dir = lst.sort === k ? (lst.dir === "asc" ? "desc" : "asc") : (k === "dist_road_m" ? "asc" : "desc"); lst.sort = k; loadList();
+    lst.dir = lst.sort === k ? (lst.dir === "asc" ? "desc" : "asc") : (k === "dist_road_m" || k === "rank" ? "asc" : "desc"); lst.sort = k; loadList();
   });
 });
 $("#l-scope").addEventListener("change", loadList);
@@ -568,9 +568,9 @@ async function loadList() {
     const star = document.createElement("button"); star.className = "star" + (isShort(r.id) ? " on" : ""); star.textContent = isShort(r.id) ? "★" : "☆"; star.setAttribute("aria-label", "Add or remove spot " + r.id + " on the shortlist");
     star.onclick = (e) => { e.stopPropagation(); toggleShort(r.id); star.className = "star" + (isShort(r.id) ? " on" : ""); star.textContent = isShort(r.id) ? "★" : "☆"; };
     const c0 = document.createElement("td"); c0.append(star); tr.append(c0);
-    for (const v of [r.score, r.area_m2 == null ? null : dArea(r.area_m2), r.dist_road_m == null ? null : dLen(r.dist_road_m), r.elev_m == null ? null : dLen(r.elev_m)]) { const td = document.createElement("td"); td.textContent = v == null ? "-" : fmt(v); tr.append(td); }
+    for (const v of [r.rank, r.score, r.area_m2 == null ? null : dArea(r.area_m2), r.dist_road_m == null ? null : dLen(r.dist_road_m), r.elev_m == null ? null : dLen(r.elev_m)]) { const td = document.createElement("td"); td.textContent = v == null ? "-" : fmt(v); tr.append(td); }
     const open = (kb) => { map.flyTo({ center: [r.lng, r.lat], zoom: Math.max(map.getZoom(), 15.5), duration: dur(700) }); setTimeout(() => showCandidate(r.id, kb), dur(800)); };
-    const chip = el("span", "chip"); chip.style.background = color(r.score); tr.children[1].prepend(chip);
+    const chip = el("span", "chip"); chip.style.background = color(r.score); tr.children[2].prepend(chip);
     tr.dataset.id = r.id; tr.classList.toggle("sel", r.id === st.sel); tr.tabIndex = 0; tr.onclick = () => open(false);
     tr.onkeydown = (e) => { if (e.target === tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); open(true); } };
     body.append(tr);
