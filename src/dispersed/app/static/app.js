@@ -42,12 +42,13 @@ for (const id of Object.keys(FIELDS)) { const el = $("#" + id); el.dataset.m = e
 
 // ---- hover notes: on [data-tip], by mouse, keyboard or touch ---------------------------------------------------------------
 const TIPS = {
-  far: () => "The farther away, the lower the accessibility score. Past this distance it is close to 0, but the site still shows.",
+  exclude: () => "Upload polygons to exclude from search. (GeoJSON, KML, GeoPackage, zipped shapefile)",
+  far: () => "Distance at which accessibility score is near 0.",
   weight: () => "Percentage of road proximity score",
   list: () => "The list stops at 300 to stay fast. Every site is on the map and in the downloads.",
   folder: () => `Where this search is saved, with its settings and your uploaded files: ${st.info ? st.info.folder : ""}`,
 };
-const tipOn = (e, key) => { e.dataset.tip = key; if (!e.matches("button,a,input")) e.tabIndex = 0; };
+const tipOn = (e, key) => { e.dataset.tip = key; if (!e.matches("button,a,input,.file")) e.tabIndex = 0; };
 $$("[data-tip]").forEach((e) => tipOn(e, e.dataset.tip));
 const hint = el("div"); hint.id = "hint"; hint.role = "tooltip"; hint.hidden = true; document.body.append(hint);
 let hintFor = null;
@@ -250,31 +251,29 @@ function routeMode() {
 $("#afrom").addEventListener("change", routeMode);
 // ---- 2. rules -------------------------------------------------------------------------------------------------
 function mix(slider, a, f) {  // the two ends of the slider carry the numbers
-  const v = Math.round($(slider).value * 100); $(a).textContent = "Accessibility"; $(f).textContent = "Flatness";
+  const v = Math.round($(slider).value * 100); $(a).textContent = `Accessibility ${100 - v}%`; $(f).textContent = `Flatness ${v}%`;
   $(slider).setAttribute("aria-valuetext", `flatness ${v}%, accessibility ${100 - v}%`);
 }
 const tw = () => mix("#tw", "#tw-a", "#tw-f");
 $("#tw").addEventListener("input", tw); tw();
 function rules() {
   const s = { "terrain.max_slope_pct": +$("#slope").value, "score.terrain": +$("#tw").value, "score.access": +(1 - $("#tw").value).toFixed(3), "land.wilderness": $("#wild").checked,
-    "land.exclude": st.excl.map((x) => x.path), "terrain.resolution_m": +$("#res").value, "access.road_decay_m": +$("#rd").dataset.m, "access.trail_decay_m": +$("#td").dataset.m, "access.trail_factor": +$("#tf").value / 100,
+    "land.exclude": st.excl.map((x) => x.path), "access.road_decay_m": +$("#rd").dataset.m, "access.trail_decay_m": +$("#td").dataset.m, "access.trail_factor": +$("#tf").value / 100,
     "output.formats": ["gpkg"] };  // the app keeps this one; everything else is made when you save
   if (st.kind === "route") s["access.measure"] = $("#afrom").value;
   if ($("#minpatch").dataset.m !== "") s["terrain.min_patch_m2"] = +$("#minpatch").dataset.m;
-  if (!$("#side-row").hidden) {
-    if (!$("#side-on").checked) s["terrain.roadside_min_patch_m2"] = 0; else if ($("#sidepatch").dataset.m !== "") s["terrain.roadside_min_patch_m2"] = +$("#sidepatch").dataset.m;
-  }
+  if (!$("#side-on").checked) s["terrain.roadside_min_patch_m2"] = 0; else if ($("#sidepatch").dataset.m !== "") s["terrain.roadside_min_patch_m2"] = +$("#sidepatch").dataset.m;
   s["output.units"] = units;
   if (!s["land.exclude"].length) delete s["land.exclude"];
   return s;
 }
 
-function areaHints() {  // the defaults, which depend on the elevation data; 10 m data cannot see roadside pads at all
-  const fine = $("#res").value === "1", near = (v) => fmt(Number(v.toPrecision(2)));
-  $("#minpatch").placeholder = near(dArea(fine ? 150 : 300)); $("#sidepatch").placeholder = near(dArea(30));
-  $("#side-row").hidden = !fine; $("#sidepatch").disabled = !$("#side-on").checked;
+function areaHints() {  // the defaults
+  const near = (v) => fmt(Number(v.toPrecision(2)));
+  $("#minpatch").placeholder = near(dArea(150)); $("#sidepatch").placeholder = near(dArea(30));
+  $("#sidepatch").disabled = !$("#side-on").checked;
 }
-$("#res").addEventListener("change", areaHints); $("#side-on").addEventListener("change", areaHints);
+$("#side-on").addEventListener("change", areaHints);
 
 // ---- 3. run ---------------------------------------------------------------------------------------------------
 function recap() {
@@ -283,7 +282,6 @@ function recap() {
   if (r["terrain.max_slope_pct"] !== 8) li.push(`up to ${r["terrain.max_slope_pct"]}% slope`);
   if (!r["land.wilderness"]) li.push("no wilderness");
   if (st.excl.length) li.push(`${st.excl.length} area${st.excl.length > 1 ? "s" : ""} excluded`);
-  if (r["terrain.resolution_m"] !== 1) li.push(`${r["terrain.resolution_m"]} m elevation`);
   $("#recap").textContent = li.join(" · ");
 }
 async function estimate() {
@@ -667,7 +665,7 @@ $("#cmp-go").addEventListener("click", async () => {
     $("#cmp-out").innerHTML = `<table class="cmp"><thead><tr><th></th><th>Current search</th><th class="other"></th></tr></thead><tbody>` +
       row("Sites", f(c.a.n), f(c.b.n)) + row("Score 75+", f(c.a.excellent), f(c.b.excellent)) + row("Highest score", f(c.a.best), f(c.b.best)) + row("Average score", f(c.a.typical), f(c.b.typical)) +
       row("Flat area", c.a.km2 == null ? null : fSmall(c.a.km2), c.b.km2 == null ? null : fSmall(c.b.km2)) + row("Wilderness sites", f(c.a.wild), f(c.b.wild)) + `</tbody></table>` +
-      `<p class="hint">${fmt(c.a_in_b)} of this search's ${fmt(c.n_a)} sites overlap one in the other search; ${fmt(c.b_in_a)} of the other's ${fmt(c.n_b)} overlap one here.</p>`;
+      `<p class="hint">${fmt(c.a_in_b)} of this search's ${fmt(c.n_a)} sites overlap the other search; ${fmt(c.b_in_a)} of the other's ${fmt(c.n_b)} sites overlap this search.</p>`;
     $("#cmp-out .other").textContent = c.b.name;
   } catch (err) { $("#cmp-out").textContent = ""; notice(err.message); }
 });
