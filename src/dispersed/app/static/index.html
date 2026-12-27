@@ -22,6 +22,9 @@
   <!-- 1 WHERE -->
   <section class="page" id="p-where">
     <h2>Where do you want to camp?</h2>
+    <div class="seg" id="way" role="radiogroup" aria-label="Choose an area by">
+      <label><input type="radio" name="way" value="file" checked><span>Upload</span></label><label><input type="radio" name="way" value="county"><span>County</span></label><label><input type="radio" name="way" value="box"><span>Draw a box</span></label>
+    </div>
     <div class="choice" id="c-file">
       <label class="file"><input type="file" id="f-area" accept=".gpx,.geojson,.json,.kml,.gpkg,.shp,.zip"><span id="n-area"><b>Upload a route or area</b><small>GPX, KML, GeoJSON, GeoPackage, shapefile</small></span></label>
       <div id="route-opts" hidden>
@@ -29,10 +32,10 @@
         <div class="within"><input type="range" id="within-r" min="0.25" max="15" step="0.25" value="1.5" aria-label="Distance from route"><input type="number" id="within-n" value="1.5" min="0.1" step="0.25"><select id="within-u" aria-label="Distance unit"><option value="mi">mi</option><option value="ft">ft</option><option value="km">km</option><option value="m">m</option></select></div>
       </div>
     </div>
-    <div class="choice" id="c-county">
+    <div class="choice" id="c-county" hidden>
       <label>County <input type="text" id="county" placeholder="San Luis Obispo, CA" autocomplete="off"></label>
     </div>
-    <div class="choice" id="c-box">
+    <div class="choice" id="c-box" hidden>
       <button type="button" id="draw" class="btn wide">Draw a box on the map</button>
       <details class="typed"><summary>Type coordinates</summary>
         <div class="grid2">
@@ -57,30 +60,39 @@
   <!-- 2 RULES -->
   <section class="page" id="p-rules" hidden>
     <h2>Site scoring</h2>
-    <label class="line">Maximum slope <span class="inline"><input type="number" id="slope" value="8" min="1" max="30" step="0.5">%</span></label>
-    <label>Score composition
-      <input type="range" id="tw" min="0" max="1" step="0.05" value="0.55">
-      <span class="scale" aria-hidden="true"><span id="tw-a"></span><span id="tw-f"></span></span>
-    </label>
-    <label id="access-from" hidden>Access is scored on
-      <select id="afrom">
-        <option value="route">My route</option>
-        <option value="roads">Any road or trail</option>
-      </select>
-    </label>
-    <label class="check"><input type="checkbox" id="wild" checked> Include wilderness areas (non-motorized)</label>
-    <div>
-      <label class="file small" data-tip="exclude"><input type="file" id="f-excl" multiple accept=".geojson,.json,.kml,.gpkg,.zip"><span>Custom exclusions</span></label>
-      <ul id="excl" class="chips"></ul>
+    <div class="group" role="group" aria-labelledby="g-count">
+      <h3 id="g-count">Which sites count</h3>
+      <label class="line">Maximum slope <span class="inline"><input type="number" id="slope" value="8" min="1" max="30" step="0.5"><span class="unit">%</span></span></label>
+      <label class="check"><input type="checkbox" id="wild" checked> Include wilderness areas (non-motorized)</label>
+      <div>
+        <label class="file small" data-tip="exclude"><input type="file" id="f-excl" multiple accept=".geojson,.json,.kml,.gpkg,.zip"><span>Custom exclusions</span></label>
+        <ul id="excl" class="chips"></ul>
+      </div>
+      <details>
+        <summary>Advanced</summary>
+        <label class="line">Minimum site area <span class="inline"><input type="number" id="minpatch" min="10"><span class="u-area unit"></span></span></label>
+        <div class="line"><label class="check"><input type="checkbox" id="side-on" checked> Minimum roadside site area</label><span class="inline"><input type="number" id="sidepatch" min="1" aria-label="Minimum roadside site area"><span class="u-area unit"></span></span></div>
+      </details>
     </div>
-    <details>
-      <summary>Advanced</summary>
-      <label class="line">Minimum site area <span class="inline"><input type="number" id="minpatch" min="10"><span class="u-area unit"></span></span></label>
-      <div class="line" id="side-row"><label class="check"><input type="checkbox" id="side-on" checked> Minimum roadside site area</label><span class="inline"><input type="number" id="sidepatch" min="1" aria-label="Minimum roadside site area"><span class="u-area unit"></span></span></div>
-      <label class="line"><span id="l-rd" data-tip="far"></span><span class="inline"><input type="number" id="rd" value="400" min="0.01" step="any"><span class="u-far unit"></span></span></label>
-      <label class="line trail-only"><span data-tip="far">Maximum distance from a trail</span><span class="inline"><input type="number" id="td" value="800" min="0.01" step="any"><span class="u-far unit"></span></span></label>
-      <label class="line trail-only"><span data-tip="weight">Trail proximity weight</span><span class="inline"><input type="number" id="tf" value="60" min="0" max="100"><span class="unit">%</span></span></label>
-    </details>
+    <div class="group" role="group" aria-labelledby="g-score">
+      <h3 id="g-score">How they're scored</h3>
+      <label>Score composition
+        <input type="range" id="tw" min="0" max="1" step="0.05" value="0.55">
+        <span class="scale" aria-hidden="true"><span id="tw-a"></span><span id="tw-f"></span></span>
+      </label>
+      <label id="access-from" hidden>Access is scored on
+        <select id="afrom">
+          <option value="route">My route</option>
+          <option value="roads">Any road or trail</option>
+        </select>
+      </label>
+      <details>
+        <summary>Advanced</summary>
+        <label class="line"><span id="l-rd" data-tip="far"></span><span class="inline"><input type="number" id="rd" value="400" min="0.01" step="any"><span class="u-far unit"></span></span></label>
+        <label class="line trail-only"><span data-tip="far">Maximum distance from a trail</span><span class="inline"><input type="number" id="td" value="800" min="0.01" step="any"><span class="u-far unit"></span></span></label>
+        <label class="line trail-only"><span data-tip="weight">Trail proximity weight</span><span class="inline"><input type="number" id="tf" value="60" min="0" max="100"><span class="unit">%</span></span></label>
+      </details>
+    </div>
   </section>
 
   <!-- 3 SEARCH -->
@@ -92,7 +104,6 @@
     </dl>
     <p id="est-err" class="err" role="alert" hidden></p>
     <label>Name <input type="text" id="name" value="camping"></label>
-    <button id="run" class="btn primary wide" disabled><span class="spin" aria-hidden="true"></span><span id="run-t" role="status">Start search</span></button>
     <details><summary>Save location</summary><label>Folder <input type="text" id="folder" placeholder="~/dispersed/camping"></label></details>
   </section>
 
@@ -109,7 +120,7 @@
 
   <!-- 4 RESULTS -->
   <section class="page" id="p-review" hidden>
-    <h2 id="r-n">Results</h2>
+    <div class="top"><h2 id="r-n">Results</h2><button type="button" class="link" id="new">New search</button></div>
     <p id="summary" class="sub"></p>
     <div class="tabs" id="rtabs" role="tablist">
       <button role="tab" data-t="list" aria-selected="true">List</button>
@@ -119,7 +130,7 @@
     </div>
     <div class="rt" id="rt-list">
       <select id="l-scope" aria-label="Show"><option value="all">All sites</option><option value="outside">Outside wilderness area</option><option value="wild">Inside wilderness area</option></select>
-      <table id="tbl"><thead><tr><th><span class="sr">Shortlist</span></th><th><span class="sr">Rank</span></th><th data-k="score">Score</th><th data-k="area_m2">Area</th><th data-k="dist_road_m">Road</th><th data-k="elev_m">Elev</th></tr></thead><tbody></tbody></table>
+      <table id="tbl"><caption class="sr">Sites. Use the up and down arrow keys to move through the list, left arrow for the shortlist star.</caption><thead><tr><th><span class="sr">Shortlist</span></th><th><span class="sr">Rank</span></th><th data-k="score">Score</th><th data-k="area_m2">Area</th><th data-k="dist_road_m">Road</th><th data-k="elev_m">Elev</th></tr></thead><tbody></tbody></table>
       <p class="sub"><span id="l-note" data-tip="list"></span></p>
     </div>
     <div class="rt" id="rt-short" hidden>
@@ -137,12 +148,11 @@
       <div class="row"><button class="btn" id="cmp-go">Compare</button><button class="btn" id="cmp-clear">Clear</button></div>
       <div id="cmp-out"></div>
     </div>
-    <div class="quiet"><button type="button" id="new">New search</button><a id="save-settings" download>Save search settings</a><button type="button" id="reveal" data-tip="folder">Open folder</button></div>
   </section>
   <footer>Check current orders and fire restrictions</footer>
   </div>
 
-  <nav id="nav"><button class="btn" id="back">Back</button><button class="btn primary" id="next">Next</button></nav>
+  <nav id="nav"><button class="btn" id="back">Back</button><button class="btn primary" id="next">Next</button><button id="run" class="btn primary" disabled><span class="spin" aria-hidden="true"></span><span id="run-t" role="status">Start search</span></button></nav>
 </aside>
 <main>
   <div id="map" role="region" aria-label="Map"></div>
@@ -158,7 +168,8 @@
   <div class="seg" id="save-set" role="radiogroup" aria-label="Which sites"></div>
   <ul id="save-rows"></ul>
   <details id="save-more"><summary>Advanced</summary>
-    <label class="line">Sites to include <select id="save-scope"><option value="all">All sites</option><option value="outside">Outside wilderness area</option><option value="wild">Inside wilderness area</option></select></label>
+    <label class="line" id="save-inc">Sites to include <select id="save-scope"><option value="all">All sites</option><option value="outside">Outside wilderness area</option><option value="wild">Inside wilderness area</option></select></label>
+    <div class="links"><a class="link" id="save-settings" download>Save search settings</a><button type="button" class="link" id="reveal" data-tip="folder">Open folder</button></div>
   </details>
   <button type="button" id="save-all" class="btn primary wide" data-ext="zip"></button>
   <p id="save-msg" role="status" class="sr"></p>

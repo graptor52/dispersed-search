@@ -6,6 +6,7 @@ const TOKEN = new URLSearchParams(location.search).get("t");
 const RAMP = [[0, "#f1e6b0"], [30, "#e3c84f"], [45, "#a9c455"], [60, "#4f9a45"], [75, "#14602f"]];
 const ramp = (expr) => ["step", expr, RAMP[0][1], ...RAMP.slice(1).flat()];
 const color = (score) => RAMP.filter(([lo]) => score >= lo).pop()[1];
+const badge = (tag, score) => { const b = el(tag, "score" + (score >= 75 ? " hi" : ""), fmt(score)); b.style.setProperty("--c", color(score)); return b; };
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const sz = (mb) => (mb < 1 ? `${Math.max(1, Math.round(mb * 1000))} KB` : mb < 1000 ? `${Math.round(mb)} MB` : `${(mb / 1000).toFixed(1)} GB`);
 
@@ -28,8 +29,14 @@ let units = "imperial"; try { if (localStorage.getItem("dispersed.units") === "m
 const imp = () => units === "imperial";
 const lenU = () => (imp() ? "ft" : "m"), areaU = () => (imp() ? "ft²" : "m²");
 const dLen = (m) => (imp() ? m * M_FT : m), dArea = (m2) => (imp() ? m2 * M2_FT2 : m2);
-const fArea = (m2) => `${fmt(dArea(m2))} ${imp() ? "ft²" : "m²"}`;
 const fLen = (m) => `${fmt(dLen(m))} ${lenU()}`;
+// sizes a person can picture: acres past a quarter acre, miles past 1,000 ft (hectares and km in metric)
+const fArea = (m2, short) => {
+  const big = imp() ? m2 / 4046.86 : m2 / 10000, v = +big.toFixed(big < 10 ? 1 : 0);
+  if (big < 0.25) return `${fmt(Number(dArea(m2).toPrecision(2)))} ${areaU()}`;
+  return `${fmt(v, 1)} ${!imp() ? "ha" : short ? "ac" : v === 1 ? "acre" : "acres"}`;
+};
+const fDist = (m) => (dLen(m) < 1000 ? fLen(m) : `${fmt(m / (imp() ? 1609.344 : 1000), 1)} ${farU()}`);
 const fSmall = (km2) => { if (imp()) { const ac = km2 * KM2_MI2 * 640; return ac < 640 ? `${fmt(ac)} acres` : `${fmt(km2 * KM2_MI2, 1)} mi²`; } return km2 < 1 ? `${fmt(km2 * 100)} ha` : `${fmt(km2, 1)} km²`; };
 const fBig = (km2) => { const v = imp() ? km2 * KM2_MI2 : km2; return `${fmt(v, v < 10 ? 1 : 0)} ${imp() ? "mi²" : "km²"}`; };
 // A distance's grade falls off smoothly (e-fold = the stored value) and is down to 5% at three times that, which is what "maximum distance" shows.
@@ -54,7 +61,8 @@ const hint = el("div"); hint.id = "hint"; hint.role = "tooltip"; hint.hidden = t
 let hintFor = null;
 function showHint(e) {
   const t = e.target.closest && e.target.closest("[data-tip]"); if (!t || t === hintFor) return;
-  hideHint(); hintFor = t; hint.textContent = (TIPS[t.dataset.tip] || (() => t.dataset.tip))(); hint.hidden = false; t.setAttribute("aria-describedby", "hint");
+  hideHint(); hintFor = t; (t.closest("dialog") || document.body).append(hint);  // an open dialog covers everything outside it
+  hint.textContent = (TIPS[t.dataset.tip] || (() => t.dataset.tip))(); hint.hidden = false; t.setAttribute("aria-describedby", "hint");
   const r = t.getBoundingClientRect(), h = hint.getBoundingClientRect();
   hint.style.left = Math.max(8, Math.min(r.left, innerWidth - h.width - 8)) + "px"; hint.style.top = (r.top - h.height - 6 > 8 ? r.top - h.height - 6 : r.bottom + 6) + "px";
 }
@@ -66,16 +74,18 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideHint()
 
 // ---- map ------------------------------------------------------------------------------------------------------
 const map = window.__map = new maplibregl.Map({
-  container: "map", center: [-98, 39], zoom: 3.4, attributionControl: false,
+  container: "map", bounds: [[-125, 31], [-102, 49]],  // the West, where nearly all of this land is
+  attributionControl: false,
   style: { version: 8, sources: { topo: { type: "raster", tileSize: 256, maxzoom: 17, tiles: ["a", "b", "c"].map((s) => `https://${s}.tile.opentopomap.org/{z}/{x}/{y}.png`) },
     imagery: { type: "raster", tileSize: 256, maxzoom: 17, tiles: ["https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}"] } },
-    layers: [{ id: "topo", type: "raster", source: "topo" }, { id: "imagery", type: "raster", source: "imagery", layout: { visibility: "none" } }] },
+    // the topo map is drawn muted so results stand out
+    layers: [{ id: "topo", type: "raster", source: "topo", paint: { "raster-saturation": -0.8, "raster-contrast": -0.25, "raster-brightness-min": 0.12 } }, { id: "imagery", type: "raster", source: "imagery", layout: { visibility: "none" } }] },
 });
 map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
 const scaleCtl = new maplibregl.ScaleControl({ unit: "imperial" });
 map.addControl(scaleCtl, "bottom-right");
 map.addControl(new maplibregl.AttributionControl({ compact: true, customAttribution: "© OpenTopoMap, © OpenStreetMap contributors, USGS National Map" }));
-const ready = new Promise((res) => map.on("load", res));
+const ready = new Promise((res) => map.once("style.load", res));  // not "load": that waits for every map tile, and a slow tile server would hide your route
 if (innerWidth <= 760) ready.then(() => $(".maplibregl-ctrl-attrib").classList.remove("maplibregl-compact-show"));  // credits behind the (i) on small screens
 const EMPTY = { type: "FeatureCollection", features: [] };
 
@@ -87,7 +97,7 @@ const ORDER = ["where", "rules", "run", "review"];
 
 function go(page) {
   if (st.drawing) cancelDrawing();
-  st.page = page; notice("");
+  st.page = page; notice(""); document.body.classList.toggle("review", page === "review"); map.resize();
   PAGES.forEach((p) => ($("#p-" + p).hidden = p !== page));
   const cur = ORDER.indexOf(STEP_OF[page]);
   $$("#steps li").forEach((li, i) => { li.className = i < cur ? "done" : i === cur ? "now" : ""; i === cur ? li.setAttribute("aria-current", "step") : li.removeAttribute("aria-current"); });
@@ -96,7 +106,7 @@ function go(page) {
   back.hidden = ["where", "working"].includes(page);
   back.textContent = page !== "review" ? "Back" : st.kind ? "Adjust search" : "New search";
   $("#new").hidden = !st.kind;
-  next.hidden = ["run", "working"].includes(page);
+  next.hidden = ["run", "working"].includes(page); $("#run").hidden = page !== "run";
   syncNext();
   const results = page === "review" ? "visible" : "none";
   for (const id of ["pts", "cand-case", "cand-fill", "cand-line", "cell-fill", "sel-case", "sel-fill", "sel-line", "short-line", "cmp-line"]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", results);
@@ -105,7 +115,7 @@ function go(page) {
   if (results === "none") closeDetail();
   if (page === "rules") routeMode();
   if (page === "run") { suggestName(); recap(); estimate(); }
-  if (page === "where") loadRecent();
+  if (page === "where") { loadRecent(); if (!st.area && !st.reading) pickWay(); }
   $("#body").scrollTop = 0;
   if (st.started) { const h2 = $("#p-" + page + " h2"); if (h2) h2.focus({ preventScroll: true }); }
 }
@@ -130,11 +140,18 @@ const specReady = () => { const s = spec(); return s.kind === "county" ? !!s.val
 function chosen(kind) {
   st.kind = kind;
   $("#c-file").classList.toggle("on", kind === "route" || kind === "boundary");
-  $("#c-county").classList.toggle("on", kind === "county");
-  $("#c-box").classList.toggle("on", kind === "bbox");
   $("#route-opts").hidden = kind !== "route";
   if (!st.drawing) $("#draw").textContent = kind === "bbox" ? "Draw again" : "Draw a box on the map";
 }
+// one way of choosing at a time; switching back to a way you already used brings its area back
+const WAYS = { file: () => (st.path ? st.fileKind : null), county: () => ($("#county").value.trim() ? "county" : null), box: () => (st.bbox ? "bbox" : null) };
+function pickWay() {
+  const way = $("#way input:checked").value; if (st.drawing) cancelDrawing();
+  for (const w of Object.keys(WAYS)) $("#c-" + w).hidden = w !== way;
+  const kind = WAYS[way]();
+  if (kind !== st.kind || (kind && !st.area)) { chosen(kind); areaChanged(true); }
+}
+$$("#way input").forEach((i) => i.addEventListener("change", pickWay));
 async function upload(file, sniff) {
   const r = await fetch(withT("/api/upload", sniff ? { name: file.name, sniff: 1 } : { name: file.name }), { method: "POST", headers: { "X-Token": TOKEN }, body: file });
   const j = await r.json();
@@ -145,7 +162,7 @@ $("#f-area").addEventListener("change", async (e) => {
   const f = e.target.files[0]; if (!f) return;
   try {
     notice(""); const j = await upload(f, true);
-    st.path = j.path; st.fileName = f.name; chosen(j.kind);
+    st.path = j.path; st.fileName = f.name; st.fileKind = j.kind; chosen(j.kind);
     $("#n-area").replaceChildren(el("b", "", f.name), el("small", "", "Change file"));
     areaChanged(true);
   } catch (err) { notice(err.message); }
@@ -223,7 +240,7 @@ async function drawArea(fit) {
 let areaSeq = 0;
 async function areaChanged(fit) {
   const seq = ++areaSeq; notice("");
-  if (!specReady()) { st.area = null; syncNext(); drawArea(false); return; }
+  if (!st.kind || !specReady()) { st.reading = false; st.area = null; syncNext(); drawArea(false); return; }
   st.area = null; st.reading = true; syncNext();  // the old outline stays until the new one is ready
   try {
     const a = await api("/api/area", { ...spec(), exclude: st.excl.map((x) => x.path) });
@@ -278,11 +295,11 @@ $("#side-on").addEventListener("change", areaHints);
 // ---- 3. run ---------------------------------------------------------------------------------------------------
 function recap() {
   const s = spec(), r = rules();  // where, then only what differs from the defaults
-  const li = [s.kind === "route" ? `Within ${s.within.replace(/([a-z]+)$/, " $1")} of ${st.fileName}` : s.kind === "boundary" ? st.fileName : s.kind === "county" ? s.value : "The box you drew"];
+  const li = [s.kind === "route" ? `Within ${s.within.replace(/([a-z]+)$/, " $1")} of your route` : s.kind === "boundary" ? "Your uploaded area" : s.kind === "county" ? s.value : "The box you drew"];
   if (r["terrain.max_slope_pct"] !== 8) li.push(`up to ${r["terrain.max_slope_pct"]}% slope`);
   if (!r["land.wilderness"]) li.push("no wilderness");
   if (st.excl.length) li.push(`${st.excl.length} area${st.excl.length > 1 ? "s" : ""} excluded`);
-  $("#recap").textContent = li.join(" · ");
+  $("#recap").textContent = li.join(", ");
 }
 async function estimate() {
   const seq = ++st.estSeq, bx = $("#est"), run = $("#run"), msg = $("#est-err");
@@ -346,8 +363,6 @@ $("#open-btn").addEventListener("click", async () => {
   try { const r = await api("/api/open", { path: $("#open-path").value.trim() }); openResult({ rid: r.rid, info: r.info }); } catch (err) { notice(err.message); }
 });
 
-// the topo map is drawn muted so results stand out
-ready.then(() => { map.setPaintProperty("topo", "raster-saturation", -0.8); map.setPaintProperty("topo", "raster-contrast", -0.25); map.setPaintProperty("topo", "raster-brightness-min", 0.12); });
 
 // ---- results --------------------------------------------------------------------------------------------------
 const SLIDERS = { tw: ["s-tw"], rd: ["s-rd", "o-rd", fFar], td: ["s-td", "o-td", fFar], tf: ["s-tf", "o-tf", (v) => Math.round(v * 100) + "%"] };
@@ -385,6 +400,7 @@ async function loadCandidates() {
   const [geo, pts] = await Promise.all([get("candidates"), get("points")]);
   ["cell-fill", "cand-line", "cand-fill", "cand-case", "pts", "sel-case", "sel-fill", "sel-line", "short-line"].forEach((id) => map.getLayer(id) && map.removeLayer(id));
   ["cands", "cells", "ptsrc"].forEach((id) => map.getSource(id) && map.removeSource(id));
+  st.areas = new Map(geo.features.map((f) => [f.properties.id, f.properties.area_m2]));
   map.addSource("cands", { type: "geojson", data: geo });
   map.addSource("ptsrc", { type: "geojson", data: pts });
   map.addSource("cells", { type: "geojson", data: EMPTY });
@@ -472,22 +488,25 @@ const isShort = (id) => st.short.some((x) => x.id === id);
 async function showCandidate(id, focus) {
   try {
     const d = await api(`/api/results/${st.rid}/candidate/${id}?` + new URLSearchParams(params())), p = d.props, body = $("#detail-body");
-    const h = el("h3"), chip = el("span", "chip"); chip.style.background = color(p.score);
-    const sc = el("span", "", `Score ${fmt(p.score)}`), w = Math.round(params().tw * 100);
+    const h = el("h3");
+    const sc = badge("span", p.score), w = Math.round(params().tw * 100);
     if (st.info.has_cells) tipOn(sc, `(${fmt(p.terrain_score)} × ${w}%) + (${fmt(p.access_score)} × ${100 - w}%) = ${fmt(p.score)}`);
-    h.append(chip, sc, el("small", "", `#${p.rank} of ${fmt(st.info.n)}`));
+    h.append("Score ", sc, el("small", "", `#${p.rank} of ${fmt(st.info.n)}`));
     const m = el("div", "meters");
     for (const [name, v] of [["Flatness", p.terrain_score], ["Accessibility", p.access_score]]) { const i = el("i"); i.style.setProperty("--w", v + "%"); m.append(el("span", "", name), i, el("span", "", fmt(v))); }
-    const facts = el("dl", "facts"), route = p.access_from === "route", road = route ? p.nearest_road_m : p.dist_road_m;
+    const lead = el("dl", "lead"), facts = el("dl", "facts"), route = p.access_from === "route", road = route ? p.nearest_road_m : p.dist_road_m;
     const mvum = !p.road_status || p.road_status.startsWith("n/a") ? null : p.road_status.startsWith("Not on") ? "Not listed" : p.road_status.replace(/^MVUM /, "");
-    for (const [k, v] of [["Flat area", fArea(p.area_m2)], ["Avg. slope", fmt(p.mean_slope_pct, 1) + "%"], ["Distance to route", route ? fLen(p.dist_road_m) : null],
-      [p.road_class === "paved road" ? "Nearest road (paved)" : "Nearest road (dirt)", road == null ? null : fLen(road)], ["Nearest trail", p.dist_trail_m == null ? null : fLen(p.dist_trail_m)], ["Access on MVUM?", mvum],
+    for (const [k, v] of [["Flat area", fArea(p.area_m2)], ["Avg. slope", fmt(p.mean_slope_pct, 1) + "%"], ["Distance to route", route ? fDist(p.dist_road_m) : null],
+      [p.road_class === "paved road" ? "Nearest road (paved)" : "Nearest road (dirt)", road == null ? null : fDist(road)], ["Nearest trail", p.dist_trail_m == null ? null : fDist(p.dist_trail_m)], ["Access on MVUM?", mvum],
       ["Elevation", fLen(p.elev_m)], ["Tree cover", p.canopy_pct == null ? null : fmt(p.canopy_pct) + "%"],
-      ["Jurisdiction", (p.land_owner === "USFS" ? "Forest Service" : p.land_owner) + (p.land_designation && !p.wild ? `, ${p.land_designation}` : "")], ["Wilderness", p.wild ? "Yes" : "No"]]) if (v != null) facts.append(el("dt", "", k), el("dd", "", v));
+      ["Jurisdiction", (p.land_owner === "USFS" ? "Forest Service" : p.land_owner) + (p.land_designation && !p.wild ? `, ${p.land_designation}` : "")], ["Wilderness", p.wild ? "Yes" : "No"]]) if (v != null) {
+      const top = ["Flat area", "Avg. slope", "Wilderness", route ? "Distance to route" : "Nearest road"].some((t) => k.startsWith(t));
+      if (top) { const d = el("div"); d.append(el("dt", "", k), el("dd", "", v)); lead.append(d); } else facts.append(el("dt", "", k), el("dd", "", v));
+    }
     const star = el("button", "btn"), paint = () => (star.textContent = isShort(id) ? "★ Shortlisted" : "☆ Shortlist"); star.type = "button";
     paint(); star.onclick = () => { toggleShort(id); paint(); };
     const a = el("a", "btn", "Google Maps"); a.href = `https://www.google.com/maps/search/?api=1&query=${d.lat},${d.lng}`; a.target = "_blank"; a.rel = "noopener";
-    const acts = el("div", "acts"); acts.append(star, a); body.replaceChildren(h, m, facts, acts);
+    const acts = el("div", "acts"); acts.append(star, a); body.replaceChildren(h, m, lead, facts, acts);
     $("#detail").hidden = false; selectCandidate(id);
     if (focus) { st.back = document.activeElement; const h3 = $("#detail-body h3"); h3.tabIndex = -1; h3.focus(); }
   } catch (err) { notice(err.message); }
@@ -513,7 +532,8 @@ function saveSets() {
 const saveQuery = () => ({ ...params(), units, scope: $("#save-scope").value, set: save.set === "short" ? "short" : "all", top: save.set === "top" ? MANY : 0 });
 async function openSave() {
   if (!st.info.n) return notice("There are no sites to download.");
-  $("#save-scope").value = "all"; $("#save-more").open = false; $("#save-more").hidden = $("#l-scope").hidden;  // everything, unless asked otherwise
+  $("#save-settings").href = withT(`/api/results/${st.rid}/settings`, params());
+  $("#save-scope").value = "all"; $("#save-more").open = false; $("#save-inc").hidden = $("#l-scope").hidden;  // everything, unless asked otherwise
   $("#save").showModal(); renderSave();
 }
 $("#save-scope").addEventListener("change", () => renderSave());
@@ -561,7 +581,6 @@ async function download(ext, name, b, mark) {
 $("#save-all").addEventListener("click", (e) => download("zip", "All files", e.currentTarget, e.currentTarget));
 $("#save-x").addEventListener("click", () => $("#save").close());
 $("#save").addEventListener("click", (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); });  // a click outside
-$("#save-settings").addEventListener("click", (e) => { e.currentTarget.href = withT(`/api/results/${st.rid}/settings`, params()); });
 $("#reveal").addEventListener("click", () => api("/api/reveal", { path: st.info.folder }));
 function changeRules() {
   const p = params(); $("#tw").value = p.tw; tw(); $("#rd").dataset.m = p.rd; $("#td").dataset.m = p.td; showField("rd"); showField("td"); $("#tf").value = Math.round(p.tf * 100);
@@ -594,7 +613,7 @@ $("#rtabs").addEventListener("keydown", (e) => {  // arrow keys move between tab
 // ---- list -----------------------------------------------------------------------------------------------------
 const lst = { sort: "score", dir: "desc", seq: 0 };
 const HEAD = { area_m2: "Area", dist_road_m: "To road", elev_m: "Elev" };
-function heads() { $$("#tbl th[data-k] button").forEach((b) => { const k = b.parentElement.dataset.k; if (HEAD[k]) b.textContent = `${k === "dist_road_m" && routeOn ? "To route" : HEAD[k]} ${k === "area_m2" ? (imp() ? "ft²" : "m²") : lenU()}`; }); }
+function heads() { $$("#tbl th[data-k] button").forEach((b) => { const k = b.parentElement.dataset.k; if (HEAD[k]) b.textContent = `${k === "dist_road_m" && routeOn ? "To route" : HEAD[k]} ${k === "elev_m" ? lenU() : ""}`.trim(); }); }
 $$("#tbl th[data-k]").forEach((th) => {
   const b = document.createElement("button"); b.type = "button"; b.textContent = th.textContent; th.textContent = ""; th.append(b);
   b.addEventListener("click", () => {
@@ -613,21 +632,29 @@ async function loadList() {
   const t = await api(`/api/results/${st.rid}/table?` + new URLSearchParams(q));
   if (seq !== lst.seq) return;
   $$("#tbl th[data-k]").forEach((th) => { th.classList.toggle("on", th.dataset.k === lst.sort); th.setAttribute("aria-sort", th.dataset.k === lst.sort ? (lst.dir === "asc" ? "ascending" : "descending") : "none"); });
-  const body = $("#tbl tbody"); body.innerHTML = "";
+  const body = $("#tbl tbody"); body.innerHTML = ""; let tr0 = null;
   for (const r of t.rows) {
     const tr = document.createElement("tr");
     const star = document.createElement("button"); star.className = "star" + (isShort(r.id) ? " on" : ""); star.textContent = isShort(r.id) ? "★" : "☆"; star.setAttribute("aria-label", "Add or remove site " + r.id + " on the shortlist");
     star.onclick = (e) => { e.stopPropagation(); toggleShort(r.id); star.className = "star" + (isShort(r.id) ? " on" : ""); star.textContent = isShort(r.id) ? "★" : "☆"; };
     const c0 = document.createElement("td"); c0.append(star); tr.append(c0);
-    for (const v of [r.rank, r.score, r.area_m2 == null ? null : dArea(r.area_m2), r.dist_road_m == null ? null : dLen(r.dist_road_m), r.elev_m == null ? null : dLen(r.elev_m)]) { const td = document.createElement("td"); td.textContent = v == null ? "-" : fmt(v); tr.append(td); }
+    for (const v of [r.rank, r.score, r.area_m2 == null ? null : fArea(r.area_m2, true), r.dist_road_m == null ? null : fDist(r.dist_road_m), r.elev_m == null ? null : dLen(r.elev_m)]) { const td = document.createElement("td"); td.textContent = v == null ? "-" : typeof v === "string" ? v : fmt(v); tr.append(td); }
     const open = (kb) => { map.flyTo({ center: [r.lng, r.lat], zoom: Math.max(map.getZoom(), 15.5), duration: dur(700) }); setTimeout(() => showCandidate(r.id, kb), dur(800)); };
-    const chip = el("span", "chip"); chip.style.background = color(r.score); tr.children[2].prepend(chip);
-    tr.dataset.id = r.id; tr.classList.toggle("sel", r.id === st.sel); tr.tabIndex = 0; tr.onclick = () => open(false);
-    tr.onkeydown = (e) => { if (e.target === tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); open(true); } };
+    const b = badge("button", r.score); b.type = "button"; b.tabIndex = tr0 ? -1 : 0; tr0 = tr0 || b; b.setAttribute("aria-label", `Site ${r.rank}, score ${fmt(r.score)}. Show details`); tr.children[2].replaceChildren(b); star.tabIndex = -1;
+    tr.dataset.id = r.id; tr.classList.toggle("sel", r.id === st.sel); tr.onclick = (e) => open(e.detail === 0);  // 0: pressed from the keyboard
     body.append(tr);
   }
   $("#l-note").textContent = t.total > t.rows.length ? `First ${t.rows.length} of ${fmt(t.total)}` : "";
 }
+
+// the list is one Tab stop: up and down move between sites, left and right between a site and its star
+$("#tbl tbody").addEventListener("keydown", (e) => {
+  const tr = e.target.closest("tr"), rows = $$("#tbl tbody tr"), i = rows.indexOf(tr), star = e.target.matches(".star");
+  const to = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: rows.length - 1 }[e.key];
+  const next = to !== undefined ? rows[Math.max(0, Math.min(rows.length - 1, to))].querySelector(star ? ".star" : ".score") : e.key === "ArrowLeft" ? $(".star", tr) : e.key === "ArrowRight" ? $(".score", tr) : null;
+  if (!next) return;
+  e.preventDefault(); $$("#tbl tbody [tabindex='0']").forEach((b) => (b.tabIndex = -1)); next.tabIndex = 0; next.focus();
+});
 
 // ---- shortlist ------------------------------------------------------------------------------------------------
 const flushShort = async () => { if (st.shortDirty) { st.shortDirty = false; await api(`/api/results/${st.rid}/shortlist`, { items: st.short }); } };
@@ -655,7 +682,8 @@ function renderShort() {
     inp.oninput = () => { x.label = inp.value; saveShort(); };
     const go2 = document.createElement("button"); go2.className = "btn"; go2.textContent = "Show"; go2.onclick = async () => { const d = await api(`/api/results/${st.rid}/candidate/${x.id}?` + new URLSearchParams(params())); map.flyTo({ center: [d.lng, d.lat], zoom: 16, duration: dur(700) }); setTimeout(() => showCandidate(x.id, true), dur(800)); };
     const rm = document.createElement("button"); rm.className = "star on"; rm.textContent = "★"; rm.setAttribute("aria-label", "Remove from shortlist"); rm.onclick = () => toggleShort(x.id);
-    li.append(rm, inp, go2); ul.append(li);
+    const k = st.scores ? st.scores.id.indexOf(x.id) : -1, a = st.areas && st.areas.get(x.id);
+    li.append(rm); if (k >= 0) li.append(badge("span", st.scores.score[k])); li.append(inp); if (a != null) li.append(el("small", "", fArea(a, true))); li.append(go2); ul.append(li);
   });
 }
 // ---- compare --------------------------------------------------------------------------------------------------
@@ -697,7 +725,7 @@ async function loadRecent() {
     const li = document.createElement("li");
     const b = el("button", "open"); b.type = "button";
     const d = new Date(i.when * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" });
-    b.innerHTML = ""; const n = document.createElement("b"); n.textContent = i.name; const m = document.createElement("small"); m.textContent = `${fmt(i.n || 0)} · ${d}`; b.append(n, m);
+    b.innerHTML = ""; const n = document.createElement("b"); n.textContent = i.name; const m = document.createElement("small"); m.textContent = `${fmt(i.n || 0)} sites, ${d}`; b.append(n, m);
     b.onclick = async () => { try { const r = await api("/api/open", { path: i.path }); openResult({ rid: r.rid, info: r.info }); } catch (err) { notice(err.message); } };
     li.append(b); ul.append(li);
   }

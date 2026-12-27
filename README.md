@@ -20,18 +20,17 @@ dispersed
 `dispersed` opens a map in your browser (everything runs on your computer; keep the terminal open while you use it).
 
 1. **Where.** Upload a GPX track or any line file and set how far from it to search, or upload a boundary polygon, type a
-   county, or use the area the map is showing. The area is drawn on the map as you set it.
-2. **What counts.** How flat, flat ground versus easy access, wilderness on or off, and areas to rule out.
-   The size of the job (download, time, disk) is worked out as you change things.
-3. **Search.** A progress bar, and a Cancel button. Your settings are saved next to the results.
+   county, or draw a box on the map. The area is drawn on the map as you set it.
+2. **Rules.** Which sites count (slope, wilderness, areas to leave out) and how they are scored (flatness versus accessibility).
+3. **Search.** The time and download size, then a progress bar and a Cancel button. Your settings are saved next to the results.
 4. **Results.** The candidates appear on the map. Drag the score sliders and the colors change live. Click a candidate for
-   its details; zoom in for the 25 m cells. **Download results** downloads what is on the map, with the scores you see, as
+   its details; zoom in for the 25 m cells. **Download results** downloads the sites, with the scores you see, as
    KML, GPX, GeoJSON, GeoPackage, CSV or all of them in a zip. "Adjust search" goes back to step 2 (slope, patch size and excluded areas change *which*
    ground qualifies, so they need a new run; the sliders only change how it is scored).
 
 On the results page, besides the score sliders:
 
-- **List** sorts every candidate by score, size, distance to a road or elevation. Click a row to fly to it.
+- **List** sorts every candidate by score, size, distance to a road or elevation, and can show only sites inside or outside wilderness. Click a row to fly to it.
 - **Shortlist** (star candidates in the list or on the map) is saved with your results. Name them ("Camp 1") and pick
   the shortlist in Download results to download just those.
 - **Compare** lays another search over this one (blue outlines) with side-by-side counts, for example the same trail at 1 km
