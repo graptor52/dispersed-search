@@ -1,23 +1,26 @@
-// The walkthrough, scripted: each step names where the camera goes, what is on, how it is colored and the basemap.
-// Optional extras: `reveal` (groups that build in after the camera arrives), `popup` (short popup on a site once the
-// camera arrives), `then` (a second phase: after the basemap has swapped, set these layers). Everything is user-paced.
-export const MACHESNA = [[-120.3032, 35.2509], [-120.1658, 35.336]];   // Machesna Mountain Wilderness extent
-export const SITE1 = [-120.22283, 35.29906];                            // 35°17'56.6"N 120°13'22.2"W, in the wilderness
-export const SITE2 = [-120.33633, 35.41719];                            // 35°25'01.9"N 120°20'10.8"W, ordinary Forest Service land
+// The walkthrough: its words, camera and map state. Numbers in {braces} come from snapshot/stats.json, which
+// tools/freeze_demo.py measures from the run, so the text can never disagree with the data.
+//   view: which colors the map uses (land = all public land, flat = flat ground, rules = flat ground in and out of the monument, reach = near or far from a road, score)
+export const COUNTY = "county", CLOSE = [-120.336, 35.417];
 
 export const STEPS = [
-  { title: "Public land only", camera: { bounds: MACHESNA }, layers: ["land"], reveal: ["land"], mode: "combined", sat: false,
-    body: "Dispersed camping is generally allowed on Forest Service and BLM land, so the tool starts there and nowhere else. This is the Machesna Mountain Wilderness and the public land around it. Private ranches inside are carved out using BLM's ownership layer.",
-    note: "Ground rules vary by area; the tool finds candidates, not permission." },
-  { title: "Flat ground, from lidar", camera: { center: SITE1, zoom: 15.4 }, layers: ["land", "flat", "wild"], mode: "terrain", min: 0, sat: false, focus: SITE1,
-    popup: { at: SITE1, layers: ["wild-cells", "cells", "wild-patches", "patches"] },
-    body: "Each square is 600 m across and shaded by how much good ground it holds. Zoom in and it resolves to 25 m cells. Ground comes from a 1 m lidar elevation model (USGS 3DEP): anywhere steeper than 8% is thrown out. The terrain score is how flat a cell is and how big its patch is. This one sits in wilderness, so it is on foot only and scored on terrain alone." },
-  { title: "What it looks like", camera: { center: SITE1, zoom: 16.3 }, layers: ["land", "flat", "wild"], mode: "terrain", min: 0, sat: true, focus: SITE1,
-    then: { layers: ["land"] },
-    body: "The same ground on satellite, with the candidate layers off. Imagery is the quickest check on brush, rock and the real surface before you commit to a spot." },
-  { title: "How easy is it to reach?", camera: { center: SITE2, zoom: 15 }, layers: ["land", "flat", "roads", "mvum", "water"], mode: "access", sat: false, focus: SITE2,
-    body: "Each cell's access score falls smoothly with its distance to the nearest road or trail: about 100 beside one, 37 at 400 m. Roads and trails are from OpenStreetMap; orange lines are Forest Service motor-vehicle routes, shown for information. Blue is water: ponds are cut out of flat ground and no setback is applied (your call). Poor access lowers a score but never removes a spot." },
-  { title: "One score per cell", camera: { center: SITE2, zoom: 15 }, layers: ["land", "flat", "roads", "mvum", "water"], mode: "combined", sat: false, focus: SITE2, last: true,
-    body: "Terrain and access blend (55 / 45) into one score for every cell, so a big patch is not graded by one averaged number. Tap any cell for its own score, the patch's typical and best cell, and how much of the patch is near, middling or far. Now it is yours: switch to Explore to filter and recolor.",
-    note: "A planning tool, not a permission slip: fire restrictions, closures, washouts and signs are out of its reach." },
+  { title: "How much public land could you actually camp on?", view: "land", camera: COUNTY, fig: "all",
+    body: "San Luis Obispo County has {land_mi2} square miles of Forest Service and BLM land. Camping outside a campground, called dispersed camping, is generally allowed on it. On a map, all of it looks open to you. I built this tool to find out how much really is." },
+  { title: "About {flat_pct}% of it is flat enough", view: "flat", camera: COUNTY, fig: "flat",
+    body: "I used a laser survey of the ground, with a height reading every meter, and kept the places that slope {limit}% or less, have room for a tent, and aren't on a road or built on. That leaves {flat_mi2} square miles, most of it on one wide valley floor in the east of the county." },
+  { title: "Flat isn't the same as allowed", view: "rules", camera: COUNTY, fig: "left",
+    body: "{nm_pct}% of that flat ground is in Carrizo Plain National Monument. National data lists the monument as open to the public, but BLM allows dispersed car camping only in parts of its foothills, not on the valley floor. Local rules like this aren't in any of the data I used, so a person still has to check. Setting the monument aside leaves {left_mi2} square miles, {left_pct}% of where this started.",
+    link: ["Read BLM's rules for the monument", "https://www.blm.gov/visit/carrizo-plain-national-monument"] },
+  { title: "Who can reach what's left?", view: "reach", camera: { center: [-120.38, 35.28], zoom: 9.7 }, fig: "reach",
+    body: "{near_pct}% of it is within 300 feet of a road or track. Wilderness, where you have to walk in, is {wild_land_pct}% of the remaining public land and {wild_flat_pct}% of the flat ground." },
+  { title: "What makes one site better than another?", view: "score", camera: { center: CLOSE, zoom: 13.6 }, fig: "weigh",
+    body: "Every site gets two grades: how flat it is and how easy it is to reach. How much each should count is a judgment, not a fact, so the tool leaves it to you. Drag the slider and watch the ranking change." },
+  { title: "How much does that judgment matter?", view: "score", camera: { center: CLOSE, zoom: 12.2 }, fig: "test",
+    body: "Most of the best sites hold up, but not all. I count flatness for 55%. At 30%, {top_30} of the top 100 sites stay the same, and at 80%, {top_80} do. The slope limit decides how much land is on the list at all: a limit of 6% instead of 8% removes {slope6_loss}% of the ground outside the monument, and 10% adds {slope10_gain}%." },
+  { title: "What does it miss?", view: "flat", camera: COUNTY, fig: "miss", camps: true,
+    body: "I checked it against {camps} campgrounds already mapped on this land. It found flat ground within 150 feet of {camps_hit} of them. For random spots on the same land, that happens {random_pct}% of the time.",
+    note: "The tool also can't see closures, fire restrictions, locked gates or thick brush. A high score means a place is worth checking, not that you're allowed to camp there." },
+  { title: "Explore the county", view: "score", camera: { center: [-120.38, 35.28], zoom: 9.7 }, fig: "explore",
+    body: "Zoom in and choose any site to see its details." },
 ];
+export const fill = (text, stats) => text.replace(/\{(\w+)\}/g, (_, k) => { if (!(k in stats)) throw new Error("no number for " + k); return stats[k].toLocaleString("en-US"); });

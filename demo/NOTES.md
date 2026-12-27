@@ -1,27 +1,28 @@
 # Demo notes
 
 ## What it is
-A 7-step guided tour over a frozen SLO run (1 m 3DEP lidar DEM, 8% slope limit, per-cell combined score), then free explore (color mode, score/area/canopy filters, layer toggles, map/satellite). The explorable area is deliberately small: a 28 x 23 km box around Machesna Mountain Wilderness and the tour stops (`DEMO_BBOX` in `tools/freeze_demo.py`, written to `meta.bbox`; the map's minimum zoom and pan clamp come from it). The data behind it is the whole-county run, clipped at freeze time. Wilderness is an optional layer.
+An 8-step tour of the tool's results for all of San Luis Obispo County, ending in a map to explore. Two things can be changed: the slope limit (4, 6, 8, 10 or 12%) and how much flatness counts against accessibility.
 
 ## Files
-- `public/index.html`, `css/{tokens,app}.css`, `js/{main,layers,tour,popup,basemap,theme,config}.js`. Tour copy and camera/layer settings are all in `js/tour.js` (data only).
-- `public/snapshot/`: about 10 MB in ~460 files, made by `tools/freeze_demo.py` from a pipeline run: patch tiles z9-13, cell tiles z13-14 re-cut with six fields, roads, streams, water and developed land as vector tiles, small GeoJSON for land, inholdings, MVUM and bins, `spots.json` (patch fields, columnar) and `meta.json`. Regenerate: `python tools/freeze_demo.py out_county` (add `--full` to keep the whole county, ~130 MB / 4,500 files; Workers allow 20,000 files and 25 MiB each).
-- The tour is scripted in `js/tour.js` (steps: camera, layers, color mode, basemap, optional `reveal`, `popup`, `then`); stops are `MACHESNA`, `SITE1`, `SITE2` coordinates.
-- `wrangler.jsonc`: Worker `dispersed-demo`, custom domain `dispersed-demo.nick.burgnon.com`, assets `./public`.
+- `public/js/tour.js`: the words, camera and map view of each step. Numbers are `{placeholders}` filled from `snapshot/stats.json`; don't type a result into the text.
+- `public/js/figures.js`: the charts, sliders and best-five list. `map.js`: layers and colors. `main.js`: the steps, site details and loading.
+- `public/snapshot/`: about 80 MB in 5,200 files. A visitor loads about 0.5 MB compressed at first, then only the tiles in view. `s4` to `s12` hold one slope limit each (`bins.geojson`, `sites.json`, `tiles/`); the rest is shared. Git keeps every version, so commit new data only when it is final.
 
-## Basemap and token
-`js/config.js` `MAPBOX_TOKEN` is a public `pk.` token (URL-restricted; currently allowed for `http://localhost:8765` only, so the deployed host must be added before launch). It drives the satellite basemap only (Mapbox satellite-streets-v12); without it, Esri imagery is used. The Topo basemap is OpenTopoMap (as in the POC; keyless, light use only) and the dark theme dims those same tiles via raster paint. Mapbox takes no wildcards: allow `https://dispersed-demo.nick.burgnon.com` and an exact localhost origin such as `http://localhost:8765`.
+## Making the data
+1. `python tools/demo_run.py` (the 8% run; downloads about 8 GB the first time, over an hour), then `python tools/demo_run.py camps`.
+2. `python tools/demo_run.py slope N` for 4, 6, 10 and 12. Each is a full run, a little over 3 minutes once the elevation is downloaded.
+3. `python tools/freeze_demo.py` (a minute or two), then `npm test` here. Results go through `out_slo/`, which git ignores.
 
-## Deploy checklist (owner)
-1. Push branch `demo`; in Cloudflare create the Worker from this repo with root directory `demo`, branch `demo`, deploy command `npx wrangler deploy` (build: none).
-2. Add `https://dispersed-demo.nick.burgnon.com` to the token's allowed URLs.
-3. In the `burgnon` repo add the hub entry (`slug: "dispersed-demo"`, category "Map tools"), run `node sync.mjs` and `npm test`.
-4. curl the host: status 200, `_headers` applied.
+## Choices behind the numbers
+- Changing the slope limit changes which ground joins into a site, so it needs a run per setting. The flatness and accessibility mix is worked out in the browser. Beside a road or trail the limit is 12% at every setting.
+- Carrizo Plain National Monument is counted, then set aside: BLM limits dispersed car camping there. Its sites are not ranked.
+- Campground check: OpenStreetMap campgrounds on the public land, ones within 250 m of each other counted once, "found" if flat ground is within 150 ft. The comparison is random points on the same land. The roadside rules were loosened partly by looking at real campsites, so this is not an independent test.
 
-## Known limits
-- Dark mode dims OpenTopoMap rather than using a separate style, so labels get dim too.
-- Demo UI is deliberately small (3 color modes, min-score slider, 5 layer toggles); the full viewer in `viewer/` has area and canopy filters and more layers.
-- Layout is map-first: full-bleed map, floating cards 12 px off every edge, camera padding set from the panel size. No `maxBounds` (it fought padded flyTo); `moveend` eases back into the study area instead.
-- Popups use `spots.json` for patch-level fields (matched by `id`). Wilderness (`wild` = 1) is an optional, off-by-default layer scored on terrain alone (on foot only), hidden in the access view.
-- Frozen means frozen: roads, MVUM and land change; check the snapshot date.
-- Overview (zoom < ~12.5) is `bins.geojson` (600 m squares, hectares of good ground per score/threshold; `src/dispersed/bins.py`, written by the pipeline), not a heatmap. The slider picks the threshold, so the overview matches the cells. `viewer/` on `main` still uses the old heatmap.
+## Background map and token
+OpenTopoMap (no key, volunteer-run, can be slow). Satellite uses Mapbox through the public `pk.` token in `js/config.js`, which only works on the addresses allowed for it: now `http://localhost:8765`.
+
+## Going live (owner)
+1. Push `demo`; in Cloudflare create the Worker from this repo with root directory `demo`, branch `demo`, deploy command `npx wrangler deploy`, no build.
+2. Add `https://dispersed-demo.nick.burgnon.com` to the token's allowed addresses.
+3. Add the hub entry in the `burgnon` repo, then `node sync.mjs` and `npm test`.
+4. Check the live address loads and `_headers` applies.

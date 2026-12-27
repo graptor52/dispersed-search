@@ -3,94 +3,41 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Dispersed Camping Finder · San Luis Obispo demo</title>
-<meta name="description" content="A walkthrough of a tool that finds flat, legal-by-default dispersed camping land from 1 m lidar, ownership and road data. Frozen demo around the Machesna Mountain Wilderness, San Luis Obispo County.">
+<title>How much public land could you actually camp on?</title>
+<meta name="description" content="A short tour of San Luis Obispo County's Forest Service and BLM land: how much is flat enough to camp on, how much of that you can reach, and how sure the answer is.">
 <meta name="color-scheme" content="light dark">
 <link rel="canonical" href="https://dispersed-demo.nick.burgnon.com/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<div class="app">
-  <div id="map" role="application" aria-label="Map of candidate dispersed camping land"></div>
-
-  <header class="card top">
-    <div>
-      <div class="eyebrow">SLO County · frozen demo</div>
-      <h1>Dispersed camping finder</h1>
-    </div>
-    <a class="btn sm" href="https://github.com/graptor52/dispersed-search" target="_blank" rel="noopener">Run it yourself</a>
-  </header>
-
-  <div class="card legend" id="legend" aria-hidden="true">
-    <div id="leg-score">
-      <div class="ramp" id="ramp"></div>
-      <div class="legend-row"><span id="legl">low combined score</span><span>high</span></div>
-    </div>
-    <div id="leg-bins" hidden>
-      <div class="swatches"><i></i><i></i><i></i><i></i></div>
-      <div class="legend-row"><span>good ground per 600 m square</span></div>
-      <div class="legend-row"><span>&lt;2 ha</span><span>2–5</span><span>5–10</span><span>10+</span></div>
-    </div>
+<main class="panel" id="panel">
+  <div class="scroll" id="scroll">
+    <div class="head"><span id="step-no"></span><button type="button" class="link" id="skip">Skip to the map</button></div>
+    <h1 id="title" tabindex="-1"></h1>
+    <p id="body"></p>
+    <p class="note" id="note" hidden></p>
+    <div id="fig"></div>
+    <p class="more" id="more" hidden>The code, the method and its limits are <a href="https://github.com/graptor52/dispersed-search" target="_blank" rel="noopener">on GitHub</a>.</p>
   </div>
-
-  <aside class="card panel" id="panel" aria-label="Walkthrough and controls">
-    <div class="tabs" role="tablist">
-      <button role="tab" id="tab-tour" aria-controls="pane-tour" aria-selected="true">Tour</button>
-      <button role="tab" id="tab-explore" aria-controls="pane-explore" aria-selected="false">Explore</button>
-    </div>
-
-    <section id="pane-tour" role="tabpanel" aria-labelledby="tab-tour" class="pane">
-      <div class="band"><span id="step-no">01 / 07</span></div>
-      <h2 id="step-title"></h2>
-      <p id="step-body"></p>
-      <p class="note" id="step-note" hidden></p>
-      <div class="dots" id="dots" role="group" aria-label="Tour steps"></div>
-      <div class="nav">
-        <button class="btn" id="back">Back</button>
-        <button class="btn primary" id="next">Next</button>
-      </div>
-    </section>
-
-    <section id="pane-explore" role="tabpanel" aria-labelledby="tab-explore" class="pane" hidden>
-      <div class="band"><span>Color by</span></div>
-      <div class="seg" role="radiogroup" aria-label="Color by">
-        <label><input type="radio" name="mode" value="combined" checked><span>Combined</span></label>
-        <label><input type="radio" name="mode" value="terrain"><span>Terrain</span></label>
-        <label><input type="radio" name="mode" value="access"><span>Access</span></label>
-      </div>
-      <p class="hint" id="mode-hint"></p>
-      <label class="slider"><span id="minlabel">Min combined score</span><b id="minv">0</b>
-        <input id="min" type="range" min="0" max="100" value="0"></label>
-      <p class="count" id="count" aria-live="polite"></p>
-
-      <div class="band"><span>Layers</span></div>
-      <div class="checks">
-        <label><input type="checkbox" data-layer="land" checked><span>Public land</span></label>
-        <label><input type="checkbox" data-layer="excl" checked><span>Excluded land</span></label>
-        <label><input type="checkbox" data-layer="roads" checked><span>Roads and trails</span></label>
-        <label><input type="checkbox" data-layer="mvum" checked><span>Forest Service routes</span></label>
-        <label><input type="checkbox" data-layer="water" checked><span>Water and streams</span></label>
-        <label><input type="checkbox" data-layer="wild" checked><span>Wilderness (on foot, terrain only)</span></label>
-      </div>
-      <div class="band"><span>Basemap</span></div>
-      <div class="seg" role="radiogroup" aria-label="Basemap">
-        <label><input type="radio" name="base" value="map" checked><span>Topo</span></label>
-        <label><input type="radio" name="base" value="sat"><span>Satellite</span></label>
-      </div>
-    </section>
-
-    <div class="pfoot">
-      <a href="https://www.linkedin.com/in/nburgnon" target="_blank" rel="me noopener">LinkedIn</a>
-      <button class="theme" id="theme" type="button" aria-label="Theme: auto"><span aria-hidden="true"></span><i id="theme-l">Auto</i></button>
-    </div>
-  </aside>
-
-  <p class="credits" id="credits">© <span id="credit"></span> · USGS 3DEP · PAD-US · BLM SMA · USFS MVUM · NLCD · <span id="snap"></span></p>
+  <nav class="nav" aria-label="Tour">
+    <button type="button" class="btn" id="back">Back</button>
+    <button type="button" class="btn primary" id="next">Next</button>
+  </nav>
+  <footer>
+    <a href="https://www.linkedin.com/in/nburgnon" target="_blank" rel="me noopener">LinkedIn</a>
+    <button class="theme" id="theme" type="button">Theme: <span id="theme-l">Auto</span></button>
+  </footer>
+</main>
+<div class="stage">
+  <div id="map" role="application" aria-label="Map of San Luis Obispo County"></div>
+  <div class="card legend" id="legend"></div>
+  <section class="card site" id="site" aria-label="Site details" hidden></section>
+  <p class="credits"><span id="credit"></span>. Land data: USGS, BLM. <span id="snap"></span></p>
 </div>
 <script src="vendor/maplibre-gl.js"></script>
 <script type="module" src="js/main.js"></script>

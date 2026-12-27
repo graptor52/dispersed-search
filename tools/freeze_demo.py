@@ -1,141 +1,156 @@
-"""Freeze a finished pipeline run into the static demo: demo/public/snapshot/.
+"""Turn the county run (tools/demo_run.py) into the demo's data: demo/public/snapshot/. The demo reads only that folder.
 
-    python tools/freeze_demo.py [out_dir [dest_dir]] [--full]   # default: out -> demo/public/snapshot
-
-The demo is clipped to DEMO_BBOX (a small area around the tour stops) so the snapshot stays small and the explorable map
-stays tight; --full keeps the whole run. The clip box is written to meta.json and the map is limited to it.
-
-The demo never runs the pipeline. It reads this folder only, kept as small as the demo allows:
-  * patch tiles only for the zooms the demo draws them (9-13); finer zooms are overzoomed by the browser;
-  * cell tiles re-cut with only the six fields the map and popup read, for zooms 13-14 (the overview and patches cover the rest);
-  * roads and developed land as vector tiles (county-scale GeoJSON is tens of MB);
-  * land, inholdings, MVUM and bins as slim GeoJSON; patch-level fields as one columnar spots.json for popups and counts.
+stats.json holds every number the tour quotes, measured here, so the text cannot drift from the data.
 """
 import datetime
 import json
-import math
 import shutil
 import sys
 from pathlib import Path
 
 import geopandas as gpd
+import numpy as np
 import pandas as pd
-import pyogrio
-from shapely.geometry import box, shape
-
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
-from dispersed import tiles as mvt  # noqa: E402
+import shapely
 
 ROOT = Path(__file__).resolve().parent.parent
-ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
-FULL = "--full" in sys.argv
-SRC = ROOT / (ARGS[0] if ARGS else "out")
-DST = Path(ARGS[1]).resolve() if len(ARGS) > 1 else ROOT / "demo" / "public" / "snapshot"
-DEMO_BBOX = (-120.40, 35.23, -120.12, 35.44)  # w, s, e, n: Machesna Mountain Wilderness and the tour stops to its north
-BOX = None  # set in main(): shapely box of the clip, or None for --full
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "tools"))
+from demo_run import OUT as SRC, county, monument  # noqa: E402
+from dispersed import tiles as mvt  # noqa: E402
 
-BIN_KEYS = [f"{t}{th}" for t in "ctaw" for th in (0, 40, 50, 60, 70, 80, 90)]
-SPOT_COLS = ["id", "rank", "score", "score_best", "terrain_score", "access_score", "area_m2", "canopy_pct", "elev_m",
-             "acc_near_pct", "acc_far_pct", "max_dist_road_m", "mean_slope_pct", "dist_road_m", "road_class",
-             "land_owner", "land_designation", "wild", "road_status"]
-CELL_COLS = ["id", "wild", "cell_score", "cell_terrain", "cell_access", "cell_slope_pct", "cell_dist_road_m"]
-GEOJSON = {"land": ["owner"], "inholdings": [], "mvum": ["label", "kind"], "bins": BIN_KEYS}  # overlay -> properties kept
-VECTOR = {"roads": (["code", "name"], 8, 13), "developed": ([], 9, 13), "streams": ([], 8, 13), "water": ([], 8, 13)}  # overlay -> (properties, minzoom, maxzoom)
-PATCH_ZOOMS, CELL_ZOOMS = (9, 13), (13, 14)
+DST = ROOT / "demo" / "public" / "snapshot"
+UTM, NEAR_M, CAMP_M, MI2 = 32610, 91, 46, 2589988.11  # 300 ft, 150 ft
+LIMITS, DEFAULT = (4, 6, 8, 10, 12), 8  # slope limits on the demo's slider; 8% is the tool's own
 
 
-def rnd(c):
-    return round(c, 5) if isinstance(c, float) else [rnd(x) for x in c]
+def write_json(name, obj):
+    (DST / name).write_text(json.dumps(obj, separators=(",", ":")))
 
 
-def rnd_geom(g):
-    if "geometries" in g:  # GeometryCollection (clipped land can produce one)
-        return {**g, "geometries": [rnd_geom(x) for x in g["geometries"]]}
-    return {**g, "coordinates": rnd(g["coordinates"])}
+def write_geo(name, g, digits=5):
+    g = g.to_crs(4326).copy()
+    g["geometry"] = shapely.set_precision(shapely.make_valid(g.geometry.to_numpy()), 10.0 ** -digits)
+    g[~g.geometry.is_empty].to_file(DST / name, driver="GeoJSON", COORDINATE_PRECISION=digits, WRITE_BBOX="NO")
 
 
-def tile_in_box(z, x, y):
-    """Does web-mercator tile z/x/y overlap the clip box?"""
-    if BOX is None:
-        return True
-    n = 2 ** z
-    lon0, lon1 = x / n * 360 - 180, (x + 1) / n * 360 - 180
-    lat = lambda yy: math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * yy / n))))
-    return box(lon0, lat(y + 1), lon1, lat(y)).intersects(BOX)
+def squares(cells, size=1000):
+    """One square per kilometre (split by near/far from a road, wilderness and monument), drawn at the true area of its flat ground."""
+    p, m2 = cells.geometry.centroid, cells.cell_m2.to_numpy()
+    d = pd.DataFrame({"gx": p.x // size, "gy": p.y // size, "near": cells.r <= NEAR_M, "w": cells.w, "n": cells.n, "m2": m2,
+                      "x": p.x * m2, "y": p.y * m2, "t": cells.t * m2, "a": cells.a * m2})
+    g = d.groupby(["gx", "gy", "near", "w", "n"], as_index=False).sum()
+    half = np.sqrt(g.m2) / 2
+    x, y = g.x / g.m2, g.y / g.m2
+    return gpd.GeoDataFrame({"t": (g.t / g.m2).round(1), "a": (g.a / g.m2).round(1), "r": np.where(g.near, 0, 999), "w": g.w, "n": g.n},
+                            geometry=shapely.box(x - half, y - half, x + half, y + half), crs=UTM)
 
 
-def inside(geom):
-    return BOX is None or shape(geom).intersects(BOX)
+def overlap(sites):
+    """How many of the default top 100 stay in the top 100 at every weight from 0 to 1."""
+    def top(w):
+        s = w * sites.t + (1 - w) * sites.a
+        return set(sites.assign(s=s.round(6)).sort_values(["s", "id"], ascending=[False, True]).id.head(100))
+    ref = top(0.55)
+    return [[round(w, 2), len(ref & top(round(w, 2)))] for w in np.arange(0, 1.001, 0.05)]
 
 
-def slim_geojson(name, keep):
-    d = json.loads((SRC / f"{name}.geojson").read_text())
-    d["features"] = [f for f in d["features"] if inside(f["geometry"])]
-    out = {"type": "FeatureCollection", "features": [
-        {"type": "Feature", "properties": {k: (round(f["properties"].get(k), 1) if isinstance(f["properties"].get(k), float)
-                                               else f["properties"].get(k)) for k in keep},
-         "geometry": rnd_geom(f["geometry"])} for f in d["features"]]}
-    (DST / f"{name}.geojson").write_text(json.dumps(out, separators=(",", ":")))
-    return len(out["features"])
+def campgrounds(land):
+    """Campgrounds mapped on the public land; features within 250 m of each other count once."""
+    c = gpd.read_file(SRC / "camps.geojson").to_crs(UTM)
+    c = c[c.within(land)]
+    blob = gpd.GeoSeries([c.geometry.buffer(125).union_all()], crs=UTM).explode(ignore_index=True)
+    return c.groupby(gpd.sjoin(c, gpd.GeoDataFrame(geometry=blob)).index_right).first().set_crs(UTM)[["name", "geometry"]]
 
 
-def spots_columnar():
-    """Patch-level fields without geometry: {"cols": [...], "rows": [[...], ...]} (JSON keys are the bulk of a GeoJSON)."""
-    d = json.loads((SRC / "spots.geojson").read_text())
-    d["features"] = [f for f in d["features"] if BOX is None or shape(f["geometry"]).representative_point().within(BOX)]
-    rows = [[(round(v, 1) if isinstance(v, float) else v) for v in (f["properties"].get(c) for c in SPOT_COLS)]
-            for f in d["features"]]
-    (DST / "spots.json").write_text(json.dumps({"cols": SPOT_COLS, "rows": rows}, separators=(",", ":")))
-    return len(rows)
+def random_points(land):
+    rng = np.random.default_rng(1)
+    x0, y0, x1, y1 = land.bounds
+    x, y = rng.uniform(x0, x1, 200_000), rng.uniform(y0, y1, 200_000)
+    shapely.prepare(land)
+    keep = shapely.contains_xy(land, x, y)
+    return shapely.points(x[keep], y[keep])
 
 
-def copy_zooms(layer, z0, z1):
-    for z in range(z0, z1 + 1):
-        for f in (SRC / "tiles" / layer / str(z)).glob("*/*.pbf"):
-            if tile_in_box(z, int(f.parent.name), int(f.stem)):
-                (DST / "tiles" / layer / str(z) / f.parent.name).mkdir(parents=True, exist_ok=True)
-                shutil.copy2(f, DST / "tiles" / layer / str(z) / f.parent.name / f.name)
+def close_to(points, patches, m=CAMP_M):
+    tree, hit = shapely.STRtree(patches.geometry.to_numpy()), np.zeros(len(points), bool)
+    hit[tree.query_nearest(points, max_distance=m, all_matches=False)[0]] = True
+    return hit
 
 
-def recut_cells():
-    """Read every cell at the finest source zoom, keep the demo's fields, and tile again for CELL_ZOOMS."""
-    parts = [pyogrio.read_dataframe(f, layer="cells", columns=CELL_COLS) for f in sorted((SRC / "tiles/cells/14").glob("*/*.pbf")) if tile_in_box(14, int(f.parent.name), int(f.stem))]
-    g = pd.concat(parts, ignore_index=True)
-    g = gpd.GeoDataFrame(g, geometry="geometry", crs=parts[0].crs or 3857)
-    for c in CELL_COLS[1:]:
-        g[c] = g[c].round(1)
-    mvt.write_mvt(g, DST / "tiles", "cells", *CELL_ZOOMS)
-    return len(g)
+def one_limit(limit, src, cu, nm, lu, camps, pts):
+    """Freeze one slope limit into snapshot/s<limit>/ and return its numbers."""
+    out = DST / f"s{limit}"
+    (out / "tiles").mkdir(parents=True)
+    names = {"terrain_score": "t", "access_score": "a", "dist_road_m": "r", "cell_terrain": "t", "cell_access": "a", "cell_dist_road_m": "r", "wild": "w"}
+    cells = pd.read_pickle(src / "cells.pkl")[["id", "wild", "cell_terrain", "cell_access", "cell_dist_road_m", "cell_m2", "geometry"]].rename(columns=names).to_crs(UTM)
+    patches = pd.read_pickle(src / "patches.pkl")[["id", "wild", "terrain_score", "access_score", "dist_road_m", "geometry"]].rename(columns=names).to_crs(UTM)
+    shapely.prepare(cu)
+    shapely.prepare(nm)
+    pt = cells.geometry.representative_point()
+    cells = cells[shapely.contains_xy(cu, pt.x, pt.y)]
+    patches = patches[patches.id.isin(cells.id)]
+    pt = patches.geometry.representative_point()
+    patches = patches.assign(r=patches.r.fillna(99999).astype(int), n=shapely.contains_xy(nm, pt.x, pt.y).astype(int))  # n = 1: in a national monument
+    cells = cells.assign(r=cells.r.fillna(99999).astype(int), n=cells.id.map(patches.drop_duplicates("id").set_index("id").n))
+    write_geo(f"s{limit}/bins.geojson", squares(cells))
+    everything, hits, luck = cells.cell_m2.sum(), close_to(camps.geometry.to_numpy(), patches), close_to(pts, patches)
 
-
-def recut_vector(name, keep, z0, z1):
-    g = gpd.read_file(SRC / f"{name}.geojson")
-    if BOX is not None:
-        g = g.clip(BOX)
-    mvt.write_mvt(g[[c for c in keep if c in g.columns] + ["geometry"]], DST / "tiles", name, z0, z1)
-    return len(g)
+    # From here on only ground outside the monument, which is what the demo ranks and draws up close.
+    cells, patches = cells[cells.n == 0], patches[patches.n == 0]
+    keep = ["id", "t", "a", "r", "w", "geometry"]
+    mvt.write_mvt(patches[keep].to_crs(4326), out / "tiles", "patches", 11, 13)
+    mvt.write_mvt(cells[keep].to_crs(4326), out / "tiles", "cells", 13, 14)
+    g = gpd.read_file(src / "spots.geojson")
+    g = g[g.id.isin(patches.id)].sort_values("id")
+    s = pd.DataFrame({"id": g.id, "t": g.terrain_score, "a": g.access_score, "area": g.area_m2.astype(int), "slope": g.mean_slope_pct,
+                      "r": g.dist_road_m, "w": g.wild, "lon": g.geometry.x.round(5), "lat": g.geometry.y.round(5)})
+    write_json(f"s{limit}/sites.json", {"cols": list(s.columns), "rows": json.loads(s.to_json(orient="values"))})
+    flat, ov = cells.cell_m2.sum(), overlap(s)
+    share = lambda m: round(100 * cells[m].cell_m2.sum() / flat)  # noqa: E731
+    return {"limit": limit, "flat_mi2": round(everything / MI2), "flat_pct": round(100 * everything / lu.area), "nm_pct": round(100 * (1 - flat / everything)),
+            "left_mi2": round(flat / MI2, 1), "left_pct": round(100 * flat / lu.area, 1), "sites": len(s),
+            "near_pct": share(cells.r <= NEAR_M), "wild_flat_pct": share(cells.w == 1),
+            "by_road": [["Under 300 ft", share(cells.r <= NEAR_M)], ["300 ft to 1/4 mile", share((cells.r > NEAR_M) & (cells.r <= 402))],
+                        ["1/4 to 1 mile", share((cells.r > 402) & (cells.r <= 1609))], ["Over a mile", share(cells.r > 1609)]],
+            "overlap": ov, "top_30": dict(ov)[0.3], "top_80": dict(ov)[0.8], "camps_hit": int(hits.sum()), "random_pct": round(100 * luck.mean()),
+            "_flat": flat, "_hits": hits.astype(int)}
 
 
 def main():
-    global BOX
-    BOX = None if FULL else box(*DEMO_BBOX)
+    area = county()
+    cu = gpd.GeoSeries([area], crs=4326).to_crs(UTM).iloc[0]
+    nm = gpd.GeoSeries([monument()], crs=4326).to_crs(UTM).iloc[0]
+    land = gpd.read_file(SRC / "land.geojson").to_crs(UTM)
+    land["geometry"] = land.geometry.make_valid().intersection(cu)
+    land = land[~land.geometry.is_empty]
+    land["w"] = (land.designation.fillna("") != "").astype(int)
+    lu = land.geometry.union_all()
+
     if DST.exists():
         shutil.rmtree(DST)
-    DST.mkdir(parents=True)
-    (DST / "tiles").mkdir()
-    copy_zooms("patches", *PATCH_ZOOMS)
-    counts = {"cells": recut_cells(), "spots": spots_columnar()}
-    counts.update({n: slim_geojson(n, k) for n, k in GEOJSON.items()})
-    counts.update({n: recut_vector(n, *v) for n, v in VECTOR.items()})
-    meta = json.loads((SRC / "meta.json").read_text())
-    meta = {k: meta[k] for k in ("bbox", "n_spots", "n_cells", "score_min", "score_max", "score_p60", "terrain_p60")}
-    meta["bbox"] = list(DEMO_BBOX) if BOX is not None else meta["bbox"]
-    meta["n_spots"], meta["n_cells"] = counts["spots"], counts["cells"]
-    meta["snapshot"] = datetime.date.today().isoformat()
-    meta["dem"] = "USGS 3DEP 1 m lidar-derived DEM"
-    (DST / "meta.json").write_text(json.dumps(meta, indent=1))
-    files = [p for p in DST.rglob("*") if p.is_file()]
-    print(f"froze {SRC.name} -> {DST}: {counts}, {len(files)} files, {sum(p.stat().st_size for p in files)/1e6:.1f} MB")
+    (DST / "tiles").mkdir(parents=True)
+    roads = gpd.read_file(SRC / "roads.geojson")
+    mvt.write_mvt(roads[["code", "geometry"]].clip(gpd.GeoSeries([lu.buffer(1000)], crs=UTM).to_crs(4326).iloc[0]), DST / "tiles", "roads", 9, 13)
+    write_geo("county.geojson", gpd.GeoDataFrame(geometry=[cu.boundary.simplify(50)], crs=UTM))
+    write_geo("monument.geojson", gpd.GeoDataFrame(geometry=[nm.intersection(cu).simplify(30)], crs=UTM))
+    write_geo("land.geojson", land.assign(geometry=land.geometry.simplify(20))[["w", "geometry"]])
+
+    camps, pts = campgrounds(lu), random_points(lu)
+    by = {n: one_limit(n, SRC if n == DEFAULT else SRC / f"s{n}", cu, nm, lu, camps, pts) for n in LIMITS}
+    for n in LIMITS:
+        camps[f"h{n}"] = by[n].pop("_hits")
+    write_geo("camps.geojson", camps)
+    flat = {n: by[n].pop("_flat") for n in LIMITS}
+    st = {"land_mi2": round(lu.area / MI2), "camps": len(camps), "default": DEFAULT,
+          "wild_land_pct": round(100 * land[land.w == 1].geometry.union_all().difference(nm).area / lu.difference(nm).area),
+          "slope6_loss": round(100 * (1 - flat[6] / flat[DEFAULT])), "slope10_gain": round(100 * (flat[10] / flat[DEFAULT] - 1)), "by": by}
+    write_json("stats.json", st)
+    write_json("meta.json", {"bbox": [round(v, 4) for v in area.bounds], "snapshot": datetime.date.today().isoformat()})
+    files = [f for f in DST.rglob("*") if f.is_file()]
+    for n in LIMITS:
+        print({k: v for k, v in by[n].items() if k not in ("overlap", "by_road")})
+    print({k: v for k, v in st.items() if k != "by"}, f"{len(files)} files, {sum(f.stat().st_size for f in files) / 1e6:.1f} MB")
 
 
 if __name__ == "__main__":

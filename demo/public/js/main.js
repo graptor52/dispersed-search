@@ -1,153 +1,108 @@
-import { SNAPSHOT, PAD } from "./config.js";
-import { initTheme, isDark } from "./theme.js";
-import { sourceDef, paintBase, credit, MAX_ZOOM } from "./basemap.js";
-import { MODES, state, GROUPS, addLayers, paintTheme, applyFilter, setVisible, defaultMin, buildIn } from "./layers.js";
-import { bindPopups, popupNear } from "./popup.js";
-import { STEPS } from "./tour.js";
+import { SNAPSHOT } from "./config.js";
+import { initTheme } from "./theme.js";
+import { sourceDef, credit, MAX_ZOOM } from "./basemap.js";
+import { state, addLayers, useLimit, paint, setBase, pick, score } from "./map.js";
+import { STEPS, COUNTY, fill } from "./tour.js";
+import { figure, badge, units } from "./figures.js";
 
-const $ = (id) => document.getElementById(id);
-const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-let map, meta, spots, step = 0, ready = false;
-// Explore has its own state, independent of how far the tour got: flat patches always on plus these layers.
-const explore = { mode: "combined", min: null, layers: { land: true, excl: false, roads: false, mvum: false, water: false, wild: false } };
+const $ = (id) => document.getElementById(id), LAST = STEPS.length - 1;
+const el = (tag, cls = "", text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+let map, meta, all, stats, sites, byId, step = 0, ready = false, queued = 0;
 
-// The map is full bleed and the cards float above it, so the "free" part of the view is what the camera should center on.
-const wide = () => matchMedia("(min-width: 900px)").matches;
-function pad() {
-  const p = $("panel").getBoundingClientRect(), top = $("legend").getBoundingClientRect();
-  return wide() ? { top: 12, bottom: 12, left: 12, right: p.width + 24 } : { top: top.bottom + 12, left: 12, right: 12, bottom: p.height + 24 };
+const repaint = () => { if (!ready || queued) return; queued = requestAnimationFrame(() => { queued = 0; paint(map); legend(); if (openSite) details(openSite); }); };
+const base = () => { if (ready) setBase(map); $("credit").textContent = credit(state.sat); };
+const tables = {};
+async function loadSites() {
+  const n = state.limit, t = await (tables[n] ||= fetch(`${SNAPSHOT}s${n}/sites.json`).then((r) => r.json()));
+  if (n !== state.limit) return false;   // the slider has moved on
+  sites = t.rows.map((r) => Object.fromEntries(t.cols.map((c, i) => [c, r[i]]))); byId = new Map(sites.map((p) => [p.id, p])); ctx.sites = sites;
+  stats = { ...all, ...all.by[n] }; return true;
+}
+async function limit(n) {
+  state.limit = n; if (!(await loadSites())) return;
+  closeSite(); if (ready) { useLimit(map); paint(map); }
+  words(); const i = $("fig").querySelector("input"); if (i) i.focus();   // the figure was redrawn: stay on the slider
+}
+const ctx = { state, repaint, base, limit, open: (p, fly) => openAt(p, fly) };
+
+function legend() {
+  const rows = { land: [["land", "Forest Service and BLM land"]], flat: [["land", "Flat ground"]], rules: [["poppy", "Flat, inside the monument"], ["land", "Flat, everywhere else"]],
+    reach: [["land", "Flat, within 300 ft of a road"], ["far", "Flat, farther away"], ["dash", "Wilderness"]],
+    score: null }[state.view];
+  const box = $("legend"); box.replaceChildren();
+  if (rows) for (const [c, t] of rows) { const r = el("div", "row"); r.append(el("i", c), el("span", "", t)); box.append(r); }
+  else { const r = el("div", "ramp"); [0, 30, 45, 60, 75].forEach((n, i) => { const k = el("span", "", n); k.prepend(el("i", "s" + i)); r.append(k); }); box.append(el("b", "", "Score"), r); }
+  if (state.view !== "land" && map.getZoom() < 11.5) box.append(el("small", "", "Each square is as big as the flat ground around it"));
+}
+
+let openSite = null, from = null;
+function details(p) {
+  const s = score(p, state.w), box = $("site"), top = el("div", "top"), x = el("button", "x", "×"), dl = el("dl");
+  x.type = "button"; x.setAttribute("aria-label", "Close site details"); x.onclick = closeSite;
+  top.append(badge(s), el("b", "", "Score"), x);
+  for (const [k, v] of [["Flatness", Math.round(p.t)], ["Accessibility", Math.round(p.a)], ["Flat area", units.acres(p.area)], ["Average slope", `${p.slope}%`], ["Nearest road", units.dist(p.r)], ["Wilderness", p.w ? "Yes, on foot only" : "No"]]) dl.append(el("dt", "", k), el("dd", "", v));
+  const a = el("a", "", "Open in Google Maps"); a.href = `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}`; a.target = "_blank"; a.rel = "noopener";
+  box.replaceChildren(top, dl, a); box.hidden = false;
+}
+function openAt(p, fly) {
+  openSite = p; from = document.activeElement; details(p); pick(map, p.id);
+  if (fly) move({ center: [p.lon, p.lat], zoom: 15 });
+}
+function closeSite() { if (!openSite) return; openSite = null; $("site").hidden = true; pick(map, null); if (from && from.isConnected) from.focus(); }
+
+function move(cam) {
+  if (!cam) return;
+  const duration = still.matches ? 0 : 2200, b = meta.bbox;
+  if (cam === COUNTY) map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 24, duration });
+  else map.flyTo({ ...cam, duration, essential: false });
+}
+function show(i, focus = true) {
+  step = Math.max(0, Math.min(LAST, i)); const s = STEPS[step];
+  closeSite();
+  Object.assign(state, { view: s.view, camps: !!s.camps, min: 0, wild: true, roads: false }); if (step < 4) state.w = 0.55;
+  if (step === 0 && state.limit !== all.default) return limit(all.default).then(() => show(0, focus));
+  if (step !== LAST && state.sat) { state.sat = false; base(); }
+  words();
+  $("back").disabled = step === 0; $("next").textContent = step === LAST ? "Start over" : "Next"; $("skip").hidden = step === LAST;
+  $("scroll").scrollTop = 0; if (focus) $("title").focus({ preventScroll: true });
+  if (ready) { paint(map); legend(); move(s.camera); }
+}
+function words() {
+  const s = STEPS[step];
+  $("step-no").textContent = `${step + 1} of ${STEPS.length}`; $("title").textContent = fill(s.title, stats); $("body").textContent = fill(s.body, stats);
+  $("note").hidden = !s.note; $("note").textContent = s.note || "";
+  if (s.link) { const a = el("a", "", s.link[0]); a.href = s.link[1]; a.target = "_blank"; a.rel = "noopener"; $("body").append(" ", a, "."); }
+  $("fig").replaceChildren(figure(s.fig, stats, ctx)); $("more").hidden = step !== LAST;
 }
 
 async function boot() {
-  let cols, rows;
-  [meta, { cols, rows }] = await Promise.all(["meta.json", "spots.json"].map((f) => fetch(SNAPSHOT + f).then((r) => r.json())));
-  spots = rows.map((r) => Object.fromEntries(cols.map((c, i) => [c, r[i]]))); // patch-level fields by id (popups, counts)
-  $("snap").textContent = meta.snapshot; setCredit();
-  const [w, s, e, n] = meta.bbox;
-  map = new maplibregl.Map({
-    container: "map", attributionControl: false, bounds: [[w, s], [e, n]], fitBoundsOptions: { padding: pad() },
-    minZoom: 9, maxZoom: MAX_ZOOM, pitchWithRotate: false, dragRotate: false,
-    style: { version: 8, sources: { base: sourceDef(state.sat) }, layers: [{ id: "base", type: "raster", source: "base" }] } });
-  map.touchZoomRotate.disableRotation();
-  map.setMinZoom(Math.max(9, map.getZoom() - 0.4)); // the area is small on purpose: do not zoom out past it
-  // Keep the study area in reach: after a DRAG (never after a zoom, which would cancel the gesture and block zooming)
-  // ease the center back inside the padded box if it was dragged out.
-  map.on("dragend", () => {
-    const c = map.getCenter(), x = Math.min(Math.max(c.lng, w - PAD), e + PAD), y = Math.min(Math.max(c.lat, s - PAD), n + PAD);
-    if (x !== c.lng || y !== c.lat) map.easeTo({ center: [x, y], duration: reduced ? 0 : 400 });
-  });
-  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-left");
-  window.__map = map; // for the test and demo pages
-  map.on("load", () => {
-    state.min = defaultMin(meta);
-    addLayers(map, meta, spots);
-    paintBase(map, state.sat);
-    bindPopups(map, spots);
-    // Overview: click a square to zoom into it. The legend swaps between bins and cell scores with zoom.
-    map.on("click", "bins", (e) => { if (map.getZoom() < 12.2) map.easeTo({ center: e.lngLat, zoom: 12.8, padding: pad(), duration: reduced ? 0 : 900 }); });
-    map.on("mouseenter", "bins", () => { if (map.getZoom() < 12.2) map.getCanvas().style.cursor = "zoom-in"; });
-    map.on("mouseleave", "bins", () => (map.getCanvas().style.cursor = ""));
-    map.on("zoom", syncLegend); syncLegend();
-    ready = true;
-    syncControls(); refilter(); showStep(0);
-    document.body.dataset.ready = "1";
-  });
-}
-function syncLegend() { const overview = map.getZoom() < 12.2; $("leg-bins").hidden = !overview; $("leg-score").hidden = overview; }
-const setCredit = () => { $("credit").textContent = credit(state.sat); };
-
-const refilter = () => {
-  if (!ready) return;
-  const { n, total } = applyFilter(map, spots, meta);
-  $("count").textContent = `${n} of ${total} candidate patches match.`;
-  $("minv").textContent = state.min;
-};
-function setBase() { map.getSource("base").setTiles(sourceDef(state.sat).tiles); paintBase(map, state.sat); setCredit(); }
-function retheme() { if (ready) { paintTheme(map); paintBase(map, state.sat); } }
-
-function setMode(m, resetMin = true) {
-  state.mode = m;
-  if (resetMin) state.min = defaultMin(meta);
-  paintTheme(map); syncControls(); refilter();
-}
-function syncControls() {
-  document.querySelector(`input[name=mode][value=${state.mode}]`).checked = true;
-  document.querySelector(`input[name=base][value=${state.sat ? "sat" : "map"}]`).checked = true;
-  $("min").value = state.min;
-  $("minlabel").textContent = MODES[state.mode].label; $("mode-hint").textContent = MODES[state.mode].hint;
-}
-
-// --- tour -------------------------------------------------------------------------------------------------------
-let run = 0, timers = [];
-const later = (fn, ms) => { const id = setTimeout(fn, ms); timers.push(id); };
-// Resolve when the map has finished moving and loading (or after `max` ms), then run fn. Dropped if the user has moved on.
-function whenSettled(token, fn, max = 3000) {
-  let done = false;
-  const go = () => { if (done || token !== run) return; done = true; fn(); };
-  map.once("idle", go); later(go, max);
-}
-function showStep(i, { jump = false } = {}) {
-  step = Math.max(0, Math.min(STEPS.length - 1, i));
-  const S = STEPS[step], token = ++run;
-  timers.forEach(clearTimeout); timers = [];
-  $("step-no").textContent = `${String(step + 1).padStart(2, "0")} / ${String(STEPS.length).padStart(2, "0")}`;
-  $("step-title").textContent = S.title; $("step-body").textContent = S.body;
-  $("step-note").textContent = S.note || ""; $("step-note").hidden = !S.note;
-  $("back").disabled = step === 0;
-  $("next").textContent = S.last ? "Explore" : "Next";
-  [...$("dots").children].forEach((b, k) => { b.className = k < step ? "done" : ""; k === step ? b.setAttribute("aria-current", "step") : b.removeAttribute("aria-current"); });
-  if (!ready) return;
-  document.querySelectorAll(".maplibregl-popup").forEach((p) => p.remove());
-  // Groups that "build in" wait for the camera, unless they are already showing (e.g. coming back from the next step).
-  const hold = (S.reveal || []).filter((g) => map.getLayoutProperty(GROUPS[g][0], "visibility") !== "visible");
-  applyLayers(S.layers.filter((g) => !hold.includes(g)));
-  if (S.sat !== undefined && S.sat !== state.sat) { state.sat = S.sat; setBase(); }
-  setMode(S.mode); if (S.min !== undefined) { state.min = S.min; syncControls(); refilter(); }
-  map.getSource("focus").setData({ type: "FeatureCollection", features: S.focus ? [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: S.focus } }] : [] });
-  const still = jump || reduced, opts = { padding: pad(), duration: still ? 0 : 2400, essential: false };
-  if (S.camera.bounds) map.fitBounds(S.camera.bounds, opts);
-  else still ? map.jumpTo({ ...S.camera, ...opts }) : map.flyTo({ ...S.camera, ...opts });
-  // After the camera arrives: build in held groups, open the short popup.
-  whenSettled(token, () => {
-    for (const g of hold) { if (g === "land") buildIn(map, reduced ? 0 : 1800); else setVisible(map, g, true); syncCheck(g, true); }
-    if (S.popup) later(() => { if (token === run) popupNear(map, S.popup.at, S.popup.layers); }, hold.length ? 700 : 150);
-  }, still ? 400 : 5000);
-  // Second phase (after the basemap has swapped and its tiles are in): turn these layers on, the rest off.
-  if (S.then) later(() => whenSettled(token, () => later(() => { if (token === run) applyLayers(S.then.layers); }, 500), 3500), reduced ? 0 : 2500);
-}
-const syncCheck = (g, on) => { const cb = document.querySelector(`input[data-layer=${g}]`); if (cb) cb.checked = on; };
-function applyLayers(on) {
-  for (const g of Object.keys(GROUPS)) { setVisible(map, g, on.includes(g)); syncCheck(g, on.includes(g)); }
-  $("legend").hidden = !on.includes("flat"); // nothing colored yet, nothing to explain
-}
-function enterExplore() {
-  applyLayers(["flat", ...Object.keys(explore.layers).filter((g) => explore.layers[g])]);
-  state.mode = explore.mode; state.min = explore.min ?? defaultMin(meta);
-  paintTheme(map); syncControls(); refilter();
-}
-function tab(which) {
-  map.stop(); run++; timers.forEach(clearTimeout); timers = [];
-  for (const t of ["tour", "explore"]) { $(`tab-${t}`).setAttribute("aria-selected", String(t === which)); $(`pane-${t}`).hidden = t !== which; }
-  if (which === "explore") { map.getSource("focus").setData({ type: "FeatureCollection", features: [] }); enterExplore(); }
-}
-
-function wire() {
-  STEPS.forEach((s, k) => { const b = document.createElement("button"); b.type = "button"; b.setAttribute("aria-label", `Step ${k + 1}: ${s.title}`);
-    b.onclick = () => showStep(k); $("dots").append(b); });
-  $("back").onclick = () => showStep(step - 1);
-  $("next").onclick = () => (STEPS[step].last ? tab("explore") : showStep(step + 1));
-  $("tab-tour").onclick = () => { tab("tour"); showStep(step, { jump: false }); };
-  $("tab-explore").onclick = () => tab("explore");
+  const get = (f) => fetch(SNAPSHOT + f).then((r) => r.json());
+  [meta, all] = await Promise.all([get("meta.json"), get("stats.json")]); state.limit = all.default; await loadSites();
+  $("snap").textContent = `Measured ${new Date(meta.snapshot + "T12:00").toLocaleDateString("en-US", { month: "long", year: "numeric" })}.`; base();
+  $("next").onclick = () => show(step === LAST ? 0 : step + 1); $("back").onclick = () => show(step - 1); $("skip").onclick = () => show(LAST);
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") { document.querySelectorAll(".maplibregl-popup").forEach((p) => p.remove()); }
-    if (e.target.matches("input,button,textarea")) return;
-    if (!$("pane-tour").hidden) { if (e.key === "ArrowRight") showStep(step + 1); if (e.key === "ArrowLeft") showStep(step - 1); }
+    if (e.key === "Escape") return closeSite();
+    if (e.target.closest("input,#map,svg")) return;
+    if (e.key === "ArrowRight" && step < LAST) show(step + 1); if (e.key === "ArrowLeft" && step) show(step - 1);
   });
-  for (const r of document.querySelectorAll("input[name=mode]")) r.onchange = (e) => { setMode(e.target.value); explore.mode = state.mode; explore.min = state.min; };
-  for (const r of document.querySelectorAll("input[name=base]")) r.onchange = (e) => { state.sat = e.target.value === "sat"; setBase(); };
-  $("min").oninput = (e) => { state.min = +e.target.value; explore.min = state.min; refilter(); };
-  for (const cb of document.querySelectorAll("input[data-layer]")) cb.onchange = (e) => { explore.layers[e.target.dataset.layer] = e.target.checked; setVisible(map, e.target.dataset.layer, e.target.checked); };
-  initTheme(retheme);
+  show(0, false);
+  const [w, s, e, n] = meta.bbox;
+  map = new maplibregl.Map({ container: "map", attributionControl: false, bounds: [[w, s], [e, n]], fitBoundsOptions: { padding: 24 }, minZoom: 6.5, maxZoom: MAX_ZOOM,
+    maxBounds: [[w - 1.5, s - 1.2], [e + 1.5, n + 1.2]], pitchWithRotate: false, dragRotate: false,
+    style: { version: 8, sources: { base: sourceDef(false) }, layers: [{ id: "base", type: "raster", source: "base" }] } });
+  map.touchZoomRotate.disableRotation(); window.__map = map;
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
+  map.once("style.load", () => {   // not "load": that waits for every map tile
+    addLayers(map); ready = true; paint(map); legend(); if (step) move(STEPS[step].camera); document.body.dataset.ready = "1";
+    let far = map.getZoom() < 11.5; map.on("zoom", () => { const f = map.getZoom() < 11.5; if (f !== far) { far = f; legend(); } });
+    map.on("click", (ev) => {
+      if (state.view === "land") return;
+      const hit = map.queryRenderedFeatures(ev.point, { layers: ["cells", "patches"] })[0], p = hit && byId.get(hit.properties.id);
+      if (p) openAt({ ...p, lon: ev.lngLat.lng, lat: ev.lngLat.lat }, false);
+      else if (map.getZoom() < 11.5 && map.queryRenderedFeatures(ev.point, { layers: ["bins"] })[0]) move({ center: ev.lngLat, zoom: 13 }); else closeSite();
+    });
+  });
+  initTheme(() => { if (ready) { paint(map); legend(); } });
 }
-wire();
 boot();
