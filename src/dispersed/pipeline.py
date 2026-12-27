@@ -205,7 +205,7 @@ def run(cfg: Config, boundary=None, viewer: bool = True, exclude=None, route=Non
     w = np.array([c["cell_m2"] for c in cell_rows])
     sc = rescore.score_all(cfg, area, mean_slope, d_r, d_t, pid, np.array([c["mean_slope_pct"] for c in cell_rows]), cd_r, cd_t, w)
     c_terrain, c_access, c_score = sc["c_terrain"], sc["c_access"], sc["c_score"]
-    typical, best, tsc, best_access, far_m, eff_area = sc["typical"], sc["best"], sc["tsc"], sc["best_access"], sc["far_m"], sc["eff_area"]
+    typical, best, tsc, far_m, eff_area = sc["typical"], sc["best"], sc["tsc"], sc["far_m"], sc["eff_area"]
 
     spots = gpd.GeoDataFrame({
         "id": np.arange(1, n + 1), "area_m2": np.round(area), "mean_slope_pct": np.round(mean_slope, 1),
@@ -216,9 +216,9 @@ def run(cfg: Config, boundary=None, viewer: bool = True, exclude=None, route=Non
         "land_owner": [r["owner"] for r in rows],
         "score": np.round(typical, 1), "score_best": np.round(best, 1),
         "acc_near_pct": sc["near"], "acc_far_pct": sc["far"], "max_dist_road_m": np.round(far_m),
-        "terrain_score": np.round(tsc["terrain_score"], 1),
+        "terrain_score": np.round(sc["terrain"], 1),
         "flat_score": np.round(tsc["flat_score"], 1), "size_score": np.round(tsc["size_score"], 1),
-        "access_score": np.round(best_access, 1), "heat_weight": np.round(heat_weight(eff_area), 3),
+        "access_score": np.round(sc["access"], 1), "heat_weight": np.round(heat_weight(eff_area), 3),
     }, geometry=[Point(r["x"], r["y"]) for r in rows], crs=cfg.crs).to_crs(4326)
     spots["land_designation"] = land.designation_at(legal, spots.geometry)
     print("Tree canopy (NLCD TCC)...", flush=True)

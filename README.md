@@ -25,15 +25,15 @@ dispersed
    The size of the job (download, time, disk) is worked out as you change things.
 3. **Search.** A progress bar, and a Cancel button. Your settings are saved next to the results.
 4. **Results.** The candidates appear on the map. Drag the score sliders and the colors change live. Click a candidate for
-   its details; zoom in for the 25 m cells. **Save spots** downloads what is on the map, with the scores you see, as
-   KML, GPX, GeoJSON, GeoPackage, CSV or all of them in a zip. "Change rules" goes back to step 2 (slope, patch size and excluded areas change *which*
+   its details; zoom in for the 25 m cells. **Download results** downloads what is on the map, with the scores you see, as
+   KML, GPX, GeoJSON, GeoPackage, CSV or all of them in a zip. "Adjust search" goes back to step 2 (slope, patch size and excluded areas change *which*
    ground qualifies, so they need a new run; the sliders only change how it is scored).
 
 On the results page, besides the score sliders:
 
 - **List** sorts every candidate by score, size, distance to a road or elevation. Click a row to fly to it.
 - **Shortlist** (star candidates in the list or on the map) is saved with your results. Name them ("Camp 1") and pick
-  the shortlist in Save spots to download just those.
+  the shortlist in Download results to download just those.
 - **Compare** lays another search over this one (blue outlines) with side-by-side counts, for example the same trail at 1 km
   and 3 km, or with and without wilderness.
 
@@ -90,7 +90,7 @@ dispersed run --route my_trek.gpx --within 2km --out trek        # camps within 
 
 The KML, GeoJSON and GPX hold only the best `--top` candidates (300 by default),
 because a county has tens of thousands of patches and planning tools get slow with that many shapes.
-The GeoPackage always keeps all of them. (In the app, Save spots offers every spot, or the best 1,000 first when there are more.)
+The GeoPackage always keeps all of them. (In the app, Download results offers every site, or the best 1,000 first when there are more.)
 
 **CalTopo:** use CalTopo's Import function and pick the `.kml` or `.gpx` file
 ([how import works](https://training.caltopo.com/all_users/import-export/import)). KML is the one to try first: it keeps the

@@ -58,6 +58,12 @@ class Results:
         self.base_values = settings.load(sf) if sf.exists() else {}
         self.res = int(self.base_values.get("terrain.resolution_m", 1))
         self.base_cfg = self._cfg({})
+        if not sf.exists() and self.has_cells:  # shared without its settings: the weights can still be read off the squares' own scores
+            c = self.cells
+            gap = (c["cell_terrain"] - c["cell_access"]).to_numpy(float)
+            if (gap ** 2).sum() > 0:
+                tw = round(float(np.clip((gap * (c["cell_score"] - c["cell_access"]).to_numpy(float)).sum() / (gap ** 2).sum(), 0, 1)), 2)
+                self.base_cfg = dataclasses.replace(self.base_cfg, w_terrain=tw, w_access=1 - tw)
         self._lock = threading.Lock()
         self._memo = (None, None)
         self._dl_lock, self._dl = threading.RLock(), {}  # recent downloads, so a size shown is a file ready to send
@@ -95,8 +101,8 @@ class Results:
                 q = self.base_params()
                 out = {k: cand[k].to_numpy() for k in ("score", "score_best", "terrain_score", "access_score", "rank")}
             elif q == self.base_params():
-                out = {"score": cand["score"].to_numpy(), "score_best": cand["score_best"].to_numpy(), "terrain_score": cand["terrain_score"].to_numpy(),
-                       "access_score": cand["access_score"].to_numpy(), "rank": cand["rank"].to_numpy(),
+                out = {"score": cand["score"].to_numpy(), "score_best": cand["score_best"].to_numpy(), "terrain_score": self._cell_mean("cell_terrain"),
+                       "access_score": self._cell_mean("cell_access"), "rank": cand["rank"].to_numpy(),
                        "cell_score": self.cells["cell_score"].to_numpy(), "cell_terrain": self.cells["cell_terrain"].to_numpy(),
                        "cell_access": self.cells["cell_access"].to_numpy()}
             else:
@@ -105,11 +111,17 @@ class Results:
                     v = np.full(len(r["keep"]), np.nan)
                     v[r["keep"]] = np.round(a, 1)
                     return v
-                out = {"score": np.round(r["typical"], 1), "score_best": np.round(r["best"], 1), "terrain_score": np.round(r["tsc"]["terrain_score"], 1),
-                       "access_score": np.round(r["best_access"], 1), "rank": r["rank"], "cell_score": spread(r["c_score"]),
+                out = {"score": np.round(r["typical"], 1), "score_best": np.round(r["best"], 1), "terrain_score": np.round(r["terrain"], 1),
+                       "access_score": np.round(r["access"], 1), "rank": r["rank"], "cell_score": spread(r["c_score"]),
                        "cell_terrain": spread(r["c_terrain"]), "cell_access": spread(r["c_access"])}
             self._memo = (key, (q, out))
             return q, out
+
+    def _cell_mean(self, col):
+        """A grade averaged over each candidate's squares, like its score. Taken from the squares because older files stored another number."""
+        c = self.cells[["candidate_id", "cell_m2", col]]
+        total = (c[col] * c["cell_m2"]).groupby(c["candidate_id"]).sum() / c["cell_m2"].groupby(c["candidate_id"]).sum()
+        return np.round(total.reindex(self.cand["id"]).to_numpy(), 1)
 
     def candidates_geojson(self) -> bytes:
         if self._cand_json is None:
@@ -263,6 +275,8 @@ class Results:
             df = df[df["wild"] == 1]
         if sort not in self.SORTS:
             sort = "rank"
+        if sort == "score":  # the same order, with ties in rank order
+            sort, desc = "rank", not desc
         total = len(df)
         df = df.sort_values(sort, ascending=not desc, na_position="last").head(limit)
         rows = df[self.LIST_COLS].to_dict("records")

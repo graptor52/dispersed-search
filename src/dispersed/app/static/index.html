@@ -56,31 +56,31 @@
 
   <!-- 2 RULES -->
   <section class="page" id="p-rules" hidden>
-    <h2>What makes a good spot?</h2>
-    <label class="line">Steepest slope <span class="inline"><input type="number" id="slope" value="8" min="1" max="30" step="0.5">%</span></label>
-    <label>What matters more
+    <h2>Site scoring</h2>
+    <label class="line">Maximum slope <span class="inline"><input type="number" id="slope" value="8" min="1" max="30" step="0.5">%</span></label>
+    <label>Score composition
       <input type="range" id="tw" min="0" max="1" step="0.05" value="0.55">
       <span class="scale" aria-hidden="true"><span id="tw-a"></span><span id="tw-f"></span></span>
     </label>
-    <label id="access-from" hidden>Access from
+    <label id="access-from" hidden>Access is scored on
       <select id="afrom">
         <option value="route">My route</option>
         <option value="roads">Any road or trail</option>
       </select>
     </label>
-    <label class="check"><input type="checkbox" id="wild" checked> Include wilderness (on foot only)</label>
+    <label class="check"><input type="checkbox" id="wild" checked> Include wilderness areas (non-motorized)</label>
     <div>
-      <label class="file small"><input type="file" id="f-excl" multiple accept=".geojson,.json,.kml,.gpkg,.zip"><span>Exclude an area</span></label>
+      <label class="file small"><input type="file" id="f-excl" multiple accept=".geojson,.json,.kml,.gpkg,.zip"><span>Custom exclusions</span></label>
       <ul id="excl" class="chips"></ul>
     </div>
     <details>
-      <summary>More settings</summary>
-      <label>Elevation data <select id="res"><option value="1">1 m (best)</option><option value="10">10 m (fast, misses small spots)</option></select></label>
-      <label><span>Smallest flat area (<span class="u-area"></span>)</span> <input type="number" id="minpatch" placeholder="default" min="10"></label>
-      <label><span>Smallest roadside flat area (<span class="u-area"></span>)</span> <input type="number" id="sidepatch" min="0"></label>
-      <label><span id="l-rd"></span> <input type="number" id="rd" value="400" min="10"></label>
-      <label class="trail-only"><span id="l-td"></span> <input type="number" id="td" value="800" min="10"></label>
-      <label class="trail-only">Trails compared with roads (1 = same) <input type="number" id="tf" value="0.6" min="0" max="1" step="0.05"></label>
+      <summary>Advanced</summary>
+      <label>Data quality <select id="res"><option value="1">1 m (best)</option><option value="10">10 m (fast, misses small spots)</option></select></label>
+      <label class="line">Minimum site area <span class="inline"><input type="number" id="minpatch" min="10"><span class="u-area unit"></span></span></label>
+      <div class="line" id="side-row"><label class="check"><input type="checkbox" id="side-on" checked> Minimum roadside site area</label><span class="inline"><input type="number" id="sidepatch" min="1" aria-label="Minimum roadside site area"><span class="u-area unit"></span></span></div>
+      <label class="line"><span id="l-rd" data-tip="far"></span><span class="inline"><input type="number" id="rd" value="400" min="0.01" step="any"><span class="u-far unit"></span></span></label>
+      <label class="line trail-only"><span data-tip="far">Maximum distance from a trail</span><span class="inline"><input type="number" id="td" value="800" min="0.01" step="any"><span class="u-far unit"></span></span></label>
+      <label class="line trail-only"><span data-tip="weight">Trail proximity weight</span><span class="inline"><input type="number" id="tf" value="60" min="0" max="100"><span class="unit">%</span></span></label>
     </details>
   </section>
 
@@ -119,18 +119,18 @@
       <button role="tab" data-t="compare" aria-selected="false">Compare</button>
     </div>
     <div class="rt" id="rt-list">
-      <select id="l-scope" aria-label="Show"><option value="all">All spots</option><option value="outside">Outside wilderness</option><option value="wild">Wilderness only</option></select>
-      <table id="tbl"><thead><tr><th><span class="sr">Shortlist</span></th><th data-k="rank">#</th><th data-k="score">Score</th><th data-k="area_m2">Area</th><th data-k="dist_road_m">Road</th><th data-k="elev_m">Elev</th></tr></thead><tbody></tbody></table>
-      <p class="sub" id="l-note"></p>
+      <select id="l-scope" aria-label="Show"><option value="all">All sites</option><option value="outside">Outside wilderness area</option><option value="wild">Inside wilderness area</option></select>
+      <table id="tbl"><thead><tr><th><span class="sr">Shortlist</span></th><th><span class="sr">Rank</span></th><th data-k="score">Score</th><th data-k="area_m2">Area</th><th data-k="dist_road_m">Road</th><th data-k="elev_m">Elev</th></tr></thead><tbody></tbody></table>
+      <p class="sub"><span id="l-note" data-tip="list"></span></p>
     </div>
     <div class="rt" id="rt-short" hidden>
       <ul id="short" class="rows"></ul>
     </div>
     <div class="rt" id="rt-tune" hidden>
-      <label>What matters more<input type="range" id="s-tw" min="0" max="1" step="0.05"><span class="scale" aria-hidden="true"><span id="stw-a"></span><span id="stw-f"></span></span></label>
-      <label><span class="line"><span id="l-srd"></span><output id="o-rd"></output></span><input type="range" id="s-rd" min="50" max="3000" step="50"></label>
-      <label class="trail-only"><span class="line">Easy walk from a trail<output id="o-td"></output></span><input type="range" id="s-td" min="50" max="5000" step="50"></label>
-      <label class="trail-only"><span class="line">Trails compared with roads<output id="o-tf"></output></span><input type="range" id="s-tf" min="0" max="1" step="0.05"></label>
+      <label>Score composition<input type="range" id="s-tw" min="0" max="1" step="0.05"><span class="scale" aria-hidden="true"><span id="stw-a"></span><span id="stw-f"></span></span></label>
+      <label><span class="line"><span id="l-srd" data-tip="far"></span><output id="o-rd"></output></span><input type="range" id="s-rd" min="50" max="1600" step="50"></label>
+      <label class="trail-only"><span class="line"><span data-tip="far">Maximum distance from a trail</span><output id="o-td"></output></span><input type="range" id="s-td" min="50" max="2700" step="50"></label>
+      <label class="trail-only"><span class="line"><span data-tip="weight">Trail proximity weight</span><output id="o-tf"></output></span><input type="range" id="s-tf" min="0" max="1" step="0.05"></label>
       <button class="btn" id="reset">Reset</button>
     </div>
     <div class="rt" id="rt-compare" hidden>
@@ -138,9 +138,9 @@
       <div class="row"><button class="btn" id="cmp-go">Compare</button><button class="btn" id="cmp-clear">Clear</button></div>
       <div id="cmp-out"></div>
     </div>
-    <div class="quiet"><button type="button" id="new">New search</button><a id="save-settings" download>Save settings</a><button type="button" id="reveal">Open folder</button></div>
+    <div class="quiet"><button type="button" id="new">New search</button><a id="save-settings" download>Save search settings</a><button type="button" id="reveal" data-tip="folder">Open folder</button></div>
   </section>
-  <footer>Check current orders, fire restrictions and the ground before you go.</footer>
+  <footer>Check current orders and fire restrictions</footer>
   </div>
 
   <nav id="nav"><button class="btn" id="back">Back</button><button class="btn primary" id="next">Next</button></nav>
@@ -152,11 +152,11 @@
     <div id="legend" hidden><b>Score</b><ol></ol></div>
   </div>
   <div id="tip" role="status" hidden></div>
-  <aside id="detail" hidden aria-live="polite" aria-label="Spot details"><button id="detail-x" class="x" aria-label="Close details">×</button><div id="detail-body"></div></aside>
+  <aside id="detail" hidden aria-live="polite" aria-label="Site details"><button id="detail-x" class="x" aria-label="Close details">×</button><div id="detail-body"></div></aside>
 </main>
 <dialog id="save" aria-labelledby="save-h">
-  <div class="save-top"><h2 id="save-h">Save spots</h2><button type="button" id="save-x" class="x" aria-label="Close">×</button></div>
-  <div class="seg" id="save-set" role="radiogroup" aria-label="Which spots"></div>
+  <div class="save-top"><h2 id="save-h">Download results</h2><button type="button" id="save-x" class="x" aria-label="Close">×</button></div>
+  <div class="seg" id="save-set" role="radiogroup" aria-label="Which sites"></div>
   <ul id="save-rows"></ul>
   <button type="button" id="save-all" class="btn primary wide" data-ext="zip"></button>
   <p id="save-msg" role="status" class="sr"></p>

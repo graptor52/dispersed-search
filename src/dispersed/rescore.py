@@ -15,7 +15,8 @@ def score_all(cfg, area, mean_slope, d_r, d_t, pid, c_slope, c_d_r, c_d_t, c_m2)
     # Roll cells up to candidates without hiding falloff: a typical score (area-weighted mean over its cells), a best
     # score, and how much of it has near / middling / far access.
     tot = np.bincount(pid, weights=c_m2, minlength=n + 1)
-    typical = np.bincount(pid, weights=c_m2 * c_score, minlength=n + 1) / np.maximum(tot, 1)
+    mean = lambda v: np.bincount(pid, weights=c_m2 * v, minlength=n + 1) / np.maximum(tot, 1)  # noqa: E731
+    typical = mean(c_score)
     best = np.full(n + 1, -1.0)
     np.maximum.at(best, pid, c_score)
     share = lambda m: np.round(100 * np.bincount(pid, weights=c_m2 * m, minlength=n + 1) / np.maximum(tot, 1))  # noqa: E731
@@ -25,7 +26,9 @@ def score_all(cfg, area, mean_slope, d_r, d_t, pid, c_slope, c_d_r, c_d_t, c_m2)
     eff_area = np.bincount(pid, weights=c_m2 * c_score / 100, minlength=n + 1)  # quality-weighted area
     return {"c_terrain": c_terrain, "c_access": c_access, "c_score": c_score, "typical": typical[1:], "best": best[1:],
             "near": share(near)[1:], "far": share(far)[1:], "far_m": far_m[1:], "eff_area": eff_area[1:],
-            "tsc": terrain_scores(mean_slope, area, cfg), "best_access": access_score(d_r, d_t, cfg)}
+            "tsc": terrain_scores(mean_slope, area, cfg),
+            # the two grades of a whole candidate, averaged like its score, so that weights x grades = score
+            "terrain": mean(c_terrain)[1:], "access": mean(c_access)[1:]}
 
 
 def ranks(score):

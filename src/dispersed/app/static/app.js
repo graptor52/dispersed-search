@@ -32,10 +32,36 @@ const fArea = (m2) => `${fmt(dArea(m2))} ${imp() ? "ft²" : "m²"}`;
 const fLen = (m) => `${fmt(dLen(m))} ${lenU()}`;
 const fSmall = (km2) => { if (imp()) { const ac = km2 * KM2_MI2 * 640; return ac < 640 ? `${fmt(ac)} acres` : `${fmt(km2 * KM2_MI2, 1)} mi²`; } return km2 < 1 ? `${fmt(km2 * 100)} ha` : `${fmt(km2, 1)} km²`; };
 const fBig = (km2) => { const v = imp() ? km2 * KM2_MI2 : km2; return `${fmt(v, v < 10 ? 1 : 0)} ${imp() ? "mi²" : "km²"}`; };
-const FIELDS = { rd: "len", td: "len", minpatch: "area", sidepatch: "area" };  // typed values: the metric value lives in data-m
-const toM = (v, kind) => (imp() ? (kind === "len" ? v / M_FT : v / M2_FT2) : v);
-function showField(id) { const el = $("#" + id), m = el.dataset.m; el.value = m === "" || m == null ? "" : Math.round(FIELDS[id] === "len" ? dLen(+m) : dArea(+m)); }
+// A distance's grade falls off smoothly (e-fold = the stored value) and is down to 5% at three times that, which is what "maximum distance" shows.
+const FAR = 3, dFar = (m) => { const v = (m * FAR) / (imp() ? 1609.344 : 1000), n = Math.round(v * 20) / 20; return Math.abs(n - v) < v * 0.01 ? +n.toFixed(2) : +v.toFixed(2); };
+const farU = () => (imp() ? "mi" : "km"), fFar = (m) => `${dFar(m)} ${farU()}`;
+const FIELDS = { rd: "far", td: "far", minpatch: "area", sidepatch: "area" };  // typed values: the metric value lives in data-m
+const toM = (v, kind) => (kind === "far" ? (v * (imp() ? 1609.344 : 1000)) / FAR : imp() ? v / M2_FT2 : v);
+function showField(id) { const el = $("#" + id), m = el.dataset.m; el.value = m === "" || m == null ? "" : FIELDS[id] === "far" ? dFar(+m) : Math.round(dArea(+m)); }
 for (const id of Object.keys(FIELDS)) { const el = $("#" + id); el.dataset.m = el.value; el.addEventListener("input", () => { el.dataset.m = el.value === "" ? "" : String(toM(+el.value, FIELDS[id])); }); }
+
+// ---- hover notes: on [data-tip], by mouse, keyboard or touch ---------------------------------------------------------------
+const TIPS = {
+  far: () => "The farther away, the lower the accessibility score. Past this distance it is close to 0, but the site still shows.",
+  weight: () => "Percentage of road proximity score",
+  list: () => "The list stops at 300 to stay fast. Every site is on the map and in the downloads.",
+  folder: () => `Where this search is saved, with its settings and your uploaded files: ${st.info ? st.info.folder : ""}`,
+};
+const tipOn = (e, key) => { e.dataset.tip = key; if (!e.matches("button,a,input")) e.tabIndex = 0; };
+$$("[data-tip]").forEach((e) => tipOn(e, e.dataset.tip));
+const hint = el("div"); hint.id = "hint"; hint.role = "tooltip"; hint.hidden = true; document.body.append(hint);
+let hintFor = null;
+function showHint(e) {
+  const t = e.target.closest && e.target.closest("[data-tip]"); if (!t || t === hintFor) return;
+  hideHint(); hintFor = t; hint.textContent = (TIPS[t.dataset.tip] || (() => t.dataset.tip))(); hint.hidden = false; t.setAttribute("aria-describedby", "hint");
+  const r = t.getBoundingClientRect(), h = hint.getBoundingClientRect();
+  hint.style.left = Math.max(8, Math.min(r.left, innerWidth - h.width - 8)) + "px"; hint.style.top = (r.top - h.height - 6 > 8 ? r.top - h.height - 6 : r.bottom + 6) + "px";
+}
+function hideHint() { if (hintFor) hintFor.removeAttribute("aria-describedby"); hintFor = null; hint.hidden = true; }
+document.addEventListener("pointerover", showHint); document.addEventListener("focusin", showHint);
+document.addEventListener("pointerout", (e) => { if (hintFor && !hintFor.contains(e.relatedTarget)) hideHint(); });
+document.addEventListener("focusout", hideHint); document.addEventListener("scroll", hideHint, true);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideHint(); });
 
 // ---- map ------------------------------------------------------------------------------------------------------
 const map = window.__map = new maplibregl.Map({
@@ -67,7 +93,7 @@ function go(page) {
   const back = $("#back"), next = $("#next"), nav = $("#nav");
   nav.hidden = page === "working";
   back.hidden = ["where", "working"].includes(page);
-  back.textContent = page !== "review" ? "Back" : st.kind ? "Change rules" : "New search";
+  back.textContent = page !== "review" ? "Back" : st.kind ? "Adjust search" : "New search";
   $("#new").hidden = !st.kind;
   next.hidden = ["run", "working"].includes(page);
   syncNext();
@@ -85,7 +111,7 @@ function go(page) {
 function syncNext() {
   const off = st.page === "where" && !st.area;
   $("#next").disabled = off;
-  $("#next").textContent = st.page === "review" ? "Save spots" : !off ? "Continue" : st.reading ? "Reading…" : "Choose an area";
+  $("#next").textContent = st.page === "review" ? "Download results" : !off ? "Continue" : st.reading ? "Reading…" : "Choose an area";
 }
 $("#back").addEventListener("click", () => (st.page !== "review" ? go(page_back()) : st.kind ? changeRules() : go("where")));
 $("#next").addEventListener("click", () => (st.page === "review" ? openSave() : go(page_next())));
@@ -215,8 +241,7 @@ function useRoute(on) {  // access measured to the route: roads and trails drop 
 }
 function labels() {
   const from = routeOn ? "your route" : "a road";
-  $("#l-rd").textContent = `Easy walk from ${from} (${lenU()})`; $("#l-td").textContent = `Easy walk from a trail (${lenU()})`;
-  $("#l-srd").textContent = `Easy walk from ${from}`;
+  for (const id of ["#l-rd", "#l-srd"]) $(id).textContent = `Maximum distance from ${from}`;
 }
 function routeMode() {
   $("#access-from").hidden = st.kind !== "route";
@@ -225,22 +250,31 @@ function routeMode() {
 $("#afrom").addEventListener("change", routeMode);
 // ---- 2. rules -------------------------------------------------------------------------------------------------
 function mix(slider, a, f) {  // the two ends of the slider carry the numbers
-  const v = Math.round($(slider).value * 100); $(a).textContent = `Access ${100 - v}%`; $(f).textContent = `Flat ground ${v}%`;
-  $(slider).setAttribute("aria-valuetext", `flat ground ${v}%, access ${100 - v}%`);
+  const v = Math.round($(slider).value * 100); $(a).textContent = "Accessibility"; $(f).textContent = "Flatness";
+  $(slider).setAttribute("aria-valuetext", `flatness ${v}%, accessibility ${100 - v}%`);
 }
 const tw = () => mix("#tw", "#tw-a", "#tw-f");
 $("#tw").addEventListener("input", tw); tw();
 function rules() {
   const s = { "terrain.max_slope_pct": +$("#slope").value, "score.terrain": +$("#tw").value, "score.access": +(1 - $("#tw").value).toFixed(3), "land.wilderness": $("#wild").checked,
-    "land.exclude": st.excl.map((x) => x.path), "terrain.resolution_m": +$("#res").value, "access.road_decay_m": +$("#rd").dataset.m, "access.trail_decay_m": +$("#td").dataset.m, "access.trail_factor": +$("#tf").value,
+    "land.exclude": st.excl.map((x) => x.path), "terrain.resolution_m": +$("#res").value, "access.road_decay_m": +$("#rd").dataset.m, "access.trail_decay_m": +$("#td").dataset.m, "access.trail_factor": +$("#tf").value / 100,
     "output.formats": ["gpkg"] };  // the app keeps this one; everything else is made when you save
   if (st.kind === "route") s["access.measure"] = $("#afrom").value;
   if ($("#minpatch").dataset.m !== "") s["terrain.min_patch_m2"] = +$("#minpatch").dataset.m;
-  if ($("#sidepatch").dataset.m !== "") s["terrain.roadside_min_patch_m2"] = +$("#sidepatch").dataset.m;
+  if (!$("#side-row").hidden) {
+    if (!$("#side-on").checked) s["terrain.roadside_min_patch_m2"] = 0; else if ($("#sidepatch").dataset.m !== "") s["terrain.roadside_min_patch_m2"] = +$("#sidepatch").dataset.m;
+  }
   s["output.units"] = units;
   if (!s["land.exclude"].length) delete s["land.exclude"];
   return s;
 }
+
+function areaHints() {  // the defaults, which depend on the elevation data; 10 m data cannot see roadside pads at all
+  const fine = $("#res").value === "1", near = (v) => fmt(Number(v.toPrecision(2)));
+  $("#minpatch").placeholder = near(dArea(fine ? 150 : 300)); $("#sidepatch").placeholder = near(dArea(30));
+  $("#side-row").hidden = !fine; $("#sidepatch").disabled = !$("#side-on").checked;
+}
+$("#res").addEventListener("change", areaHints); $("#side-on").addEventListener("change", areaHints);
 
 // ---- 3. run ---------------------------------------------------------------------------------------------------
 function recap() {
@@ -318,7 +352,7 @@ $("#open-btn").addEventListener("click", async () => {
 ready.then(() => { map.setPaintProperty("topo", "raster-saturation", -0.8); map.setPaintProperty("topo", "raster-contrast", -0.25); map.setPaintProperty("topo", "raster-brightness-min", 0.12); });
 
 // ---- results --------------------------------------------------------------------------------------------------
-const SLIDERS = { tw: ["s-tw"], rd: ["s-rd", "o-rd", (v) => fLen(v)], td: ["s-td", "o-td", (v) => fLen(v)], tf: ["s-tf", "o-tf", (v) => Math.round(v * 100) + "%"] };
+const SLIDERS = { tw: ["s-tw"], rd: ["s-rd", "o-rd", fFar], td: ["s-td", "o-td", fFar], tf: ["s-tf", "o-tf", (v) => Math.round(v * 100) + "%"] };
 const params = () => Object.fromEntries(Object.entries(SLIDERS).map(([k, [id]]) => [k, +$("#" + id).value]));
 
 async function openResult({ job, rid, info }) {
@@ -344,8 +378,8 @@ async function openResult({ job, rid, info }) {
 }
 function summary() {
   const i = st.info; if (!i) return;
-  $("#r-n").textContent = i.n ? `${fmt(i.n)} spots` : "No spots found";
-  $("#summary").textContent = i.n ? [`Best ${i.best.toFixed(0)}`, `${fSmall(i.km2)} flat`, i.n_wild ? `${fmt(i.n_wild)} in wilderness` : ""].filter(Boolean).join(" · ") : "Try a wider area or a steeper slope limit.";
+  $("#r-n").textContent = i.n ? `${fmt(i.n)} site${i.n === 1 ? "" : "s"}` : "No sites found";
+  $("#summary").textContent = "Adjust search area and score parameters"; $("#summary").hidden = !!i.n;
 }
 async function loadCandidates() {
   const get = async (w) => (await fetch(withT(`/api/results/${st.rid}/${w}`), { headers: { "X-Token": TOKEN } })).json();
@@ -432,15 +466,17 @@ async function showCandidate(id, focus) {
   try {
     const d = await api(`/api/results/${st.rid}/candidate/${id}?` + new URLSearchParams(params())), p = d.props, body = $("#detail-body");
     const h = el("h3"), chip = el("span", "chip"); chip.style.background = color(p.score);
-    h.append(chip, `Score ${fmt(p.score)}`, el("small", "", `#${p.rank} of ${fmt(st.info.n)}`));
+    const sc = el("span", "", `Score ${fmt(p.score)}`), w = Math.round(params().tw * 100);
+    if (st.info.has_cells) tipOn(sc, `(${fmt(p.terrain_score)} × ${w}%) + (${fmt(p.access_score)} × ${100 - w}%) = ${fmt(p.score)}`);
+    h.append(chip, sc, el("small", "", `#${p.rank} of ${fmt(st.info.n)}`));
     const m = el("div", "meters");
-    for (const [name, v] of [["Flat ground", p.terrain_score], ["Access", p.access_score]]) { const i = el("i"); i.style.setProperty("--w", v + "%"); m.append(el("span", "", name), i, el("span", "", fmt(v))); }
+    for (const [name, v] of [["Flatness", p.terrain_score], ["Accessibility", p.access_score]]) { const i = el("i"); i.style.setProperty("--w", v + "%"); m.append(el("span", "", name), i, el("span", "", fmt(v))); }
     const facts = el("dl", "facts"), route = p.access_from === "route", road = route ? p.nearest_road_m : p.dist_road_m;
     const mvum = !p.road_status || p.road_status.startsWith("n/a") ? null : p.road_status.startsWith("Not on") ? "Not listed" : p.road_status.replace(/^MVUM /, "");
-    for (const [k, v] of [["Flat area", fArea(p.area_m2)], ["Slope", fmt(p.mean_slope_pct, 1) + "%"], ["To your route", route ? fLen(p.dist_road_m) : null],
-      [p.road_class === "paved road" ? "To paved road" : "To dirt road", road == null ? null : fLen(road)], ["To trail", p.dist_trail_m == null ? null : fLen(p.dist_trail_m)], ["Road on MVUM", mvum],
+    for (const [k, v] of [["Flat area", fArea(p.area_m2)], ["Avg. slope", fmt(p.mean_slope_pct, 1) + "%"], ["Distance to route", route ? fLen(p.dist_road_m) : null],
+      [p.road_class === "paved road" ? "Nearest road (paved)" : "Nearest road (dirt)", road == null ? null : fLen(road)], ["Nearest trail", p.dist_trail_m == null ? null : fLen(p.dist_trail_m)], ["Access on MVUM?", mvum],
       ["Elevation", fLen(p.elev_m)], ["Tree cover", p.canopy_pct == null ? null : fmt(p.canopy_pct) + "%"],
-      ["Land", (p.land_owner === "USFS" ? "Forest Service" : p.land_owner) + (p.land_designation && !p.wild ? `, ${p.land_designation}` : "")], ["Wilderness", p.wild ? "On foot only" : null]]) if (v != null) facts.append(el("dt", "", k), el("dd", "", v));
+      ["Jurisdiction", (p.land_owner === "USFS" ? "Forest Service" : p.land_owner) + (p.land_designation && !p.wild ? `, ${p.land_designation}` : "")], ["Wilderness", p.wild ? "Yes" : "No"]]) if (v != null) facts.append(el("dt", "", k), el("dd", "", v));
     const star = el("button", "btn"), paint = () => (star.textContent = isShort(id) ? "★ Shortlisted" : "☆ Shortlist"); star.type = "button";
     paint(); star.onclick = () => { toggleShort(id); paint(); };
     const a = el("a", "btn", "Google Maps"); a.href = `https://www.google.com/maps/search/?api=1&query=${d.lat},${d.lng}`; a.target = "_blank"; a.rel = "noopener";
@@ -467,7 +503,7 @@ function saveSets() {
 }
 const saveQuery = () => ({ ...params(), units, set: save.set === "short" ? "short" : "all", top: save.set === "top" ? MANY : 0 });
 async function openSave() {
-  if (!st.info.n) return notice("There are no spots to save.");
+  if (!st.info.n) return notice("There are no sites to download.");
   const sets = saveSets();
   if (!sets.some(([k, , off]) => k === save.set && !off)) save.set = sets[0][0];
   $("#save").showModal(); renderSave();
@@ -517,7 +553,7 @@ $("#save").addEventListener("click", (e) => { if (e.target === e.currentTarget) 
 $("#save-settings").addEventListener("click", (e) => { e.currentTarget.href = withT(`/api/results/${st.rid}/settings`, params()); });
 $("#reveal").addEventListener("click", () => api("/api/reveal", { path: st.info.folder }));
 function changeRules() {
-  const p = params(); $("#tw").value = p.tw; tw(); $("#rd").dataset.m = p.rd; $("#td").dataset.m = p.td; showField("rd"); showField("td"); $("#tf").value = p.tf;
+  const p = params(); $("#tw").value = p.tw; tw(); $("#rd").dataset.m = p.rd; $("#td").dataset.m = p.td; showField("rd"); showField("td"); $("#tf").value = Math.round(p.tf * 100);
   go("rules");
 }
 $("#new").addEventListener("click", () => { go("where"); });
@@ -546,8 +582,8 @@ $("#rtabs").addEventListener("keydown", (e) => {  // arrow keys move between tab
 
 // ---- list -----------------------------------------------------------------------------------------------------
 const lst = { sort: "score", dir: "desc", seq: 0 };
-const HEAD = { area_m2: "Area", dist_road_m: "Road", elev_m: "Elev" };
-function heads() { $$("#tbl th[data-k] button").forEach((b) => { const k = b.parentElement.dataset.k; if (HEAD[k]) b.textContent = `${k === "dist_road_m" && routeOn ? "Route" : HEAD[k]} ${k === "area_m2" ? (imp() ? "ft²" : "m²") : lenU()}`; }); }
+const HEAD = { area_m2: "Area", dist_road_m: "To road", elev_m: "Elev" };
+function heads() { $$("#tbl th[data-k] button").forEach((b) => { const k = b.parentElement.dataset.k; if (HEAD[k]) b.textContent = `${k === "dist_road_m" && routeOn ? "To route" : HEAD[k]} ${k === "area_m2" ? (imp() ? "ft²" : "m²") : lenU()}`; }); }
 $$("#tbl th[data-k]").forEach((th) => {
   const b = document.createElement("button"); b.type = "button"; b.textContent = th.textContent; th.textContent = ""; th.append(b);
   b.addEventListener("click", () => {
@@ -565,7 +601,7 @@ async function loadList() {
   const body = $("#tbl tbody"); body.innerHTML = "";
   for (const r of t.rows) {
     const tr = document.createElement("tr");
-    const star = document.createElement("button"); star.className = "star" + (isShort(r.id) ? " on" : ""); star.textContent = isShort(r.id) ? "★" : "☆"; star.setAttribute("aria-label", "Add or remove spot " + r.id + " on the shortlist");
+    const star = document.createElement("button"); star.className = "star" + (isShort(r.id) ? " on" : ""); star.textContent = isShort(r.id) ? "★" : "☆"; star.setAttribute("aria-label", "Add or remove site " + r.id + " on the shortlist");
     star.onclick = (e) => { e.stopPropagation(); toggleShort(r.id); star.className = "star" + (isShort(r.id) ? " on" : ""); star.textContent = isShort(r.id) ? "★" : "☆"; };
     const c0 = document.createElement("td"); c0.append(star); tr.append(c0);
     for (const v of [r.rank, r.score, r.area_m2 == null ? null : dArea(r.area_m2), r.dist_road_m == null ? null : dLen(r.dist_road_m), r.elev_m == null ? null : dLen(r.elev_m)]) { const td = document.createElement("td"); td.textContent = v == null ? "-" : fmt(v); tr.append(td); }
@@ -597,10 +633,10 @@ function shortChanged(save) {
 }
 function renderShort() {
   const ul = $("#short"); ul.innerHTML = "";
-  if (!st.short.length) { ul.append(el("li", "none", "Star a spot to add it.")); return; }
+  if (!st.short.length) { ul.append(el("li", "none", "Star a site to add it.")); return; }
   st.short.forEach((x, i) => {
     const li = document.createElement("li");
-    const inp = document.createElement("input"); inp.type = "text"; inp.value = x.label; inp.placeholder = `Camp ${i + 1} (spot ${x.id})`; inp.setAttribute("aria-label", "Name for spot " + x.id);
+    const inp = document.createElement("input"); inp.type = "text"; inp.value = x.label; inp.placeholder = `Candidate ${i + 1}`; inp.setAttribute("aria-label", "Name for site " + x.id);
     inp.oninput = () => { x.label = inp.value; saveShort(); };
     const go2 = document.createElement("button"); go2.className = "btn"; go2.textContent = "Show"; go2.onclick = async () => { const d = await api(`/api/results/${st.rid}/candidate/${x.id}?` + new URLSearchParams(params())); map.flyTo({ center: [d.lng, d.lat], zoom: 16, duration: dur(700) }); setTimeout(() => showCandidate(x.id, true), dur(800)); };
     const rm = document.createElement("button"); rm.className = "star on"; rm.textContent = "★"; rm.setAttribute("aria-label", "Remove from shortlist"); rm.onclick = () => toggleShort(x.id);
@@ -611,8 +647,8 @@ function renderShort() {
 async function loadCompareChoices() {
   const items = (await api("/api/recent")).items.filter((i) => i.path !== (st.info && st.info.path));
   const sel = $("#cmp-with"); sel.innerHTML = "";
-  if (!items.length) sel.innerHTML = "<option value=''>No other searches yet</option>";
-  items.forEach((i) => { const o = document.createElement("option"); o.value = i.path; o.textContent = `${i.name} (${fmt(i.n || 0)} spots)`; sel.append(o); });
+  if (!items.length) sel.innerHTML = "<option value=''>No search history</option>";
+  items.forEach((i) => { const o = document.createElement("option"); o.value = i.path; o.textContent = `${i.name} (${fmt(i.n || 0)} sites)`; sel.append(o); });
 }
 function clearCompare() { ["cmp-line"].forEach((id) => map.getLayer(id) && map.removeLayer(id)); map.getSource("cmp") && map.removeSource("cmp"); $("#cmp-out").innerHTML = ""; }
 $("#cmp-clear").addEventListener("click", clearCompare);
@@ -628,10 +664,11 @@ $("#cmp-go").addEventListener("click", async () => {
     map.addLayer({ id: "cmp-line", type: "line", source: "cmp", paint: { "line-color": "#1f5fd1", "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1.5, 15, 3], "line-dasharray": [2, 1.5] } });
     const row = (l, a, b) => `<tr><td>${l}</td><td>${a ?? "-"}</td><td>${b ?? "-"}</td></tr>`;
     const f = (v, d = 0) => (v == null ? null : fmt(v, d));
-    $("#cmp-out").innerHTML = `<table class="cmp"><thead><tr><th></th><th>This (${c.a.name})</th><th style="color:#1f5fd1">Other (${c.b.name})</th></tr></thead><tbody>` +
-      row("Spots", f(c.a.n), f(c.b.n)) + row("Score 75+", f(c.a.excellent), f(c.b.excellent)) + row("Best score", f(c.a.best), f(c.b.best)) + row("Average score", f(c.a.typical), f(c.b.typical)) +
-      row("Flat ground", c.a.km2 == null ? null : fSmall(c.a.km2), c.b.km2 == null ? null : fSmall(c.b.km2)) + row("Wilderness", f(c.a.wild), f(c.b.wild)) + `</tbody></table>` +
-      `<p class="hint">${fmt(c.a_in_b)} of this search's ${fmt(c.n_a)} spots overlap one in the other search; ${fmt(c.b_in_a)} of the other's ${fmt(c.n_b)} overlap one here. Scores are the stored ones from each run.</p>`;
+    $("#cmp-out").innerHTML = `<table class="cmp"><thead><tr><th></th><th>Current search</th><th class="other"></th></tr></thead><tbody>` +
+      row("Sites", f(c.a.n), f(c.b.n)) + row("Score 75+", f(c.a.excellent), f(c.b.excellent)) + row("Highest score", f(c.a.best), f(c.b.best)) + row("Average score", f(c.a.typical), f(c.b.typical)) +
+      row("Flat area", c.a.km2 == null ? null : fSmall(c.a.km2), c.b.km2 == null ? null : fSmall(c.b.km2)) + row("Wilderness sites", f(c.a.wild), f(c.b.wild)) + `</tbody></table>` +
+      `<p class="hint">${fmt(c.a_in_b)} of this search's ${fmt(c.n_a)} sites overlap one in the other search; ${fmt(c.b_in_a)} of the other's ${fmt(c.n_b)} overlap one here.</p>`;
+    $("#cmp-out .other").textContent = c.b.name;
   } catch (err) { $("#cmp-out").textContent = ""; notice(err.message); }
 });
 
@@ -657,7 +694,7 @@ function applyUnits() {
   $("#units").value = units; scaleCtl.setUnit(imp() ? "imperial" : "metric");
   $$(".u-area").forEach((e) => (e.textContent = areaU()));
   Object.keys(FIELDS).forEach(showField);
-  $("#minpatch").placeholder = "default"; $("#sidepatch").placeholder = `default (${fmt(dArea(30))} at 1 m; 0 = off)`;
+  $$(".u-far").forEach((e) => (e.textContent = farU())); areaHints();
   labels(); heads(); syncOut(); summary();
   if (st.page === "run") estimate();
   if (st.rid && !$("#rt-list").hidden) loadList();
