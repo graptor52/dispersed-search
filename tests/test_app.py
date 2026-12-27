@@ -6,6 +6,7 @@ from http.server import ThreadingHTTPServer
 
 import geopandas as gpd
 import numpy as np
+import pandas as pd
 import pytest
 from shapely.geometry import box
 
@@ -240,3 +241,14 @@ def test_list_by_score_counts_up_through_ties(served):
     r = app.results["r1"]
     p = {"tw": "1", "rd": "1"}
     assert [x["rank"] for x in r.table(p, sort="score", desc=True)["rows"]] == list(range(1, r.table(p)["total"] + 1))
+
+
+def test_downloads_can_leave_out_or_keep_only_wilderness(served):
+    import io
+    base, app = served
+    cand = app.results["r1"].cand
+    n = {"all": len(cand), "wild": int((cand["wild"] == 1).sum()), "outside": int((cand["wild"] == 0).sum())}
+    assert n["wild"] and n["outside"]
+    for scope, want in n.items():
+        t = pd.read_csv(io.BytesIO(get(base, app, f"/api/results/r1/download/csv?scope={scope}")[1]))
+        assert len(t) == want and (scope == "all" or set(t["wild"]) == {int(scope == "wild")})
