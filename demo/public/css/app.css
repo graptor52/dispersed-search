@@ -56,6 +56,7 @@ ol.top button:hover{background:var(--bg)}ol.top small{font-size:13px;color:var(-
 .legend{left:12px;bottom:40px;padding:9px 12px;max-width:270px}
 .legend .row{display:flex;align-items:center;gap:9px;line-height:1.6}.legend .row i{width:14px;height:14px;border-radius:1px}
 .legend .land{background:var(--m-land)}.legend .poppy{background:var(--poppy)}.legend .far{background:var(--far)}.legend .dash{height:0!important;border-top:2px dashed var(--ink)}
+.dens{display:flex;align-items:center;gap:4px;margin-top:6px;font-size:13px;color:var(--muted)}.dens i{width:16px;height:12px;border-radius:1px;background:var(--m-land)}.dens span:first-child{margin-right:3px}.dens span:last-child{margin-left:3px}
 .legend small{display:block;margin-top:5px;font-size:13px;line-height:1.35;color:var(--muted)}
 .ramp{display:flex;margin-top:4px}.ramp span{width:38px;font-size:13px}.ramp i{display:block;height:12px}
 .site{top:12px;right:12px;width:270px;padding:12px 14px}

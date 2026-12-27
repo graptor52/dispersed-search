@@ -40,7 +40,7 @@ function legend() {
   const box = $("legend"); box.replaceChildren();
   if (rows) for (const [c, t] of rows) { const r = el("div", "row"); r.append(el("i", c), el("span", "", t)); box.append(r); }
   else { const r = el("div", "ramp"); [0, 30, 45, 60, 75].forEach((n, i) => { const k = el("span", "", n); k.prepend(el("i", "s" + i)); r.append(k); }); box.append(el("b", "", "Score"), r); }
-  if (state.view !== "land" && map.getZoom() < 11.5) box.append(el("small", "", "Each square is one square mile. Fainter squares have less flat ground in them."));
+  if (state.view !== "land" && map.getZoom() < 11.5) { const d = el("div", "dens"); d.setAttribute("aria-label", "Fainter squares have less flat ground in them"); d.append(el("span", "", "Less flat ground")); for (const o of [0.5, 0.75, 1]) { const i = el("i"); i.style.opacity = o; d.append(i); } d.append(el("span", "", "More")); box.append(d); }
 }
 
 let openSite = null, from = null;
