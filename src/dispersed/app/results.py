@@ -18,7 +18,7 @@ from ..config import for_res
 PARAMS = {"tw": "score.terrain", "rd": "access.road_decay_m", "td": "access.trail_decay_m", "tf": "access.trail_factor"}
 CAND_COLS = ["id", "area_m2", "mean_slope_pct", "elev_m", "dist_road_m", "dist_trail_m", "dist_water_m", "nearest_road_m", "access_from", "road_class", "road_status", "land_owner",
              "score", "score_best", "acc_near_pct", "acc_far_pct", "max_dist_road_m", "terrain_score", "flat_score", "size_score", "access_score",
-             "land_designation", "canopy_pct", "wild", "rank"]
+             "land_designation", "special_area", "canopy_pct", "wild", "rank"]
 CELL_COLS = ["candidate_id", "cell_m2", "cell_slope_pct", "cell_dist_road_m", "cell_dist_trail_m", "cell_terrain", "cell_access", "cell_score", "wild"]
 
 
@@ -52,6 +52,9 @@ class Results:
             raise SystemExit(f"{self.path.name} is not a dispersed result (no `candidates` layer).")
         self.name, self.folder = self.path.stem, self.path.parent
         self.cand = pyogrio.read_dataframe(self.path, layer="candidates")
+        if "special_area" not in self.cand:  # saved before special areas were marked
+            self.cand["special_area"] = ""
+        self.cand["special_area"] = self.cand["special_area"].fillna("")
         self.has_cells = "cell_detail" in layers
         self.cells = pyogrio.read_dataframe(self.path, layer="cell_detail", read_geometry=False, fid_as_index=True) if self.has_cells else None
         sf = self.folder / f"{self.name}.settings.toml"
@@ -269,7 +272,7 @@ class Results:
     # -- the sortable list ---------------------------------------------------------------------------------------------
     SORTS = ("rank", "score", "score_best", "terrain_score", "access_score", "area_m2", "dist_road_m", "elev_m", "mean_slope_pct", "canopy_pct", "id")
     LIST_COLS = ["rank", "id", "wild", "score", "score_best", "terrain_score", "access_score", "area_m2", "dist_road_m", "dist_trail_m", "elev_m",
-                 "mean_slope_pct", "canopy_pct", "land_owner", "road_class", "lat", "lng"]
+                 "mean_slope_pct", "canopy_pct", "land_owner", "special_area", "road_class", "lat", "lng"]
 
     def table(self, p: dict, sort="rank", desc=False, scope="all", limit=300) -> dict:
         q, s = self.scores(p)

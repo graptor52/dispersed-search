@@ -221,6 +221,7 @@ def run(cfg: Config, boundary=None, viewer: bool = True, exclude=None, route=Non
         "access_score": np.round(sc["access"], 1), "heat_weight": np.round(heat_weight(eff_area), 3),
     }, geometry=[Point(r["x"], r["y"]) for r in rows], crs=cfg.crs).to_crs(4326)
     spots["land_designation"] = land.designation_at(legal, spots.geometry)
+    spots["special_area"] = land.special_at(land._download(cfg)["features"], spots.geometry)
     print("Tree canopy (NLCD TCC)...", flush=True)
     spots["canopy_pct"] = np.round(canopy.sample_canopy(cfg, spots.geometry))
     # Wilderness is marked (`wild`, for information and filtering) but scored and ranked like everything else.

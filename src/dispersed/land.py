@@ -5,6 +5,7 @@ import threading
 import time
 
 import geopandas as gpd
+import numpy as np
 import requests
 import shapely
 from shapely.geometry import shape
@@ -17,6 +18,9 @@ PADUS_URL = ("https://services.arcgis.com/v01gqwM5QqNysAAi/arcgis/rest/services/
 SMA_URL = ("https://gis.blm.gov/arcgis/rest/services/lands/BLM_Natl_SMA_LimitedScale/"
            "MapServer/1/query")
 FIELDS = "Mang_Name,Des_Tp,Unit_Nm,Loc_Nm,Pub_Access,GAP_Sts,FeatClass,Own_Type"
+# PAD-US designations that usually come with their own camping rules: national monuments, conservation and recreation areas, areas
+# of critical environmental concern, research natural areas, other special areas. For a label only, never scoring or filtering.
+SPECIAL = ("NM", "NCA", "NRA", "ACEC", "RNA", "SDA", "NSBV")
 OWNER_CODE = {"USFS": 1, "BLM": 2}
 
 
@@ -165,3 +169,20 @@ def designation_at(legal: gpd.GeoDataFrame, points) -> list:
         hit = points.within(unary_union(grp.geometry))
         out = [label if h else o for h, o in zip(hit.to_numpy(), out)]
     return out
+
+
+def special_at(features: list, points) -> list:
+    """Name of the special area (see SPECIAL) under each point, '' for none. features: PAD-US GeoJSON features; points: EPSG:4326.
+    Where areas overlap, the first kind in SPECIAL wins."""
+    out = np.full(len(points), "", dtype=object)
+    x, y = points.x.to_numpy(), points.y.to_numpy()
+    mine = [f for f in features if f["properties"].get("Des_Tp") in SPECIAL and f["properties"].get("Mang_Name") in OWNER_CODE and f.get("geometry")]
+    for f in sorted(mine, key=lambda f: SPECIAL.index(f["properties"]["Des_Tp"])):
+        name = f["properties"].get("Unit_Nm") or f["properties"].get("Loc_Nm") or "Special area"
+        g = shape(f["geometry"])
+        w, s, e, n = g.bounds
+        near = np.flatnonzero((out == "") & (x >= w) & (x <= e) & (y >= s) & (y <= n))
+        if len(near):
+            shapely.prepare(g := g if g.is_valid else unary_union([p for p in shapely.get_parts(shapely.make_valid(g)) if p.geom_type.endswith("Polygon")]))
+            out[near[shapely.contains_xy(g, x[near], y[near])]] = name
+    return out.tolist()

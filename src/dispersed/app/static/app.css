@@ -105,6 +105,7 @@ button.score{cursor:pointer}#tbl tr:has(.score:focus-visible){outline:2px solid 
 .lead{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;margin:0 0 14px;padding-top:12px;border-top:1px solid var(--line)}.lead dd{font-size:1.1rem;font-weight:600;line-height:1.25;font-variant-numeric:tabular-nums}
 .meters{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center;margin:12px 0;font-size:.85rem;font-variant-numeric:tabular-nums}
 .meters i{height:6px;background:var(--line);border-radius:3px;overflow:hidden}.meters i::before{content:"";display:block;height:100%;width:var(--w);background:var(--act)}
+.special{margin:0 0 14px;padding:8px 10px;border:1.5px solid var(--poppy);border-radius:3px;font-size:.9rem;line-height:1.35}.special b,.special span{display:block}
 .facts{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:0 0 14px;padding-top:10px;border-top:1px solid var(--line)}.facts dt,.facts dd{font-size:.85rem;color:var(--muted)}.facts dd{text-align:right;font-variant-numeric:tabular-nums}
 .acts{display:flex;gap:8px}.acts>*{flex:1;font-size:.9rem;text-decoration:none;white-space:nowrap}
 .maplibregl-ctrl-group{border-radius:4px}

@@ -51,6 +51,8 @@ def _desc(r, units: str = "imperial") -> str:
     bits = [f"Score {r['score']:.0f} (best cell {r['score_best']:.0f}); terrain {r['terrain_score']:.0f}, access {r['access_score']:.0f}"]
     if r["wild"] == 1:
         bits += ["Inside designated wilderness: on foot only"]
+    if r.get("special_area"):
+        bits += [f"Special area: {r['special_area']}. Check local rules"]
     bits += [f"{_area(r['area_m2'], units)} flat, mean slope {r['mean_slope_pct']:.1f}%, elevation {_len(r['elev_m'], units)}"]
     if r.get("access_from") == "route":
         bits += [f"{_len(r['dist_road_m'], units)} from your route" + (f"; nearest road {_len(r['nearest_road_m'], units)} ({r['road_class']}); {r['road_status']}" if r.get("nearest_road_m") == r.get("nearest_road_m") else "")]
@@ -181,7 +183,7 @@ def write_shortlist(out: Path, patches, spots, items: list, formats=("kml", "geo
 # GeoPackage layers: table name -> (what it is, in plain words). Styles for each ship in dispersed/styles/<name>.qml.
 LAYERS = {
     "candidates": "Flat areas on legal land, one polygon each, ranked best first. `score` is the candidate's typical combined "
-                  "(terrain + access) score and `score_best` its best cell. `wild` = 1 marks candidates inside designated wilderness (on foot only); they are scored like the rest.",
+                  "(terrain + access) score and `score_best` its best cell. `wild` = 1 marks candidates inside designated wilderness (on foot only); they are scored like the rest. `special_area` names a national monument, conservation area or similar, which may have its own camping rules.",
     "candidate_points": "One point inside each candidate (same attributes), for labels and waypoints.",
     "cell_detail": "Each candidate cut into ~25 m squares, each scored on its own, to show where inside a candidate is best "
                    "(for example nearer a road). `candidate_id` links a cell to its candidate. Visible only when zoomed in.",
