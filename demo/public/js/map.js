@@ -6,10 +6,9 @@ import { sourceDef, paintBase } from "./basemap.js";
 export const CUTS = [30, 45, 60, 75];
 export const grade = (s) => CUTS.filter((c) => s >= c).length;
 export const score = (p, w) => w * p.t + (1 - w) * p.a;
-export const state = { limit: 8, view: "land", w: 0.55, min: 0, wild: true, roads: false, camps: false, sat: false };
+export const state = { limit: 8, view: "land", w: 0.55, min: 0, wild: true, roads: false, camps: false, sat: false, route: false, miles: 1 };
 
 const FRAC = ["interpolate", ["linear"], ["get", "f"], 0, 0.5, 0.2, 1];   // a square with little flat ground in it is fainter
-const NEAR = 91;   // metres, 300 ft: "next to a road"
 const isWild = ["==", ["get", "w"], 1];
 const scoreExp = () => ["+", ["*", state.w, ["get", "t"]], ["*", 1 - state.w, ["get", "a"]]];
 
@@ -36,7 +35,14 @@ export function addLayers(map) {
   L({ id: "bins", type: "fill", source: "bins", maxzoom: 12, paint: { "fill-opacity": z(11, FRAC, 12, 0) } });
   L({ id: "bins-nm", type: "fill", source: "bins", minzoom: 11, paint: { "fill-opacity": FRAC } });  // the monument is only drawn this way, at every zoom
   L({ id: "patches", type: "fill", source: "patches", "source-layer": "patches", minzoom: 11, maxzoom: 14, paint: { "fill-opacity": z(11, 0, 11.8, 1, 13.2, 1, 14, 0) } });
+  L({ id: "patches-line", type: "line", source: "patches", "source-layer": "patches", minzoom: 11, maxzoom: 14, paint: { "line-width": 1.4 } });  // keeps small sites visible from far out
   L({ id: "cells", type: "fill", source: "cells", "source-layer": "cells", minzoom: 13, paint: { "fill-opacity": z(13, 0, 13.4, 0.9) } });
+  // The drive: everything outside the search distance is dimmed.
+  map.addSource("route", { type: "geojson", data: new URL("route.json", location.href).href });
+  L({ id: "route-out", type: "fill", source: "route", paint: { "fill-opacity": 0.6 } });
+  L({ id: "route-edge", type: "line", source: "route", paint: { "line-width": 2 } });
+  L({ id: "route-case", type: "line", source: "route", filter: ["==", ["get", "kind"], "line"], layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-width": 7 } });
+  L({ id: "route-line", type: "line", source: "route", filter: ["==", ["get", "kind"], "line"], layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-width": 3.5 } });
   L({ id: "camps", type: "circle", source: "camps", paint: { "circle-radius": z(8, 5, 13, 9), "circle-stroke-width": 2.5 } });
   L({ id: "picked", type: "line", source: "patches", "source-layer": "patches", minzoom: 11, filter: ["==", ["get", "id"], -1], paint: { "line-width": 3 } });  // the open site's own outline
   paint(map);
@@ -52,17 +58,24 @@ export function paint(map) {
   P("camps", "circle-stroke-color", ["match", ["get", `h${state.limit}`], 1, tok("--surface"), tok("--poppy")]);
   const ramp = [0, 1, 2, 3, 4].map((i) => tok(`--s-${i}`));
   const byScore = ["step", scoreExp(), ramp[0], ...CUTS.flatMap((c, i) => [c, ramp[i + 1]])];
-  const color = view === "score" ? byScore : view === "reach" ? ["case", ["<=", ["get", "r"], NEAR], land, tok("--far")] : view === "rules" ? ["case", ["==", ["get", "n"], 1], tok("--poppy"), land] : land;
+  const color = view === "score" ? byScore : view === "rules" ? ["case", ["==", ["get", "n"], 1], tok("--poppy"), land] : land;
   for (const l of ["bins", "patches", "cells"]) P(l, "fill-color", color);
+  P("patches-line", "line-color", color);
+  // Squares give way to the sites themselves, sooner along a route, where the sites are the point.
+  const z = (...s) => ["interpolate", ["linear"], ["zoom"], ...s], solid = state.route ? [11, 1, 13.2, 1, 14, 0] : [11, 0, 11.8, 1, 13.2, 1, 14, 0];
+  P("bins", "fill-opacity", state.route ? z(10.9, FRAC, 11, 0) : z(11, FRAC, 12, 0)); P("patches", "fill-opacity", z(...solid)); P("patches-line", "line-opacity", z(...solid));
   P("bins-nm", "fill-color", view === "rules" ? tok("--poppy") : land); map.setFilter("bins-nm", ["==", ["get", "n"], 1]);
   map.setLayoutProperty("bins-nm", "visibility", view === "flat" || view === "rules" ? "visible" : "none");
   P("cells", "fill-outline-color", tok("--surface"));
   const show = (l, on) => map.setLayoutProperty(l, "visibility", on ? "visible" : "none");
-  for (const l of ["bins", "patches", "cells"]) {
+  for (const l of ["bins", "patches", "patches-line", "cells"]) {
     show(l, view !== "land");
-    map.setFilter(l, ["all", [">=", scoreExp(), view === "score" ? state.min : 0], ...(l === "bins" && ["reach", "score"].includes(view) ? [["==", ["get", "n"], 0]] : []), ...(state.wild ? [] : [["!", isWild]])]);
+    map.setFilter(l, ["all", [">=", scoreExp(), view === "score" ? state.min : 0], ...(l === "bins" && view === "score" ? [["==", ["get", "n"], 0]] : []), ...(state.wild ? [] : [["!", isWild]])]);
   }
-  show("wild-line", view === "reach" || view === "score"); show("monument", view === "rules"); show("roads", state.roads); show("camps", state.camps);
+  show("wild-line", view === "score" && !state.route); show("monument", view === "rules"); show("roads", state.roads);
+  for (const [l, kind] of [["route-out", "outside"], ["route-edge", "edge"]]) map.setFilter(l, ["all", ["==", ["get", "kind"], kind], ["==", ["get", "mi"], state.miles]]);
+  for (const l of ["route-out", "route-edge", "route-case", "route-line"]) show(l, state.route);
+  P("route-out", "fill-color", tok("--surface")); P("route-edge", "line-color", tok("--ink")); P("route-case", "line-color", tok("--surface")); P("route-line", "line-color", tok("--ink")); show("camps", state.camps);
 }
 export const setBase = (map) => { map.getSource("base").setTiles(sourceDef(state.sat).tiles); paintBase(map, state.sat); };
 export const pick = (map, id) => map.setFilter("picked", ["==", ["get", "id"], id ?? -1]);

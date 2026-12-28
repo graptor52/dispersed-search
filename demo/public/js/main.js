@@ -2,13 +2,13 @@ import { SNAPSHOT } from "./config.js";
 import { initTheme } from "./theme.js";
 import { sourceDef, credit, MAX_ZOOM } from "./basemap.js";
 import { state, addLayers, useLimit, paint, setBase, pick, score } from "./map.js";
-import { STEPS, COUNTY, fill } from "./tour.js";
+import { STEPS, COUNTY, ROUTE, fill } from "./tour.js";
 import { figure, badge, units } from "./figures.js";
 
 const $ = (id) => document.getElementById(id), LAST = STEPS.length - 1;
 const el = (tag, cls = "", text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const still = matchMedia("(prefers-reduced-motion: reduce)");
-let map, meta, all, stats, sites, byId, step = 0, ready = false, queued = 0;
+let map, meta, all, drive, stats, sites, byId, step = 0, ready = false, queued = 0;
 
 const repaint = () => { if (!ready || queued) return; queued = requestAnimationFrame(() => { queued = 0; paint(map); legend(); if (openSite) details(openSite); }); };
 const base = () => { if (ready) { setBase(map); thumb(); } $("credit").textContent = credit(state.sat); };
@@ -29,18 +29,43 @@ async function loadSites() {
 async function limit(n) {
   state.limit = n; if (!(await loadSites())) return;
   closeSite(); if (ready) { useLimit(map); paint(map); }
-  words(); const i = $("fig").querySelector("input"); if (i) i.focus();   // the figure was redrawn: stay on the slider
+  words(); const i = $("limit"); if (i) i.focus();   // the figure was redrawn: stay on the slider
 }
-const ctx = { state, repaint, base, limit, open: (p, fly) => openAt(p, fly) };
+// Metres from every site to the drive, worked out once for each slope limit.
+const away = new WeakMap();
+function toRoute(list) {
+  if (!away.has(list)) {
+    const kx = 111320 * Math.cos((35.4 * Math.PI) / 180), ky = 110950, r = drive.map(([x, y]) => [x * kx, y * ky]);
+    away.set(list, new Map(list.map((p) => {
+      const x = p.lon * kx, y = p.lat * ky; let best = Infinity;
+      for (let i = 1; i < r.length; i++) {
+        const [ax, ay] = r[i - 1], dx = r[i][0] - ax, dy = r[i][1] - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+        best = Math.min(best, (x - ax - t * dx) ** 2 + (y - ay - t * dy) ** 2);
+      }
+      return [p.id, Math.sqrt(best)];
+    })));
+  }
+  return away.get(list);
+}
+function routeView() {
+  const x = drive.map((c) => c[0]), y = drive.map((c) => c[1]), d = (state.miles * 1.609344) / 111;   // the search distance, in degrees
+  map.fitBounds([[Math.min(...x) - d * 1.2, Math.min(...y) - d], [Math.max(...x) + d * 1.2, Math.max(...y) + d]], { padding: { top: 24, left: 24, right: 24, bottom: 48 }, duration: still.matches ? 0 : 1200 });
+}
+function mode(on) {
+  Object.assign(state, { route: on, min: 0, wild: true, roads: false }); closeSite(); words();
+  $("fig").querySelector(".modes [aria-pressed=true]").focus({ preventScroll: true });
+  if (ready) { paint(map); legend(); if (on) routeView(); else move(STEPS[LAST].camera); }
+}
+const ctx = { state, repaint, base, limit, mode, toRoute, routeView: () => ready && routeView(), open: (p, fly) => openAt(p, fly) };
 
+const squaresTo = () => (state.route ? 11 : 11.5);   // the zoom where squares give way to sites
 function legend() {
   const rows = { land: [["land", "Forest Service and BLM land"]], flat: [["land", "Flat ground"]], rules: [["poppy", "Flat, inside the monument"], ["land", "Flat, everywhere else"]],
-    reach: [["land", "Flat, within 300 ft of a road"], ["far", "Flat, farther away"], ["dash", "Wilderness"]],
     score: null }[state.view];
-  const box = $("legend"); box.replaceChildren();
+  const box = $("legend"); box.replaceChildren(); box.classList.toggle("route", state.route);
   if (rows) for (const [c, t] of rows) { const r = el("div", "row"); r.append(el("i", c), el("span", "", t)); box.append(r); }
   else { const r = el("div", "ramp"); [0, 30, 45, 60, 75].forEach((n, i) => { const k = el("span", "", n); k.prepend(el("i", "s" + i)); r.append(k); }); box.append(el("b", "", "Score"), r); }
-  if (state.view !== "land" && map.getZoom() < 11.5) { const d = el("div", "dens"); d.setAttribute("aria-label", "Fainter squares have less site area in them"); d.append(el("span", "", "Less site area")); for (const o of [0.5, 0.75, 1]) { const i = el("i"); i.style.opacity = o; d.append(i); } d.append(el("span", "", "More")); box.append(d); }
+  if (state.view !== "land" && map.getZoom() < squaresTo()) { const d = el("div", "dens"); d.setAttribute("aria-label", "Fainter squares have less site area in them"); d.append(el("span", "", "Less site area")); for (const o of [0.5, 0.75, 1]) { const i = el("i"); i.style.opacity = o; d.append(i); } d.append(el("span", "", "More")); box.append(d); }
 }
 
 let openSite = null, from = null;
@@ -67,7 +92,7 @@ function move(cam) {
 function show(i, focus = true) {
   step = Math.max(0, Math.min(LAST, i)); const s = STEPS[step];
   closeSite();
-  Object.assign(state, { view: s.view, camps: !!s.camps, min: 0, wild: true, roads: false }); if (step < 4) state.w = 0.55;
+  Object.assign(state, { view: s.view, camps: !!s.camps, min: 0, wild: true, roads: false, route: false }); if (step < STEPS.findIndex((x) => x.fig === "weigh")) state.w = 0.55;
   if (step === 0 && state.limit !== all.default) return limit(all.default).then(() => show(0, focus));
   words();
   $("back").disabled = step === 0; $("next").textContent = step === LAST ? "Start over" : "Next"; $("skip").hidden = step === LAST;
@@ -76,7 +101,7 @@ function show(i, focus = true) {
 }
 function words() {
   const s = STEPS[step];
-  $("step-no").textContent = `${step + 1} of ${STEPS.length}`; $("title").textContent = fill(s.title, stats); $("body").textContent = fill(s.body, stats);
+  $("step-no").textContent = `${step + 1} of ${STEPS.length}`; $("title").textContent = fill(s.title, stats); $("body").textContent = state.route ? ROUTE : fill(s.body, stats);
   $("note").hidden = !s.note; $("note").textContent = s.note || "";
   if (s.link) { const a = el("a", "", s.link[0]); a.href = s.link[1]; a.target = "_blank"; a.rel = "noopener"; $("body").append(" ", a, "."); }
   $("fig").replaceChildren(figure(s.fig, stats, ctx)); $("more").hidden = step !== LAST;
@@ -85,6 +110,7 @@ function words() {
 async function boot() {
   const get = (f) => fetch(SNAPSHOT + f).then((r) => r.json());
   [meta, all] = await Promise.all([get("meta.json"), get("stats.json")]); state.limit = all.default; await loadSites();
+  drive = (await fetch("route.json").then((r) => r.json())).features.find((f) => f.properties.kind === "line").geometry.coordinates;
   $("snap").textContent = `Measured ${new Date(meta.snapshot + "T12:00").toLocaleDateString("en-US", { month: "long", year: "numeric" })}.`; base();
   $("next").onclick = () => show(step === LAST ? 0 : step + 1); $("back").onclick = () => show(step - 1); $("skip").onclick = () => show(LAST);
   document.addEventListener("keydown", (e) => {
@@ -101,12 +127,12 @@ async function boot() {
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
   map.once("style.load", () => {   // not "load": that waits for every map tile
     addLayers(map); ready = true; thumb(); map.on("moveend", thumb); $("basemap").onclick = () => { state.sat = !state.sat; base(); }; paint(map); legend(); if (step) move(STEPS[step].camera); document.body.dataset.ready = "1";
-    let far = map.getZoom() < 11.5; map.on("zoom", () => { const f = map.getZoom() < 11.5; if (f !== far) { far = f; legend(); } });
+    let far = map.getZoom() < squaresTo(); map.on("zoom", () => { const f = map.getZoom() < squaresTo(); if (f !== far) { far = f; legend(); } });
     map.on("click", (ev) => {
       if (state.view === "land") return;
       const hit = map.queryRenderedFeatures(ev.point, { layers: ["cells", "patches"] })[0], p = hit && byId.get(hit.properties.id);
       if (p) openAt({ ...p, lon: ev.lngLat.lng, lat: ev.lngLat.lat }, false);
-      else if (map.getZoom() < 11.5 && map.queryRenderedFeatures(ev.point, { layers: ["bins"] })[0]) move({ center: ev.lngLat, zoom: 13 }); else closeSite();
+      else if (map.getZoom() < squaresTo() && map.queryRenderedFeatures(ev.point, { layers: ["bins"] })[0]) move({ center: ev.lngLat, zoom: 13 }); else closeSite();
     });
   });
   initTheme(() => { if (ready) { paint(map); legend(); } });

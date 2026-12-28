@@ -1,11 +1,12 @@
 # Demo notes
 
 ## What it is
-A 7-step tour of the tool's results for all of San Luis Obispo County, ending in a map to explore. Two things can be changed: the slope limit (4, 6, 8, 10 or 12%) and how much flatness counts against accessibility.
+A 6-step tour of the tool's results for all of San Luis Obispo County, ending in a map to explore. Two things can be changed: the slope limit (4, 6, 8, 10 or 12%) and how much flatness counts against accessibility.
 
 ## Files
 - `public/js/tour.js`: the words, camera and map view of each step. Numbers are `{placeholders}` filled from `snapshot/stats.json`; don't type a result into the text.
 - `public/js/figures.js`: the charts, sliders and best-five list. `map.js`: layers and colors. `main.js`: the steps, site details and loading.
+- `public/route.json`: the example drive on the last step, with an outline for each search distance. `tools/demo_route.py` traces it along the roads in `out_slo/`; the distances there and in `figures.js` must match.
 - `public/snapshot/`: about 80 MB in 5,200 files. A visitor loads about 0.5 MB compressed at first, then only the tiles in view. `s4` to `s12` hold one slope limit each (`bins.geojson`, `sites.json`, `tiles/`); the rest is shared. Git keeps every version, so commit new data only when it is final.
 
 ## Making the data

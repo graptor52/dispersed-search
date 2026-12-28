@@ -1,6 +1,6 @@
 // The walkthrough: its words, camera and map state. Numbers in {braces} come from snapshot/stats.json, which
 // tools/freeze_demo.py measures from the run, so the text can never disagree with the data.
-//   view: which colors the map uses (land = all public land, flat = flat ground, rules = flat ground in and out of the monument, reach = near or far from a road, score)
+//   view: which colors the map uses (land = all public land, flat = flat ground, rules = flat ground in and out of the monument, score)
 export const COUNTY = "county", CLOSE = [-120.336, 35.417];
 
 export const STEPS = [
@@ -11,14 +11,14 @@ export const STEPS = [
   { title: "Flat isn't the same as allowed", view: "rules", camera: COUNTY, fig: "left",
     body: "{nm_pct}% of that flat ground is in Carrizo Plain National Monument. National data lists the monument as open to the public, but BLM allows dispersed car camping only in parts of its foothills, not on the valley floor. Local rules like this aren't in any of the data I used, so a person still has to check. Setting the monument aside leaves {left_mi2} square miles, {left_pct}% of where this started.",
     link: ["Read BLM's rules for the monument", "https://www.blm.gov/visit/carrizo-plain-national-monument"] },
-  { title: "Who can reach what's left?", view: "reach", camera: { center: [-120.38, 35.28], zoom: 9.7 }, fig: "reach",
-    body: "{near_pct}% of it is within 300 feet of a road or track. Wilderness, where you have to walk in, is {wild_land_pct}% of the remaining public land and {wild_flat_pct}% of the flat ground." },
   { title: "What makes one site better than another?", view: "score", camera: { center: CLOSE, zoom: 13.6 }, fig: "weigh",
     body: "Every site gets two grades: how flat it is and how easy it is to reach. How much each should count is a judgment, not a fact, so the tool leaves it to you. Drag the slider and watch the ranking change. Counting flatness for 30% instead of my 55% keeps {top_30} of the top 100 sites, and 80% keeps {top_80}." },
   { title: "What does it miss?", view: "flat", camera: COUNTY, fig: "miss", camps: true,
     body: "I checked it against {camps} campgrounds already mapped on this land. It found flat ground within 150 feet of {camps_hit} of them. For random spots on the same land, that happens {random_pct}% of the time.",
     note: "The tool also can't see closures, fire restrictions, locked gates or thick brush. A high score means a place is worth checking, not that you're allowed to camp there." },
-  { title: "Explore the county", view: "score", camera: { center: [-120.38, 35.28], zoom: 9.7 }, fig: "explore",
+  { title: "Try it yourself", view: "score", camera: { center: [-120.38, 35.28], zoom: 9.7 }, fig: "explore",
     body: "Zoom in and choose any site to see its details." },
 ];
+// The last step's other mode: the same search, kept to a drive (tools/demo_route.py traces it).
+export const ROUTE = "Search only the land near a drive. This example follows Highway 58 from Fernandez Road, then Red Hill, McGinnis Creek and Black Mountain roads to Parkhill Road.";
 export const fill = (text, stats) => text.replace(/\{(\w+)\}/g, (_, k) => { if (!(k in stats)) throw new Error("no number for " + k); return stats[k].toLocaleString("en-US"); });

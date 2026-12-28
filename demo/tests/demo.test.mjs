@@ -60,6 +60,12 @@ test("snapshot covers the county and its numbers agree with each other", () => {
   }
 });
 
+test("the example route has its line and all five search distances", () => {
+  const f = JSON.parse(read("route.json")).features, mi = (k) => f.filter((x) => x.properties.kind === k).map((x) => x.properties.mi);
+  assert.equal(mi("line").length, 1);
+  for (const k of ["edge", "outside"]) assert.deepEqual(mi(k), [0.25, 0.5, 1, 2, 3]);
+});
+
 test("size budget (Workers static assets: 20,000 files, 25 MiB each)", () => {
   const total = files.reduce((a, f) => a + statSync(f).size, 0);
   assert.ok(files.length < 12000, `${files.length} files`);
