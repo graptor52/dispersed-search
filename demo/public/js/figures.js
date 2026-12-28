@@ -41,8 +41,8 @@ function mixer(ctx, after) {
 function limiter(ctx) {
   const l = el("label", "mix"), i = el("input"), t = el("span");
   Object.assign(i, { id: "limit", type: "range", min: 4, max: 12, step: 2, value: ctx.state.limit });
-  const text = () => { t.textContent = `Maximum average slope: ${i.value}%`; i.setAttribute("aria-valuetext", `${i.value} percent`); };
-  i.oninput = text; i.onchange = () => ctx.limit(+i.value); text(); l.append(t, i, el("small", "", "Maximum slope within 100 ft. of roads is locked to 12% to improve turnout discovery.")); return l;
+  const text = () => { t.textContent = `Maximum slope: ${i.value}%`; i.setAttribute("aria-valuetext", `${i.value} percent`); };
+  i.oninput = text; i.onchange = () => ctx.limit(+i.value); text(); l.append(t, i, el("small", "", "Maximum slope within 100 ft. of roads and trails is locked to 12% to improve turnout discovery.")); return l;
 }
 // The top five right now.
 function top(ctx, keep = () => true) {
