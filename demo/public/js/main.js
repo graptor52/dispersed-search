@@ -13,6 +13,11 @@ let map, meta, all, drive, stats, sites, byId, step = 0, ready = false, queued =
 const repaint = () => { if (!ready || queued) return; queued = requestAnimationFrame(() => { queued = 0; paint(map); legend(); if (openSite) details(openSite); }); };
 const base = () => { if (ready) { setBase(map); thumb(); } $("credit").textContent = credit(state.sat); };
 // The corner square shows the other map, from the tile under the middle of this one.
+// A step's text, with its link (if it has one) on the words themselves.
+function prose(text, link) {
+  const i = link ? text.indexOf(link[0]) : -1; $("body").textContent = i < 0 ? text : text.slice(0, i);
+  if (i >= 0) { const a = el("a", "", link[0]); a.href = link[1]; a.target = "_blank"; a.rel = "noopener"; $("body").append(a, text.slice(i + link[0].length)); }
+}
 function thumb() {
   const z = Math.max(2, Math.min(15, Math.round(map.getZoom()))), c = map.getCenter(), n = 2 ** z, r = (c.lat * Math.PI) / 180, b = $("basemap");
   const x = Math.floor(((c.lng + 180) / 360) * n), y = Math.floor(((1 - Math.asinh(Math.tan(r)) / Math.PI) / 2) * n);
@@ -101,10 +106,9 @@ function show(i, focus = true) {
 }
 function words() {
   const s = STEPS[step];
-  $("step-no").textContent = `${step + 1} of ${STEPS.length}`; $("title").textContent = fill(s.title, stats); $("body").textContent = state.route ? ROUTE : fill(s.body, stats);
-  $("source").hidden = !s.source; $("source").textContent = s.source || ""; $("note").hidden = !s.note; $("note").textContent = s.note || "";
-  if (s.link) { const a = el("a", "", s.link[0]); a.href = s.link[1]; a.target = "_blank"; a.rel = "noopener"; $("body").append(" ", a, "."); }
-  $("fig").replaceChildren(figure(s.fig, stats, ctx)); $("more").hidden = step !== LAST;
+  $("step-no").textContent = `${step + 1} of ${STEPS.length}`; $("title").textContent = fill(s.title, stats); prose(state.route ? ROUTE : fill(s.body, stats), s.link);
+  $("note").hidden = !s.note; $("note").textContent = s.note || "";
+  $("fig").replaceChildren(figure(s.fig, stats, ctx));
 }
 
 async function boot() {

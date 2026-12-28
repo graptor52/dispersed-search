@@ -41,13 +41,13 @@ function mixer(ctx, after) {
 function limiter(ctx) {
   const l = el("label", "mix"), i = el("input"), t = el("span");
   Object.assign(i, { id: "limit", type: "range", min: 4, max: 12, step: 2, value: ctx.state.limit });
-  const text = () => { t.textContent = `Steepest slope allowed: ${i.value}%`; i.setAttribute("aria-valuetext", `${i.value} percent`); };
-  i.oninput = text; i.onchange = () => ctx.limit(+i.value); text(); l.append(t, i, el("small", "", "Always up to 12% beside roads and trails, where real campsites are often sloped.")); return l;
+  const text = () => { t.textContent = `Maximum average slope: ${i.value}%`; i.setAttribute("aria-valuetext", `${i.value} percent`); };
+  i.oninput = text; i.onchange = () => ctx.limit(+i.value); text(); l.append(t, i, el("small", "", "Maximum slope within 100 ft. of roads is locked to 12% to improve turnout discovery.")); return l;
 }
-// The best five right now.
+// The top five right now.
 function top(ctx, keep = () => true) {
   const o = el("ol", "top");
-  o.setAttribute("aria-label", "Best five sites in the county");
+  o.setAttribute("aria-label", "Top five sites");
   const draw = () => {
     o.replaceChildren(...rank(ctx.sites.filter(keep), ctx.state.w).slice(0, 5).map((p) => {
       const li = el("li"), b = el("button"); b.type = "button";
@@ -68,7 +68,7 @@ const MILES = [0.25, 0.5, 1, 2, 3], SAY = ["1/4 mile", "1/2 mile", "1 mile", "2 
 function explore(ctx) {
   const { state } = ctx, d = el("div", "explore"), n = el("p", "count"); n.setAttribute("aria-live", "polite");
   const modes = el("div", "modes"); modes.setAttribute("role", "group"); modes.setAttribute("aria-label", "What to search");
-  for (const [text, on] of [["Explore the county", false], ["Build a route", true]]) { const b = el("button", "", text); b.type = "button"; b.setAttribute("aria-pressed", String(state.route === on)); b.onclick = () => state.route !== on && ctx.mode(on); modes.append(b); }
+  for (const [text, on] of [["SLO County", false], ["Build a route", true]]) { const b = el("button", "", text); b.type = "button"; b.setAttribute("aria-pressed", String(state.route === on)); b.onclick = () => state.route !== on && ctx.mode(on); modes.append(b); }
   const inside = (p) => ctx.toRoute(ctx.sites).get(p.id) <= state.miles * 1609.344, t = top(ctx, state.route ? inside : undefined), num = (v) => v.toLocaleString("en-US");
   const count = () => {
     n.textContent = state.route ? `${num(ctx.sites.filter(inside).length)} sites`
@@ -85,13 +85,13 @@ function explore(ctx) {
   } else {
     d.append(limiter(ctx), mixer(ctx, go), slide({ min: 0, max: 90, step: 5 }, state.min, (v) => `Minimum score: ${v}`, (v) => { state.min = v; })[0], n, checks);
   }
-  count(); d.append(el("h3", "", "Best five"), t.o); return d;
+  count(); d.append(el("h3", "", "Top five"), t.o); return d;
 }
 export function figure(name, stats, ctx) {
   if (name === "all") return grid(100, "All of the county's Forest Service and BLM land", "1 square = 1% of public land", true);
   if (name === "flat") { const f = el("div"); f.append(limiter(ctx), grid(stats.flat_pct, "The flat ground left, as a share of the public land", `${stats.flat_pct} of every 100 acres`)); return f; }
-  if (name === "left") return bars([["Public land", stats.land_mi2], ["Flat enough", stats.flat_mi2], ["Outside the monument", stats.left_mi2]], "Square miles", "");
-  if (name === "weigh") { const f = el("div"), t = top(ctx); f.append(mixer(ctx, () => { ctx.repaint(); t.draw(); }), el("h3", "", "Best five outside the monument"), t.o); return f; }
+  if (name === "left") return bars([["Public land", stats.land_mi2], ["Flat enough", stats.flat_mi2], ["Outside the monument", stats.left_mi2]], "Land area (mi²)", "");
+  if (name === "weigh") { const f = el("div"), t = top(ctx); f.append(mixer(ctx, () => { ctx.repaint(); t.draw(); }), el("h3", "", "Top five"), t.o); return f; }
   if (name === "miss") return misses(stats);
   return explore(ctx);
 }
