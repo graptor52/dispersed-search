@@ -20,5 +20,5 @@ export const STEPS = [
     body: "Zoom in and choose any site to see its details." },
 ];
 // The last step's other mode: the same search, kept to a drive (tools/demo_route.py traces it).
-export const ROUTE = "Search only the land near a drive. This example follows Highway 58 from Fernandez Road, then Red Hill, McGinnis Creek and Black Mountain roads to Parkhill Road.";
+export const ROUTE = "Search only the land near a drive. This example leaves Highway 58 on Fernandez Road and takes Red Hill, McGinnis Creek and Black Mountain roads to Parkhill Road.";
 export const fill = (text, stats) => text.replace(/\{(\w+)\}/g, (_, k) => { if (!(k in stats)) throw new Error("no number for " + k); return stats[k].toLocaleString("en-US"); });

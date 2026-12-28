@@ -1,62 +1,54 @@
-"""Trace the demo's example drive along real roads, with its search corridors, into demo/public/route.json.
+"""Trace the demo's example drive along real roads, with its search distances, into demo/public/route.json.
 Usage: python tools/demo_route.py   (needs out_slo/roads.geojson from tools/demo_run.py)"""
-import json
 from pathlib import Path
 
 import geopandas as gpd
 import numpy as np
 import shapely
-import shapely.ops
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import dijkstra
 
 ROOT = Path(__file__).resolve().parents[1]
-# Highway 58 at Fernandez Road, then Red Hill Road, McGinnis Creek and Black Mountain Road to Parkhill Road.
-NAMED = r"Fernandez Road|Red Hill Road|Mc Ginnis Creek Road|Black Mountain Road"
-LEGS = [("CA 58", "Fernandez Road"), ("Fernandez Road", "Red Hill Road"), ("Red Hill Road", "Mc Ginnis Creek Road"), ("Mc Ginnis Creek Road", "Black Mountain Road"), ("Black Mountain Road", "Parkhill Road")]
+# Highway 58 by Fernandez, Red Hill, McGinnis Creek and Black Mountain roads to Parkhill Road (lat, lon).
+STOPS = [(35.4551827, -120.3914204), (35.4350641, -120.3696619), (35.410567, -120.313415), (35.405115, -120.3070907),
+         (35.3860268, -120.2898029), (35.3757968, -120.2889834), (35.3676299, -120.3269336), (35.3443561, -120.3548335)]
 BUFFERS = [0.25, 0.5, 1, 2, 3]   # miles
 BOX = (-120.45, 35.29, -120.22, 35.49)
+MILE = 1609.344
 
 
 def main():
     r = gpd.read_file(ROOT / "out_slo" / "roads.geojson", bbox=BOX).to_crs(32610)
     r = r[~r.highway.isin(["path", "footway", "cycleway", "bridleway", "steps"])]   # a drive
-    r["label"] = r.name.fillna("").where(r.name.notna(), "")
-    r.loc[r.ref.fillna("").str.contains(r"\b58\b"), "label"] = "CA 58"
-    pick = lambda n: r[r.label.str.contains(n, regex=False)].geometry.union_all()  # noqa: E731
-    # Where two roads meet, or the closest they come to each other.
-    stops = [shapely.ops.nearest_points(pick(a), pick(b))[0] for a, b in LEGS]
-    named = r[r.label.str.contains(NAMED) | (r.label == "CA 58")].geometry.union_all().buffer(3)
-    lines = shapely.get_parts(shapely.node(shapely.multilinestrings(shapely.get_parts(r.geometry.explode().to_numpy()))))
-    xy = np.array([[*l.coords[0], *l.coords[-1]] for l in lines]).round(1)
-    nodes, idx = np.unique(xy.reshape(-1, 2), axis=0, return_inverse=True)
-    idx = idx.reshape(-1, 2)
-    cost = shapely.length(lines) * np.where(shapely.within(lines, named), 1, 4)  # prefer the named roads over anything else
-    g = coo_matrix((np.r_[cost, cost], (np.r_[idx[:, 0], idx[:, 1]], np.r_[idx[:, 1], idx[:, 0]])), shape=(len(nodes),) * 2).tocsr()
-    at = [int(np.hypot(*(nodes - [p.x, p.y]).T).argmin()) for p in stops]
-    edge = {(a, b): i for i, (a, b) in enumerate(idx)} | {(b, a): i for i, (a, b) in enumerate(idx)}
-    path = []
-    for a, b in zip(at, at[1:]):
-        _, prev = dijkstra(g, indices=a, return_predecessors=True)
-        leg, n = [], b
-        while n != a:
-            p = prev[n]
-            assert p >= 0, "the roads do not connect"
-            c = list(lines[edge[(p, n)]].coords)
-            leg.append(c if tuple(np.round(c[0], 1)) == tuple(nodes[p]) else c[::-1])
-            n = p
-        path += [q for c in reversed(leg) for q in c]
-    line = shapely.simplify(shapely.LineString(path), 8)
-    off = [n for n in r[r.geometry.distance(line) < 1].label.unique() if n]
-    out = gpd.GeoSeries([line] + [line.buffer(m * 1609.344).simplify(25) for m in BUFFERS], crs=32610).to_crs(4326)
-    outside = [shapely.box(-130, 25, -110, 45).difference(shapely.set_precision(b, 1e-5)) for b in out[1:]]
-    fc = [{"kind": "line", "mi": round(line.length / 1609.344, 1), "geometry": out[0]}]
-    fc += [{"kind": "edge", "mi": m, "geometry": b} for m, b in zip(BUFFERS, out[1:])] + [{"kind": "outside", "mi": m, "geometry": o} for m, o in zip(BUFFERS, outside)]
-    d = gpd.GeoDataFrame(fc, crs=4326)
-    d["geometry"] = shapely.set_precision(d.geometry.to_numpy(), 1e-5)
+    lines = shapely.get_parts(shapely.node(shapely.multilinestrings(shapely.get_parts(r.geometry.to_numpy()))))
+    # Every point along every road is a node, at most 20 m apart, so a stop can fall anywhere on a road.
+    c, i = shapely.get_coordinates(shapely.segmentize(lines, 20), return_index=True)
+    nodes, k = np.unique(c.round(1), axis=0, return_inverse=True)
+    k = k.ravel()
+    a, b = k[:-1][i[1:] == i[:-1]], k[1:][i[1:] == i[:-1]]
+    cost = np.hypot(*(nodes[a] - nodes[b]).T) + 0.01
+    g = coo_matrix((np.r_[cost, cost], (np.r_[a, b], np.r_[b, a])), shape=(len(nodes),) * 2).tocsr()
+    stops = np.array([(p.x, p.y) for p in gpd.GeoSeries.from_xy([s[1] for s in STOPS], [s[0] for s in STOPS], crs=4326).to_crs(32610)])
+    gap = [np.hypot(*(nodes - s).T) for s in stops]
+    at = [int(d.argmin()) for d in gap]
+    path = [at[0]]
+    for p, q in zip(at, at[1:]):
+        _, prev = dijkstra(g, indices=p, return_predecessors=True)
+        leg = [q]
+        while leg[-1] != p:
+            assert prev[leg[-1]] >= 0, "the roads do not connect"
+            leg.append(int(prev[leg[-1]]))
+        path += leg[::-1][1:]
+    line = shapely.LineString(nodes[path]).simplify(8)
+    out = gpd.GeoSeries([line] + [line.buffer(m * MILE).simplify(25) for m in BUFFERS], crs=32610).to_crs(4326)
+    shapes = shapely.set_precision(out.to_numpy(), 1e-5)
+    rows = [("line", round(line.length / MILE, 1), shapes[0])] + [("edge", m, s) for m, s in zip(BUFFERS, shapes[1:])]
+    rows += [("outside", m, shapely.box(-130, 25, -110, 45).difference(s)) for m, s in zip(BUFFERS, shapes[1:])]
+    d = gpd.GeoDataFrame(rows, columns=["kind", "mi", "geometry"], crs=4326)
     (ROOT / "demo" / "public" / "route.json").write_text(d.to_json(drop_id=True).replace(", ", ",").replace(": ", ":"))
-    print("miles", fc[0]["mi"], "points", len(line.coords), "stops", [tuple(round(v, 4) for v in p.coords[0]) for p in gpd.GeoSeries(stops, crs=32610).to_crs(4326)])
-    print("roads along it:", off)
+    print(rows[0][1], "miles; stops off the road by (m):", [round(float(x.min())) for x in gap])
+    u = r.assign(on=[x.intersection(line.buffer(12)).length / MILE for x in r.geometry])
+    print(u[u.on > 0.1][["name", "highway", "private", "on"]].round(1).to_string())
 
 
 if __name__ == "__main__":
