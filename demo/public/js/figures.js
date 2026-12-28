@@ -6,13 +6,20 @@ const acres = (m2) => { const a = m2 / 4046.86; return `${a < 10 ? a.toFixed(1) 
 const dist = (m) => (m == null ? "none near" : m * 3.28084 < 1000 ? `${Math.round(m * 3.28084)} ft` : `${(m / 1609.344).toFixed(1)} mi`);
 export const units = { acres, dist };
 
-// 100 squares, one for each percent of the public land.
-function grid(kept, label) {
-  const f = el("figure", "grid"), g = el("div", "cells"); g.setAttribute("role", "img"); g.setAttribute("aria-label", label);
+// 100 squares, one for each percent of the public land. Point at it (or tap it) and everything but the squares
+// that make the point fades, with a short line over the top. There is no caption underneath.
+function grid(kept, label, tip, solo) {
+  const f = el("figure", "grid"), g = el("div", "cells"), n = Math.round(kept);
+  g.setAttribute("role", "img"); g.setAttribute("aria-label", `${label}. ${tip}`); g.tabIndex = 0;
   // filled top to bottom, then left to right (the grid has 20 columns and 5 rows)
-  const n = Math.round(kept), on = (i) => (i % 20) * 5 + Math.floor(i / 20) < n;
-  for (let i = 0; i < 100; i++) g.append(el("i", on(i) ? "on" : ""));
-  f.append(g, el("figcaption", "", label)); return f;
+  const on = (i) => (i % 20) * 5 + Math.floor(i / 20) < n;
+  for (let i = 0; i < 100; i++) g.append(el("i", [on(i) ? "on" : "", (solo ? i === 0 : on(i)) ? "keep" : ""].join(" ").trim()));
+  const t = el("span", "tip", tip); t.setAttribute("aria-hidden", "true"); g.append(t);
+  const peek = (v) => g.classList.toggle("peek", v);
+  g.onpointerenter = (e) => e.pointerType === "mouse" && peek(true); g.onpointerleave = (e) => e.pointerType === "mouse" && peek(false);
+  g.onclick = (e) => e.pointerType !== "mouse" && peek(); g.onfocus = () => g.matches(":focus-visible") && peek(true);   // keyboard only: a tap also focuses, and the click then toggles it
+  g.onblur = () => peek(false);
+  f.append(g); return f;
 }
 function bars(rows, caption, unit = "%") {
   const f = el("figure", "bars"); f.append(el("figcaption", "", caption));
@@ -67,8 +74,8 @@ function explore(ctx) {
   const h = el("h3", "", "Best five"); count(); d.append(limiter(ctx), mixer(ctx, go), min, n, checks, h, t.o); return d;
 }
 export function figure(name, stats, ctx) {
-  if (name === "all") return grid(100, "Each square is 1% of the county's Forest Service and BLM land");
-  if (name === "flat") { const f = el("div"); f.append(limiter(ctx), grid(stats.flat_pct, `${stats.flat_pct} of every 100 acres are left`)); return f; }
+  if (name === "all") return grid(100, "All of the county's Forest Service and BLM land", "1 square = 1% of public land", true);
+  if (name === "flat") { const f = el("div"); f.append(limiter(ctx), grid(stats.flat_pct, "The flat ground left, as a share of the public land", `${stats.flat_pct} of every 100 acres`)); return f; }
   if (name === "left") return bars([["Public land", stats.land_mi2], ["Flat enough", stats.flat_mi2], ["Outside the monument", stats.left_mi2]], "Square miles", "");
   if (name === "reach") { const f = el("div"); f.append(bars(stats.by_road.map(([k, v], i) => [k, v, i ? "far" : ""]), "Remaining flat ground, by distance to a road"), bars([["Of the public land", stats.wild_land_pct], ["Of the flat ground", stats.wild_flat_pct]], "Wilderness share")); return f; }
   if (name === "weigh") { const f = el("div"), t = top(ctx); f.append(mixer(ctx, () => { ctx.repaint(); t.draw(); }), el("h3", "", "Best five outside the monument"), t.o); return f; }
