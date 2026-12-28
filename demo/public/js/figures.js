@@ -77,12 +77,12 @@ function explore(ctx) {
   const go = () => { ctx.repaint(); t.draw(); count(); };
   const slide = (at, value, label, set) => { const l = el("label", "mix"), i = el("input"), v = el("span"); Object.assign(i, { type: "range", ...at, value }); const say = () => { v.textContent = label(+i.value); i.setAttribute("aria-valuetext", v.textContent); }; i.oninput = () => { set(+i.value); say(); go(); }; say(); l.append(v, i); return [l, i]; };
   d.append(modes);
+  const check = (text, key) => { const l = el("label", "check"), c = el("input"); c.type = "checkbox"; c.checked = state[key]; c.onchange = () => { state[key] = c.checked; go(); }; l.append(c, el("span", "", text)); return l; };
+  const checks = el("div", "checks"); if (!state.route) checks.append(check("Wilderness", "wild")); checks.append(check("Roads and trails", "roads"));
   if (state.route) {
     const [l, i] = slide({ min: 0, max: 4, step: 1 }, MILES.indexOf(state.miles), (k) => `Distance from the route: ${SAY[k]}`, (k) => { state.miles = MILES[k]; });
-    i.onchange = ctx.routeView; d.append(l, limiter(ctx), mixer(ctx, go), n);
+    i.onchange = ctx.routeView; d.append(l, limiter(ctx), mixer(ctx, go), n, checks);
   } else {
-    const check = (text, key) => { const l = el("label", "check"), c = el("input"); c.type = "checkbox"; c.checked = state[key]; c.onchange = () => { state[key] = c.checked; go(); }; l.append(c, el("span", "", text)); return l; };
-    const checks = el("div", "checks"); checks.append(check("Wilderness", "wild"), check("Roads and trails", "roads"));
     d.append(limiter(ctx), mixer(ctx, go), slide({ min: 0, max: 90, step: 5 }, state.min, (v) => `Lowest score to show: ${v}`, (v) => { state.min = v; })[0], n, checks);
   }
   count(); d.append(el("h3", "", state.route ? "Best five along the route" : "Best five"), t.o); return d;

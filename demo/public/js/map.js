@@ -30,7 +30,7 @@ export function addLayers(map) {
   L({ id: "wild-line", type: "line", source: "land", filter: isWild, paint: { "line-width": 1.6, "line-dasharray": [3, 2] } });
   L({ id: "county", type: "line", source: "county", paint: { "line-width": 2 } });
   L({ id: "monument", type: "line", source: "monument", paint: { "line-width": 2.4 } });
-  L({ id: "roads", type: "line", source: "roads", "source-layer": "roads", paint: { "line-width": z(9, 0.4, 14, 1.4) } });
+  L({ id: "roads", type: "line", source: "roads", "source-layer": "roads", paint: { "line-width": z(9, 0.4, 14, 1.4), "line-opacity": z(9.5, 0.35, 11.5, 1) } });
   // From far away, one square per kilometer, drawn at the true size of the flat ground inside it.
   L({ id: "bins", type: "fill", source: "bins", maxzoom: 12, paint: { "fill-opacity": z(11, FRAC, 12, 0) } });
   L({ id: "bins-nm", type: "fill", source: "bins", minzoom: 11, paint: { "fill-opacity": FRAC } });  // the monument is only drawn this way, at every zoom

@@ -52,7 +52,7 @@ function routeView() {
   map.fitBounds([[Math.min(...x) - d * 1.2, Math.min(...y) - d], [Math.max(...x) + d * 1.2, Math.max(...y) + d]], { padding: { top: 24, left: 24, right: 24, bottom: 48 }, duration: still.matches ? 0 : 1200 });
 }
 function mode(on) {
-  Object.assign(state, { route: on, min: 0, wild: true, roads: false }); closeSite(); words();
+  Object.assign(state, { route: on, min: 0, wild: true }); closeSite(); words();
   $("fig").querySelector(".modes [aria-pressed=true]").focus({ preventScroll: true });
   if (ready) { paint(map); legend(); if (on) routeView(); else move(STEPS[LAST].camera); }
 }
@@ -92,7 +92,7 @@ function move(cam) {
 function show(i, focus = true) {
   step = Math.max(0, Math.min(LAST, i)); const s = STEPS[step];
   closeSite();
-  Object.assign(state, { view: s.view, camps: !!s.camps, min: 0, wild: true, roads: false, route: false }); if (step < STEPS.findIndex((x) => x.fig === "weigh")) state.w = 0.55;
+  Object.assign(state, { view: s.view, camps: !!s.camps, min: 0, wild: true, roads: step === LAST, route: false }); if (step < STEPS.findIndex((x) => x.fig === "weigh")) state.w = 0.55;
   if (step === 0 && state.limit !== all.default) return limit(all.default).then(() => show(0, focus));
   words();
   $("back").disabled = step === 0; $("next").textContent = step === LAST ? "Start over" : "Next"; $("skip").hidden = step === LAST;
