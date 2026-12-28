@@ -3,22 +3,27 @@
 //   view: which colors the map uses (land = all public land, flat = flat ground, rules = flat ground in and out of the monument, score)
 export const COUNTY = "county", CLOSE = [-120.336, 35.417];
 
+//   source: where that step's data comes from, shown under the figure
 export const STEPS = [
-  { title: "How much public land could you actually camp on?", view: "land", camera: COUNTY, fig: "all",
-    body: "San Luis Obispo County has {land_mi2} square miles of Forest Service and BLM land. Camping outside a campground, called dispersed camping, is generally allowed on it. On a map, all of it looks open to you. I built this tool to find out how much really is." },
-  { title: "About {flat_pct}% of it is flat enough", view: "flat", camera: COUNTY, fig: "flat",
-    body: "I used a laser survey of the ground, with a height reading every meter, and kept the places that slope {limit}% or less, have room for a tent, and aren't on a road or built on. That leaves {flat_mi2} square miles, most of it on one wide valley floor in the east of the county." },
-  { title: "Flat isn't the same as allowed", view: "rules", camera: COUNTY, fig: "left",
-    body: "{nm_pct}% of that flat ground is in Carrizo Plain National Monument. National data lists the monument as open to the public, but BLM allows dispersed car camping only in parts of its foothills, not on the valley floor. Local rules like this aren't in any of the data I used, so a person still has to check. Setting the monument aside leaves {left_mi2} square miles, {left_pct}% of where this started.",
-    link: ["Read BLM's rules for the monument", "https://www.blm.gov/visit/carrizo-plain-national-monument"] },
-  { title: "What makes one site better than another?", view: "score", camera: { center: CLOSE, zoom: 13.6 }, fig: "weigh",
-    body: "Every site gets two grades: how flat it is and how easy it is to reach. How much each should count is a judgment, not a fact, so the tool leaves it to you. Drag the slider and watch the ranking change. Counting flatness for 30% instead of my 55% keeps {top_30} of the top 100 sites, and 80% keeps {top_80}." },
+  { title: "How much public land can you camp on?", view: "land", camera: COUNTY, fig: "all",
+    body: "San Luis Obispo County has {land_mi2} square miles of Forest Service and Bureau of Land Management (BLM) land. You can generally camp there outside a campground. Most of it is too steep.",
+    source: "Land: US Geological Survey and BLM" },
+  { title: "{flat_pct}% is flat enough", view: "flat", camera: COUNTY, fig: "flat",
+    body: "That's {flat_mi2} square miles with room for a tent and no road or building on it. A slope of {limit}% rises {limit} feet for every 100 feet you walk.",
+    source: "Elevation: US Geological Survey, measured by laser from a plane, in 1-meter detail. Roads: OpenStreetMap" },
+  { title: "Most of that is in one national monument", view: "rules", camera: COUNTY, fig: "left",
+    body: "{nm_pct}% is in Carrizo Plain, where BLM allows car camping only in parts of the foothills. The national land data just calls it open, so local rules have to be checked by hand.",
+    link: ["BLM's rules for Carrizo Plain", "https://www.blm.gov/visit/carrizo-plain-national-monument"] },
+  { title: "Which sites are best?", view: "score", camera: { center: CLOSE, zoom: 13.6 }, fig: "weigh",
+    body: "Each site is scored on how flat it is and how easy it is to reach. You decide which counts more.",
+    source: "Roads and trails: OpenStreetMap" },
   { title: "What does it miss?", view: "flat", camera: COUNTY, fig: "miss", camps: true,
-    body: "I checked it against {camps} campgrounds already mapped on this land. It found flat ground within 150 feet of {camps_hit} of them. For random spots on the same land, that happens {random_pct}% of the time.",
-    note: "The tool also can't see closures, fire restrictions, locked gates or thick brush. A high score means a place is worth checking, not that you're allowed to camp there." },
+    body: "It finds flat ground within 150 feet of {camps_hit} of the {camps} campgrounds mapped here. Random spots on the same land pass {random_pct}% of the time.",
+    note: "It can't see closures, fire restrictions, locked gates or thick brush. Check before you go.",
+    source: "Campgrounds: OpenStreetMap" },
   { title: "Try it yourself", view: "score", camera: { center: [-120.38, 35.28], zoom: 9.7 }, fig: "explore",
-    body: "Zoom in and choose any site to see its details." },
+    body: "Choose any site for details." },
 ];
 // The last step's other mode: the same search, kept to a drive (tools/demo_route.py traces it).
-export const ROUTE = "Search only the land near a drive. This example leaves Highway 58 on Fernandez Road and takes Red Hill, McGinnis Creek and Black Mountain roads to Parkhill Road.";
+export const ROUTE = "Only the sites near a drive. This one takes back roads from Highway 58 to Parkhill Road.";
 export const fill = (text, stats) => text.replace(/\{(\w+)\}/g, (_, k) => { if (!(k in stats)) throw new Error("no number for " + k); return stats[k].toLocaleString("en-US"); });

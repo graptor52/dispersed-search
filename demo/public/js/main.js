@@ -102,7 +102,7 @@ function show(i, focus = true) {
 function words() {
   const s = STEPS[step];
   $("step-no").textContent = `${step + 1} of ${STEPS.length}`; $("title").textContent = fill(s.title, stats); $("body").textContent = state.route ? ROUTE : fill(s.body, stats);
-  $("note").hidden = !s.note; $("note").textContent = s.note || "";
+  $("source").hidden = !s.source; $("source").textContent = s.source || ""; $("note").hidden = !s.note; $("note").textContent = s.note || "";
   if (s.link) { const a = el("a", "", s.link[0]); a.href = s.link[1]; a.target = "_blank"; a.rel = "noopener"; $("body").append(" ", a, "."); }
   $("fig").replaceChildren(figure(s.fig, stats, ctx)); $("more").hidden = step !== LAST;
 }
@@ -111,7 +111,7 @@ async function boot() {
   const get = (f) => fetch(SNAPSHOT + f).then((r) => r.json());
   [meta, all] = await Promise.all([get("meta.json"), get("stats.json")]); state.limit = all.default; await loadSites();
   drive = (await fetch("route.json").then((r) => r.json())).features.find((f) => f.properties.kind === "line").geometry.coordinates;
-  $("snap").textContent = `Measured ${new Date(meta.snapshot + "T12:00").toLocaleDateString("en-US", { month: "long", year: "numeric" })}.`; base();
+  $("snap").textContent = `Analyzed ${new Date(meta.snapshot + "T12:00").toLocaleDateString("en-US", { month: "long", year: "numeric" })}.`; base();
   $("next").onclick = () => show(step === LAST ? 0 : step + 1); $("back").onclick = () => show(step - 1); $("skip").onclick = () => show(LAST);
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") return closeSite();

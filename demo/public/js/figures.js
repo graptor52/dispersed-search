@@ -39,10 +39,10 @@ function mixer(ctx, after) {
 }
 // The steepest ground that counts as flat. Each stop is a separate run of the tool over the county.
 function limiter(ctx) {
-  const l = el("label", "mix"), i = el("input"), t = el("span"), s = el("span", "ends"); s.append(el("span", "", "Flatter"), el("span", "", "Steeper"));
+  const l = el("label", "mix"), i = el("input"), t = el("span");
   Object.assign(i, { id: "limit", type: "range", min: 4, max: 12, step: 2, value: ctx.state.limit });
   const text = () => { t.textContent = `Steepest slope allowed: ${i.value}%`; i.setAttribute("aria-valuetext", `${i.value} percent`); };
-  i.oninput = text; i.onchange = () => ctx.limit(+i.value); text(); l.append(t, i, s, el("small", "", "Right beside a road or trail, up to 12% always counts, because real campsites there are often sloped.")); return l;
+  i.oninput = text; i.onchange = () => ctx.limit(+i.value); text(); l.append(t, i, el("small", "", "Always up to 12% beside roads and trails, where real campsites are often sloped.")); return l;
 }
 // The best five right now.
 function top(ctx, keep = () => true) {
@@ -71,8 +71,8 @@ function explore(ctx) {
   for (const [text, on] of [["Explore the county", false], ["Build a route", true]]) { const b = el("button", "", text); b.type = "button"; b.setAttribute("aria-pressed", String(state.route === on)); b.onclick = () => state.route !== on && ctx.mode(on); modes.append(b); }
   const inside = (p) => ctx.toRoute(ctx.sites).get(p.id) <= state.miles * 1609.344, t = top(ctx, state.route ? inside : undefined), num = (v) => v.toLocaleString("en-US");
   const count = () => {
-    n.textContent = state.route ? `${num(ctx.sites.filter(inside).length)} sites within ${SAY[MILES.indexOf(state.miles)]} of the route`
-      : `${num(ctx.sites.filter((p) => score(p, state.w) >= state.min && (state.wild || !p.w)).length)} of ${num(ctx.sites.length)} sites shown`;
+    n.textContent = state.route ? `${num(ctx.sites.filter(inside).length)} sites`
+      : ((k) => (k === ctx.sites.length ? `${num(k)} sites` : `${num(k)} of ${num(ctx.sites.length)} sites`))(ctx.sites.filter((p) => score(p, state.w) >= state.min && (state.wild || !p.w)).length);
   };
   const go = () => { ctx.repaint(); t.draw(); count(); };
   const slide = (at, value, label, set) => { const l = el("label", "mix"), i = el("input"), v = el("span"); Object.assign(i, { type: "range", ...at, value }); const say = () => { v.textContent = label(+i.value); i.setAttribute("aria-valuetext", v.textContent); }; i.oninput = () => { set(+i.value); say(); go(); }; say(); l.append(v, i); return [l, i]; };
@@ -83,9 +83,9 @@ function explore(ctx) {
     const [l, i] = slide({ min: 0, max: 4, step: 1 }, MILES.indexOf(state.miles), (k) => `Distance from the route: ${SAY[k]}`, (k) => { state.miles = MILES[k]; });
     i.onchange = ctx.routeView; d.append(l, limiter(ctx), mixer(ctx, go), n, checks);
   } else {
-    d.append(limiter(ctx), mixer(ctx, go), slide({ min: 0, max: 90, step: 5 }, state.min, (v) => `Lowest score to show: ${v}`, (v) => { state.min = v; })[0], n, checks);
+    d.append(limiter(ctx), mixer(ctx, go), slide({ min: 0, max: 90, step: 5 }, state.min, (v) => `Minimum score: ${v}`, (v) => { state.min = v; })[0], n, checks);
   }
-  count(); d.append(el("h3", "", state.route ? "Best five along the route" : "Best five"), t.o); return d;
+  count(); d.append(el("h3", "", "Best five"), t.o); return d;
 }
 export function figure(name, stats, ctx) {
   if (name === "all") return grid(100, "All of the county's Forest Service and BLM land", "1 square = 1% of public land", true);

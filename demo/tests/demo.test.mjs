@@ -77,7 +77,7 @@ test("every step has words with real numbers, a known view and an in-county came
   const map = read("js/map.js") + read("js/main.js"), figs = read("js/figures.js"), [w, s, e, n] = JSON.parse(read("snapshot/meta.json")).bbox;
   for (const st of STEPS) for (const lim of LIMITS) {
     const stats = { ...all, ...all.by[lim] };
-    assert.ok(!/[{}]|undefined|NaN/.test(fill(st.title, stats) + fill(st.body, stats)), st.title);
+    assert.ok(!/[{}]|undefined|NaN/.test(fill(st.title, stats) + fill(st.body, stats) + (st.source || "")), st.title);
     assert.ok(st.view === "flat" || map.includes(`"${st.view}"`), st.view);
     assert.ok(st.fig === "explore" || figs.includes(`name === "${st.fig}"`), st.fig);
     if (st.camera && st.camera !== COUNTY) { const [x, y] = st.camera.center; assert.ok(x > w && x < e && y > s && y < n, st.title); }
