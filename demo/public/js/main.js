@@ -1,6 +1,6 @@
 import { SNAPSHOT } from "./config.js";
 import { initTheme } from "./theme.js";
-import { sourceDef, credit, MAX_ZOOM } from "./basemap.js";
+import { sourceDef, small, credit, logo, MAX_ZOOM } from "./basemap.js";
 import { state, addLayers, useLimit, paint, setBase, pick, score, build, url, preload } from "./map.js";
 import { STEPS, COUNTY, ROUTE, fill } from "./tour.js";
 import { figure, badge, units } from "./figures.js";
@@ -11,7 +11,18 @@ const still = matchMedia("(prefers-reduced-motion: reduce)");
 let map, meta, all, drive, stats, byId = new Map(), step = 0, ready = false, queued = 0, driving;
 
 const repaint = () => { if (!ready || queued) return; queued = requestAnimationFrame(() => { queued = 0; paint(map); legend(); if (openSite) details(openSite); }); };
-const base = () => { if (ready) { setBase(map); thumb(); } $("credit").textContent = credit(state.sat); };
+const base = () => { setBase(map); thumb(); credits(); };
+function credits() {
+  const parts = credit(state.sat, map.getCenter(), map.getZoom()).map((c) => { if (typeof c === "string") return c; const a = el("a", "", c[0]); a.href = c[1]; a.target = "_blank"; a.rel = "noopener"; return a; });
+  $("credit").replaceChildren(...parts.flatMap((c, i) => (i ? [", ", c] : [c])));
+}
+// The map stays on the county: it can move a little past what the whole-county view shows, and no further out.
+function lock() {
+  const [w, s, e, n] = meta.bbox, { clientWidth: x, clientHeight: y } = map.getContainer(), M = maplibregl.MercatorCoordinate;
+  const a = M.fromLngLat([w, n]), b = M.fromLngLat([e, s]), pad = 48, zoom = Math.log2(Math.min((x - pad) / (b.x - a.x), (y - pad) / (b.y - a.y)) / 512), out = 0.25;
+  const px = 512 * 2 ** (zoom - out), hx = (x / px / 2) * 1.05, hy = (y / px / 2) * 1.05, cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2;
+  map.setMinZoom(zoom - out); map.setMaxBounds([new M(cx - hx, cy + hy).toLngLat(), new M(cx + hx, cy - hy).toLngLat()]);
+}
 // A step's text, with its link (if it has one) on the words themselves.
 function prose(text, link) {
   const i = link ? text.indexOf(link[0]) : -1; $("body").textContent = i < 0 ? text : text.slice(0, i);
@@ -21,7 +32,7 @@ function prose(text, link) {
 function thumb() {
   const z = Math.max(2, Math.min(15, Math.round(map.getZoom()))), c = map.getCenter(), n = 2 ** z, r = (c.lat * Math.PI) / 180, b = $("basemap");
   const x = Math.floor(((c.lng + 180) / 360) * n), y = Math.floor(((1 - Math.asinh(Math.tan(r)) / Math.PI) / 2) * n);
-  b.style.backgroundImage = `url("${sourceDef(!state.sat).tiles[0].replace("{z}", z).replace("{x}", x).replace("{y}", y)}")`;
+  b.style.backgroundImage = `url("${small(!state.sat).replace("{z}", z).replace("{x}", x).replace("{y}", y)}")`;
   b.title = state.sat ? "Topo map" : "Satellite"; b.setAttribute("aria-label", state.sat ? "Switch to topo map" : "Switch to satellite");
 }
 const tables = {};
@@ -41,7 +52,7 @@ function limit(n) {
 // Sites for the close-up step and roads for the last one, while the first steps are being read.
 function ahead() {
   const close = STEPS.find((s) => s.fig === "weigh").camera, d = `s${state.limit}/tiles/`;
-  preload(map, [{ dir: d + "patches", zooms: [11, 12, 13], camera: close }, { dir: d + "cells", zooms: [13], camera: close }, { dir: "tiles/roads", zooms: [9], camera: STEPS[LAST].camera }]);
+  preload(map, [{ dir: d + "patches", zooms: [11, 12, 13], camera: close }, { dir: d + "cells", zooms: [13], camera: close }, { dir: "tiles/roads", zooms: [11, 12, 13], camera: close }, { dir: "tiles/roads", zooms: [9], camera: STEPS[LAST].camera }]);
 }
 // Metres from every site to the drive, worked out once for each slope limit.
 const away = new WeakMap();
@@ -105,7 +116,7 @@ function move(cam) {
 function show(i, focus = true) {
   step = Math.max(0, Math.min(LAST, i)); const s = STEPS[step];
   closeSite();
-  Object.assign(state, { view: s.view, camps: !!s.camps, min: 0, wild: true, roads: step === LAST, route: false }); if (step < STEPS.findIndex((x) => x.fig === "weigh")) state.w = 0.55;
+  Object.assign(state, { view: s.view, camps: !!s.camps, min: 0, wild: true, roads: s.view === "score", route: false }); if (step < STEPS.findIndex((x) => x.fig === "weigh")) state.w = 0.55;
   if (step === 0 && state.limit !== all.default) limit(all.default);
   words();
   $("back").disabled = step === 0; $("next").textContent = step === LAST ? "Start over" : "Next"; $("skip").hidden = step === LAST;
@@ -124,7 +135,7 @@ async function boot() {
   new ResizeObserver(() => line.parentElement.style.setProperty("--credit", `${line.offsetHeight}px`)).observe(line);
   const get = (f) => fetch(SNAPSHOT + f).then((r) => r.json());
   [meta, all] = await Promise.all([get("meta.json"), get("stats.json")]); build.id = meta.build; state.limit = all.default; stats = { ...all, ...all.by[all.default] };
-  $("snap").textContent = `Analyzed ${new Date(meta.snapshot + "T12:00").toLocaleDateString("en-US", { month: "long", year: "numeric" })}.`; base();
+  $("snap").textContent = `Analyzed ${new Date(meta.snapshot + "T12:00").toLocaleDateString("en-US", { month: "long", year: "numeric" })}.`;
   $("next").onclick = () => show(step === LAST ? 0 : step + 1); $("back").onclick = () => show(step - 1); $("skip").onclick = () => show(LAST);
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") return closeSite();
@@ -135,13 +146,12 @@ async function boot() {
   driving = fetch("route.json", { priority: "low" }).then((r) => r.json()).then((g) => { drive = g.features.find((f) => f.properties.kind === "line").geometry.coordinates; });
   if (!window.maplibregl) await new Promise((r) => $("maplibre").addEventListener("load", r));   // the words don't wait for the map
   const [w, s, e, n] = meta.bbox;
-  map = new maplibregl.Map({ container: "map", attributionControl: false, bounds: [[w, s], [e, n]], fitBoundsOptions: { padding: 24 }, minZoom: 6.5, maxZoom: MAX_ZOOM,
-    maxBounds: [[w - 1.5, s - 1.2], [e + 1.5, n + 1.2]], pitchWithRotate: false, dragRotate: false,
+  map = new maplibregl.Map({ container: "map", attributionControl: false, bounds: [[w, s], [e, n]], fitBoundsOptions: { padding: 24 }, maxZoom: MAX_ZOOM, renderWorldCopies: false, pitchWithRotate: false, dragRotate: false,
     style: { version: 8, sources: { base: sourceDef(false) }, layers: [{ id: "base", type: "raster", source: "base" }] } });
-  map.touchZoomRotate.disableRotation(); window.__map = map;
+  map.touchZoomRotate.disableRotation(); window.__map = map; lock(); map.on("resize", lock); credits(); $("logo").hidden = !logo;
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
   map.once("style.load", () => {   // not "load": that waits for every map tile
-    addLayers(map); ready = true; thumb(); map.on("moveend", thumb); $("basemap").onclick = () => { state.sat = !state.sat; base(); }; paint(map); legend(); if (step) move(STEPS[step].camera); document.body.dataset.ready = "1";
+    addLayers(map); ready = true; thumb(); map.on("moveend", () => { thumb(); credits(); }); $("basemap").onclick = () => { state.sat = !state.sat; base(); }; paint(map); legend(); if (step) move(STEPS[step].camera); document.body.dataset.ready = "1";
     let early = false; const once = () => { if (!early) { early = true; ahead(); } }; map.once("idle", once); setTimeout(once, 2500);
     let far = map.getZoom() < squaresTo(); map.on("zoom", () => { const f = map.getZoom() < squaresTo(); if (f !== far) { far = f; legend(); } });
     map.on("click", (ev) => {

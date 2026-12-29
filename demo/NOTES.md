@@ -21,7 +21,7 @@ A 6-step tour of the tool's results for all of San Luis Obispo County, ending in
 - Campground check: OpenStreetMap campgrounds on the public land, ones within 250 m of each other counted once, "found" if flat ground is within 150 ft. The comparison is random points on the same land. The roadside rules were loosened partly by looking at real campsites, so this is not an independent test.
 
 ## Background map and token
-OpenTopoMap (no key, volunteer-run, can be slow). Satellite uses Mapbox through the public `pk.` token in `js/config.js`, which only works on the addresses allowed for it: now `http://localhost:8765`.
+Both the map (Outdoors, muted) and satellite are Mapbox pictures, through the public `pk.` token in `js/config.js`, which only works on the addresses allowed for it: `http://localhost:8765` and the live address. Free up to 200,000 tiles a month. The map is kept to the county (`lock()` in `js/main.js`) so the count stays low, and Mapbox's logo and its links must stay on the map. Without a token it falls back to OpenTopoMap and Esri.
 
 ## Going live (owner)
 1. Push `demo`; in Cloudflare create the Worker from this repo with root directory `demo`, branch `demo`, deploy command `npx wrangler deploy`, no build.

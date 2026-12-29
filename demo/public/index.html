@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
 <link rel="modulepreload" href="js/main.js"><link rel="modulepreload" href="js/map.js"><link rel="modulepreload" href="js/tour.js"><link rel="modulepreload" href="js/figures.js"><link rel="modulepreload" href="js/theme.js"><link rel="modulepreload" href="js/basemap.js"><link rel="modulepreload" href="js/config.js">
 <link rel="preload" href="snapshot/meta.json" as="fetch" crossorigin><link rel="preload" href="snapshot/stats.json" as="fetch" crossorigin>
-<link rel="preconnect" href="https://tile.opentopomap.org" crossorigin>
+<link rel="preconnect" href="https://api.mapbox.com" crossorigin>
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/app.css">
@@ -40,6 +40,7 @@
   <div class="card legend" id="legend"></div>
   <button type="button" class="basemap" id="basemap"></button>
   <section class="card site" id="site" aria-label="Site details" hidden></section>
+  <a class="logo" id="logo" href="https://www.mapbox.com/" target="_blank" rel="noopener" aria-label="Mapbox" hidden></a>
   <p class="credits"><span id="credit"></span>. Land and elevation data: USGS, BLM. <span id="snap"></span></p>
 </div>
 <script id="maplibre" src="vendor/maplibre-gl.js" async></script>
