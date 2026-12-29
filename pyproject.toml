@@ -1,13 +1,20 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "dispersed"
 version = "0.1.0"
 description = "Find likely dispersed camping spots from public land, terrain and road data"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 dependencies = ["numpy", "scipy", "rasterio", "shapely>=2", "geopandas", "pyogrio", "pyproj", "requests", "tomli; python_version < '3.11'"]
+
+[project.urls]
+Demo = "https://dispersed-demo.nick.burgnon.com"
+Source = "https://github.com/graptor52/dispersed-search"
 
 [project.scripts]
 dispersed = "dispersed.cli:main_entry"
