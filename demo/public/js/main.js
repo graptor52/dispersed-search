@@ -4,6 +4,7 @@ import { sourceDef, small, credit, logo, MAX_ZOOM } from "./basemap.js";
 import { state, addLayers, useLimit, paint, setBase, pick, score, build, url, preload } from "./map.js";
 import { STEPS, COUNTY, ROUTE, fill } from "./tour.js";
 import { figure, badge, units } from "./figures.js";
+import { intro } from "./intro.js";
 
 const $ = (id) => document.getElementById(id), LAST = STEPS.length - 1;
 const el = (tag, cls = "", text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -52,7 +53,7 @@ function limit(n) {
 // Sites for the close-up step and roads for the last one, while the first steps are being read.
 function ahead() {
   const close = STEPS.find((s) => s.fig === "weigh").camera, d = `s${state.limit}/tiles/`;
-  preload(map, [{ dir: d + "patches", zooms: [11, 12, 13], camera: close }, { dir: d + "cells", zooms: [13], camera: close }, { dir: "tiles/roads", zooms: [11, 12, 13], camera: close }, { dir: "tiles/roads", zooms: [9], camera: STEPS[LAST].camera }]);
+  preload(map, [{ dir: d + "patches", zooms: [11, 12, 13], camera: close }, { dir: d + "cells", zooms: [13, 14], camera: close }, { dir: "tiles/roads", zooms: [11, 12, 13], camera: close }, { dir: "tiles/roads", zooms: [9], camera: STEPS[LAST].camera }]);
 }
 // Metres from every site to the drive, worked out once for each slope limit.
 const away = new WeakMap();
@@ -89,7 +90,7 @@ function legend() {
   const box = $("legend"); box.replaceChildren(); box.classList.toggle("route", state.route);
   if (rows) for (const [c, t] of rows) { const r = el("div", "row"); r.append(el("i", c), el("span", "", t)); box.append(r); }
   else { const r = el("div", "ramp"); [0, 30, 45, 60, 75].forEach((n, i) => { const k = el("span", "", n); k.prepend(el("i", "s" + i)); r.append(k); }); box.append(el("b", "", "Score"), r); }
-  if (state.view !== "land" && map.getZoom() < squaresTo()) { const d = el("div", "dens"); d.setAttribute("aria-label", "Fainter squares have less site area in them"); d.append(el("span", "", "Less site area")); for (const o of [0.5, 0.75, 1]) { const i = el("i"); i.style.opacity = o; d.append(i); } d.append(el("span", "", "More")); box.append(d); }
+  if (["flat", "rules"].includes(state.view) && map.getZoom() < squaresTo()) { const d = el("div", "dens"); d.setAttribute("aria-label", "Squares go from little site area to a lot"); d.append(el("span", "", "Less site area")); for (let k = 0; k < 4; k++) d.append(el("i", "d" + k)); d.append(el("span", "", "More")); box.append(d); }
 }
 
 let openSite = null, from = null;
@@ -142,7 +143,7 @@ async function boot() {
     if (e.target.closest("input,#map,svg")) return;
     if (e.key === "ArrowRight" && step < LAST) show(step + 1); if (e.key === "ArrowLeft" && step) show(step - 1);
   });
-  show(0, false); loadSites();
+  show(0, false); intro(); loadSites();
   driving = fetch("route.json", { priority: "low" }).then((r) => r.json()).then((g) => { drive = g.features.find((f) => f.properties.kind === "line").geometry.coordinates; });
   if (!window.maplibregl) await new Promise((r) => $("maplibre").addEventListener("load", r));   // the words don't wait for the map
   const [w, s, e, n] = meta.bbox;

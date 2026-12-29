@@ -1,25 +1,16 @@
-// Theme: follows the device; the footer control cycles auto -> light -> dark. Map paint reads the CSS tokens.
-const KEY = "dispersed-demo-theme";
-const root = document.documentElement;
-const mq = matchMedia("(prefers-color-scheme: dark)");
-let pref = "auto";
-try { pref = localStorage.getItem(KEY) || "auto"; } catch {}
+// Theme: follows the device; the dot in the footer switches it, as on the owner's other pages. Map paint reads the CSS tokens.
+const KEY = "dispersed-demo-theme";   // index.html reads it too, before the first paint
+const root = document.documentElement, mq = matchMedia("(prefers-color-scheme: dark)"), system = () => (mq.matches ? "dark" : "light");
 
-export const tok = n => getComputedStyle(root).getPropertyValue(n).trim();
-export const isDark = () => (pref === "auto" ? mq.matches : pref === "dark");
+export const tok = (n) => getComputedStyle(root).getPropertyValue(n).trim();
+export const isDark = () => (root.dataset.theme || system()) === "dark";
 
-export function applyTheme() {
-  if (pref === "auto") root.removeAttribute("data-theme"); else root.dataset.theme = pref;
-  const label = { auto: "Auto", light: "Light", dark: "Dark" }[pref];
-  document.getElementById("theme-l").textContent = label;
-  document.getElementById("theme").setAttribute("aria-label", `Theme: ${label.toLowerCase()}. Press to change.`);
-}
 export function initTheme(onChange) {
-  applyTheme();
   document.getElementById("theme").onclick = () => {
-    pref = { auto: "light", light: "dark", dark: "auto" }[pref];
-    try { pref === "auto" ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, pref); } catch {}
-    applyTheme(); onChange();
+    const next = isDark() ? "light" : "dark", same = next === system();
+    if (same) delete root.dataset.theme; else root.dataset.theme = next;
+    try { same ? localStorage.removeItem(KEY) : localStorage.setItem(KEY, next); } catch {}
+    onChange();
   };
-  mq.addEventListener("change", () => { if (pref === "auto") onChange(); });
+  mq.addEventListener("change", () => { if (!root.dataset.theme) onChange(); });
 }

@@ -12,7 +12,7 @@ export const STEPS = [
   { title: "Most of that area has tighter rules", view: "rules", camera: COUNTY, fig: "left",
     body: "{nm_pct}% is in the Carrizo Plain National Monument, a special BLM designation that can have narrower camping rules.",
     link: ["Carrizo Plain National Monument", "https://www.blm.gov/visit/carrizo-plain-national-monument"] },
-  { title: "Which sites are best?", view: "score", camera: { center: CLOSE, zoom: 13.6 }, fig: "weigh",
+  { title: "Which sites are best?", view: "score", camera: { center: CLOSE, zoom: 14.6 }, fig: "weigh",
     body: "Each site is scored on how flat it is and how easy it is to reach. You can adjust the score weights to suit your trip or preference." },
   { title: "What still gets missed?", view: "flat", camera: COUNTY, fig: "miss", camps: true,
     body: "The tool finds flat ground at {camps_hit} of the {camps} campgrounds mapped here. Some of the rest are on steeper ground, and others may be misplaced on the map.",

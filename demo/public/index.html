@@ -6,11 +6,19 @@
 <title>Where can you camp on public lands?</title>
 <meta name="description" content="Where the public land in San Luis Obispo County is flat enough to camp on, and which sites are easiest to reach.">
 <meta name="color-scheme" content="light dark">
+<script>
+  // Before anything is drawn: the saved theme, and whether to play the opening (once a visit, never with reduced motion).
+  try {
+    const d = document.documentElement, t = localStorage.getItem("dispersed-demo-theme");
+    if (t === "light" || t === "dark") d.dataset.theme = t;
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches && !sessionStorage.getItem("dispersed-demo-intro")) d.classList.add("intro");
+  } catch {}
+</script>
 <link rel="canonical" href="https://dispersed-demo.nick.burgnon.com/">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
-<link rel="modulepreload" href="js/main.js"><link rel="modulepreload" href="js/map.js"><link rel="modulepreload" href="js/tour.js"><link rel="modulepreload" href="js/figures.js"><link rel="modulepreload" href="js/theme.js"><link rel="modulepreload" href="js/basemap.js"><link rel="modulepreload" href="js/config.js">
+<link rel="modulepreload" href="js/main.js"><link rel="modulepreload" href="js/map.js"><link rel="modulepreload" href="js/tour.js"><link rel="modulepreload" href="js/figures.js"><link rel="modulepreload" href="js/theme.js"><link rel="modulepreload" href="js/basemap.js"><link rel="modulepreload" href="js/config.js"><link rel="modulepreload" href="js/intro.js">
 <link rel="preload" href="snapshot/meta.json" as="fetch" crossorigin><link rel="preload" href="snapshot/stats.json" as="fetch" crossorigin>
 <link rel="preconnect" href="https://api.mapbox.com" crossorigin>
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
@@ -18,6 +26,7 @@
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
+<div id="intro" aria-hidden="true"><p>Where can you camp on public lands?</p><div class="cells"></div></div>
 <main class="panel" id="panel">
   <div class="scroll" id="scroll">
     <div class="head"><span id="step-no"></span><button type="button" class="link" id="skip">Skip to the map</button></div>
@@ -32,7 +41,7 @@
   </nav>
   <footer>
     <a href="https://www.linkedin.com/in/nburgnon" target="_blank" rel="me noopener">LinkedIn</a>
-    <button class="theme" id="theme" type="button">Theme: <span id="theme-l">Auto</span></button>
+    <button class="theme" id="theme" type="button" aria-label="Switch between light and dark"></button>
   </footer>
 </main>
 <div class="stage">

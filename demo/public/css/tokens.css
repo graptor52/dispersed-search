@@ -4,20 +4,24 @@
   --f-body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
   --bg:#F1EADA; --surface:#FBF7EE; --ink:#2B2620; --muted:#6F6453; --line:#D9CCB0; --line2:#94835F;
   --accent:#4F7A3A; --on-accent:#FBF7EE; --poppy:#B5452B; --chip:#E9DFC6;
-  /* scores: the same five colors as the tool */
-  --s-0:#F1E6B0; --s-1:#E3C84F; --s-2:#A9C455; --s-3:#4F9A45; --s-4:#14602F;
+  /* scores: yellow to green, as in the tool, with the middle two further apart */
+  --s-0:#F1E6B0; --s-1:#E8BE3C; --s-2:#9BC653; --s-3:#4F9A45; --s-4:#14602F;
+  /* flat ground per square, least to most: green, and red inside the monument */
+  --d-0:#C9DDB4; --d-1:#8DBB7A; --d-2:#4C8C50; --d-3:#17502A; --dr-0:#EBC4B3; --dr-1:#D98F76; --dr-2:#B5452B; --dr-3:#74200F;
   --m-land:#2F6B3A; --far:#C98A2B; --score-ink:#1C1915;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){
   --bg:#14120F; --surface:#211E18; --ink:#EDE5D3; --muted:#A89C85; --line:#342E24; --line2:#857760;
   --accent:#8DB378; --on-accent:#14120F; --poppy:#E0765C; --chip:#2B2720;
+  --d-0:#2F4F36; --d-1:#4A8750; --d-2:#7CBF6E; --d-3:#CBF2A8; --dr-0:#5E3530; --dr-1:#9C4F3E; --dr-2:#E0765C; --dr-3:#FFC2A6;
   --m-land:#5FA65A; --far:#E3B04F;
   color-scheme:dark;
 }}
 :root[data-theme=dark]{
   --bg:#14120F; --surface:#211E18; --ink:#EDE5D3; --muted:#A89C85; --line:#342E24; --line2:#857760;
   --accent:#8DB378; --on-accent:#14120F; --poppy:#E0765C; --chip:#2B2720;
+  --d-0:#2F4F36; --d-1:#4A8750; --d-2:#7CBF6E; --d-3:#CBF2A8; --dr-0:#5E3530; --dr-1:#9C4F3E; --dr-2:#E0765C; --dr-3:#FFC2A6;
   --m-land:#5FA65A; --far:#E3B04F;
   color-scheme:dark;
 }

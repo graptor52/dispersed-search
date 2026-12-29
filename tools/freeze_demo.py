@@ -36,13 +36,19 @@ def write_geo(name, g, digits=5):
 
 
 def squares(cells, size=MILE):
-    """One square per square mile (split by wilderness and monument). It records how much of the square is flat ground, so the map can fade the sparse ones."""
+    """One square per square mile (split by wilderness and monument). It records how much of the square is flat ground, so the map can shade it."""
     p, m2 = cells.geometry.centroid, cells.cell_m2.to_numpy()
     d = pd.DataFrame({"gx": p.x // size, "gy": p.y // size, "near": m2 * (cells.r <= NEAR_M), "w": cells.w, "n": cells.n, "m2": m2, "t": cells.t * m2, "a": cells.a * m2})
     g = d.groupby(["gx", "gy", "w", "n"], as_index=False).sum()
     x, y, pad = g.gx * size, g.gy * size, size * 0.04   # a small gap, so neighbours read as separate squares
     return gpd.GeoDataFrame({"t": (g.t / g.m2).round(1), "a": (g.a / g.m2).round(1), "r": np.where(g.near / g.m2 >= 0.5, 0, 999), "w": g.w, "n": g.n, "f": (g.m2 / size**2).round(3)},
                             geometry=shapely.box(x + pad, y + pad, x + size - pad, y + size - pad), crs=UTM)
+
+
+def trim(sq, edge):
+    """Cut the squares along the monument's drawn outline, so its color stops at the line. A few slivers that miss it are dropped."""
+    g = np.where(sq.n == 1, shapely.intersection(sq.geometry.to_numpy(), edge), shapely.difference(sq.geometry.to_numpy(), edge))
+    return sq.set_geometry(gpd.GeoSeries(np.where(shapely.is_empty(g) & (sq.n == 0), sq.geometry.to_numpy(), g), index=sq.index, crs=sq.crs))
 
 
 def overlap(sites):
@@ -92,7 +98,7 @@ def one_limit(limit, src, cu, nm, lu, camps, pts):
     pt = patches.geometry.representative_point()
     patches = patches.assign(r=patches.r.fillna(99999).astype(int), n=shapely.contains_xy(nm, pt.x, pt.y).astype(int))  # n = 1: in a national monument
     cells = cells.assign(r=cells.r.fillna(99999).astype(int), n=cells.id.map(patches.drop_duplicates("id").set_index("id").n))
-    write_geo(f"s{limit}/bins.geojson", squares(cells))
+    write_geo(f"s{limit}/bins.geojson", trim(squares(cells), nm.intersection(cu).simplify(30)))
     everything, hits, luck = cells.cell_m2.sum(), close_to(camps.geometry.to_numpy(), patches), close_to(pts, patches)
 
     # From here on only ground outside the monument, which is what the demo ranks and draws up close.

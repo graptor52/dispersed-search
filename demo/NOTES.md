@@ -7,6 +7,8 @@ A 6-step tour of the tool's results for all of San Luis Obispo County, ending in
 - `public/js/tour.js`: the words, camera and map view of each step. Numbers are `{placeholders}` filled from `snapshot/stats.json`; don't type a result into the text.
 - `public/js/figures.js`: the charts, sliders and best-five list. `map.js`: layers and colors. `main.js`: the steps, site details and loading.
 - `public/route.json`: the example drive on the last step, with an outline for each search distance. `tools/demo_route.py` traces it along the roads in `out_slo/`; the distances there and in `figures.js` must match.
+- Opening (`js/intro.js`): plays once per browser session, never with reduced motion, and any press, key or scroll skips it. The map loads underneath.
+- Squares on the county map: shaded by how much of the square mile is flat (cut-offs in `DENSE`, `js/map.js`) or colored by score, never both. They are cut along the monument's outline by `trim()` in the freeze script.
 - Loading order: the words and step 1's map first, then the site list, then the tiles for the close-up and last steps (`ahead()` in `js/main.js`). Browsers keep `s*/` and `tiles/` for a year, so their addresses end in `?v=` plus `build` from `meta.json`; the freeze script sets a new one each time.
 - `public/snapshot/`: about 80 MB in 5,200 files. A visitor loads about 0.5 MB compressed at first, then only the tiles in view. `s4` to `s12` hold one slope limit each (`bins.geojson`, `sites.json`, `tiles/`); the rest is shared. Git keeps every version, so commit new data only when it is final.
 
