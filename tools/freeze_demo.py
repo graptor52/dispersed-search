@@ -60,9 +60,17 @@ def overlap(sites):
     return [[round(w, 2), len(ref & top(round(w, 2)))] for w in np.arange(0, 1.001, 0.05)]
 
 
+# Dots that OpenStreetMap has in the wrong place, checked by the owner against a second source. This only changes what the
+# results are checked against, never the results.
+MOVED = {"Buck Spring Campground": (-120.117476, 35.134842),   # Campendium
+         "Hi Mountain Campground": (-120.413897, 35.260898)}   # Forest Service
+
+
 def campgrounds(land):
     """Campgrounds mapped on the public land; features within 250 m of each other count once."""
-    c = gpd.read_file(SRC / "camps.geojson").to_crs(UTM)
+    c = gpd.read_file(SRC / "camps.geojson")
+    c["geometry"] = [shapely.Point(MOVED[n]) if n in MOVED else g for n, g in zip(c.name, c.geometry)]
+    c = c.to_crs(UTM)
     c = c[c.within(land)]
     blob = gpd.GeoSeries([c.geometry.buffer(125).union_all()], crs=UTM).explode(ignore_index=True)
     return c.groupby(gpd.sjoin(c, gpd.GeoDataFrame(geometry=blob)).index_right).first().set_crs(UTM)[["name", "geometry"]]

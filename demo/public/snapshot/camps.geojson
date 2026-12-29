@@ -6,7 +6,7 @@
 "features": [
 { "type": "Feature", "properties": { "index_right": 0, "name": "Buckeye Campsite", "h4": 0, "h6": 0, "h8": 0, "h10": 0, "h12": 1 }, "geometry": { "type": "Point", "coordinates": [ -120.34386, 35.24715 ] } },
 { "type": "Feature", "properties": { "index_right": 1, "name": "Balm of Gilead Campground", "h4": 0, "h6": 0, "h8": 0, "h10": 0, "h12": 1 }, "geometry": { "type": "Point", "coordinates": [ -120.31606, 35.25773 ] } },
-{ "type": "Feature", "properties": { "index_right": 2, "name": "Hi Mountain Campground", "h4": 0, "h6": 0, "h8": 0, "h10": 0, "h12": 1 }, "geometry": { "type": "Point", "coordinates": [ -120.41493, 35.26148 ] } },
+{ "type": "Feature", "properties": { "index_right": 2, "name": "Hi Mountain Campground", "h4": 1, "h6": 1, "h8": 1, "h10": 1, "h12": 1 }, "geometry": { "type": "Point", "coordinates": [ -120.4139, 35.2609 ] } },
 { "type": "Feature", "properties": { "index_right": 3, "name": "Sulphur Pot Campground", "h4": 1, "h6": 1, "h8": 1, "h10": 1, "h12": 1 }, "geometry": { "type": "Point", "coordinates": [ -120.55419, 35.29485 ] } },
 { "type": "Feature", "properties": { "index_right": 4, "name": "Upper Lopez Campground", "h4": 1, "h6": 1, "h8": 1, "h10": 1, "h12": 1 }, "geometry": { "type": "Point", "coordinates": [ -120.56779, 35.30513 ] } },
 { "type": "Feature", "properties": { "index_right": 5, "name": "TV tower road", "h4": 1, "h6": 1, "h8": 1, "h10": 1, "h12": 1 }, "geometry": { "type": "Point", "coordinates": [ -120.6436, 35.34534 ] } },
@@ -18,7 +18,7 @@
 { "type": "Feature", "properties": { "index_right": 11, "name": "Cerro Alto Campground", "h4": 1, "h6": 1, "h8": 1, "h10": 1, "h12": 1 }, "geometry": { "type": "Point", "coordinates": [ -120.74084, 35.42449 ] } },
 { "type": "Feature", "properties": { "index_right": 12, "name": "KCL Campground", "h4": 1, "h6": 1, "h8": 1, "h10": 1, "h12": 1 }, "geometry": { "type": "Point", "coordinates": [ -119.73495, 35.09054 ] } },
 { "type": "Feature", "properties": { "index_right": 13, "name": null, "h4": 1, "h6": 1, "h8": 1, "h10": 1, "h12": 1 }, "geometry": { "type": "Point", "coordinates": [ -119.85602, 35.11492 ] } },
-{ "type": "Feature", "properties": { "index_right": 14, "name": "Buck Spring Campground", "h4": 0, "h6": 0, "h8": 0, "h10": 0, "h12": 0 }, "geometry": { "type": "Point", "coordinates": [ -120.11211, 35.13035 ] } },
+{ "type": "Feature", "properties": { "index_right": 14, "name": "Buck Spring Campground", "h4": 1, "h6": 1, "h8": 1, "h10": 1, "h12": 1 }, "geometry": { "type": "Point", "coordinates": [ -120.11748, 35.13484 ] } },
 { "type": "Feature", "properties": { "index_right": 15, "name": "Selby Campground", "h4": 1, "h6": 1, "h8": 1, "h10": 1, "h12": 1 }, "geometry": { "type": "Point", "coordinates": [ -119.84142, 35.128 ] } },
 { "type": "Feature", "properties": { "index_right": 16, "name": "Agua Escondido", "h4": 1, "h6": 1, "h8": 1, "h10": 1, "h12": 1 }, "geometry": { "type": "Point", "coordinates": [ -120.2294, 35.17984 ] } },
 { "type": "Feature", "properties": { "index_right": 17, "name": "American Canyon Campground", "h4": 1, "h6": 1, "h8": 1, "h10": 1, "h12": 1 }, "geometry": { "type": "Point", "coordinates": [ -120.2671, 35.28333 ] } },

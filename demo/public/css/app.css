@@ -30,7 +30,7 @@ footer a{display:inline-flex;align-items:center;min-height:32px}
 
 /* the opening: the title and the grid, alone, before they take their places in the panel (js/intro.js) */
 #intro{display:none}
-.intro #intro{--f:min(56px,(100vw - 48px)/14);--w:calc(var(--f)*13.7);position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;background:var(--surface);cursor:pointer;animation:gone 0s 9s forwards}
+.intro #intro{--f:min(56px,(100vw - 48px)/14);--w:calc(var(--f)*13.7);position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;background:var(--surface);cursor:pointer;animation:gone 0s 12s forwards}
 @keyframes gone{to{visibility:hidden}}
 #intro p{margin:0;font:700 var(--f)/1.08 var(--f-display);letter-spacing:.005em;white-space:nowrap}#intro p span{display:inline-block;transform-origin:0 0}
 #intro .cells{width:var(--w);gap:calc(var(--w)*.008);margin:0;min-height:calc(var(--w)*.243);transform-origin:0 0}#intro .tip{font-size:max(17px,var(--w)*.036)}

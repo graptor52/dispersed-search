@@ -17,15 +17,15 @@ export async function intro() {
 
   grid.append(...[...real.children].map((c) => c.cloneNode(true)));
   const squares = [...grid.querySelectorAll("i")];
-  squares.forEach((s, i) => s.animate({ opacity: [0, 1] }, { duration: 260, delay: 350 + (i % 20) * 32 + Math.floor(i / 20) * 24, fill: "backwards" }));
-  await wait(1400); if (over) return;
-  grid.classList.add("peek"); await wait(1350); if (over) return;
-  grid.classList.remove("peek"); await wait(300); if (over) return;
+  squares.forEach((s, i) => s.animate({ opacity: [0, 1] }, { duration: 320, delay: 450 + (i % 20) * 45 + Math.floor(i / 20) * 30, fill: "backwards" }));
+  await wait(1900); if (over) return;
+  grid.classList.add("peek"); await wait(1750); if (over) return;
+  grid.classList.remove("peek"); await wait(400); if (over) return;
 
   // Each word goes to where the same word sits in the panel, however the title wraps there.
   const text = title.firstChild, spots = [...text.data.matchAll(/\S+/g)].map((m) => { const r = document.createRange(); r.setStart(text, m.index); r.setEnd(text, m.index + m[0].length); return [m[0], r.getBoundingClientRect()]; });
   p.replaceChildren(...spots.flatMap(([w], i) => { const s = document.createElement("span"); s.textContent = w; return i ? [" ", s] : [s]; }));
-  const how = { duration: 750, easing: "cubic-bezier(.6,0,.2,1)", fill: "forwards" };
+  const how = { duration: 950, easing: "cubic-bezier(.6,0,.2,1)", fill: "forwards" };
   const to = (el, b) => { const a = el.getBoundingClientRect(); return [el, `translate(${b.left - a.left}px,${b.top - a.top}px) scale(${b.width / a.width})`]; };
   const moves = [...[...p.children].map((s, i) => to(s, spots[i][1])), to(grid, real.getBoundingClientRect())];   // measure everything, then move
   // Words that end up on a lower line fade across, or they would run into the first line on the way.
