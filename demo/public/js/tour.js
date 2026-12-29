@@ -15,7 +15,7 @@ export const STEPS = [
   { title: "Which sites are best?", view: "score", camera: { center: CLOSE, zoom: 14.6 }, fig: "weigh",
     body: "Each site is scored on how flat it is and how easy it is to reach. You can adjust the score weights to suit your trip or preference." },
   { title: "What still gets missed?", view: "flat", camera: COUNTY, fig: "miss", camps: true,
-    body: "The tool finds flat ground at {camps_hit} of the {camps} campgrounds mapped here. The rest have had no confirmed visits since the 2023 storms.",
+    body: "The tool finds flat ground at {camps_hit} of the {camps} campgrounds mapped here.",
     note: "Temporary closures, fire restrictions, locked gates, and overgrown areas can't be seen by the tool. Users should apply the discretion warranted by dispersed camping." },
   { title: "Explore the demo", view: "score", camera: { center: [-120.38, 35.28], zoom: 9.7 }, fig: "explore",
     body: "Choose any site for details. Access the full project.",

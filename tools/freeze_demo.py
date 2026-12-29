@@ -65,10 +65,13 @@ def overlap(sites):
 MOVED = {"Buck Spring Campground": (-120.117476, 35.134842),   # Campendium
          "Hi Mountain Campground": (-120.413897, 35.260898)}   # Forest Service
 
+NOT_CAMPS = [(-120.6436, 35.34534), (-120.30765, 35.34604)]   # TV tower road (turnouts, no campground) and an unnamed dot nobody can place
+
 
 def campgrounds(land):
     """Campgrounds mapped on the public land; features within 250 m of each other count once."""
     c = gpd.read_file(SRC / "camps.geojson")
+    c = c[[(round(p.x, 5), round(p.y, 5)) not in NOT_CAMPS for p in c.geometry]].reset_index(drop=True)
     c["geometry"] = [shapely.Point(MOVED[n]) if n in MOVED else g for n, g in zip(c.name, c.geometry)]
     c = c.to_crs(UTM)
     c = c[c.within(land)]
