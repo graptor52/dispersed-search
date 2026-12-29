@@ -12,7 +12,9 @@ const FRAC = ["interpolate", ["linear"], ["get", "f"], 0, 0.5, 0.2, 1];   // a s
 const isWild = ["==", ["get", "w"], 1];
 const scoreExp = () => ["+", ["*", state.w, ["get", "t"]], ["*", 1 - state.w, ["get", "a"]]];
 
-const url = (f) => new URL(SNAPSHOT + f, location.href).href.replace(/%7B/g, "{").replace(/%7D/g, "}");
+// Browsers keep the data for good (see _headers), so its address carries the build it came from.
+export const build = { id: "" };
+export const url = (f) => new URL(`${SNAPSHOT}${f}?v=${build.id}`, location.href).href.replace(/%7B/g, "{").replace(/%7D/g, "}");
 // Each slope limit is its own run of the tool, so changing it swaps the data under the same layers.
 export function useLimit(map) {
   const d = `s${state.limit}/`; map.getSource("bins").setData(url(d + "bins.geojson"));
@@ -76,6 +78,18 @@ export function paint(map) {
   for (const [l, kind] of [["route-out", "outside"], ["route-edge", "edge"]]) map.setFilter(l, ["all", ["==", ["get", "kind"], kind], ["==", ["get", "mi"], state.miles]]);
   for (const l of ["route-out", "route-edge", "route-case", "route-line"]) show(l, state.route);
   P("route-out", "fill-color", tok("--surface")); P("route-edge", "line-color", tok("--ink")); P("route-case", "line-color", tok("--surface")); P("route-line", "line-color", tok("--ink")); show("camps", state.camps);
+}
+// The tiles a later step will need, fetched quietly beforehand so they are already here when the map arrives.
+export function preload(map, views) {
+  if (navigator.connection && navigator.connection.saveData) return;
+  const { clientWidth: w, clientHeight: h } = map.getContainer(), list = new Set();
+  for (const { dir, zooms, camera: { center: [lon, lat], zoom } } of views) for (const z of zooms) {
+    const n = 2 ** z, size = 512 * 2 ** (z === Math.floor(zoom) ? zoom - z : 0), r = (lat * Math.PI) / 180;
+    const cx = ((lon + 180) / 360) * n, cy = ((1 - Math.asinh(Math.tan(r)) / Math.PI) / 2) * n;
+    for (let x = Math.floor(cx - w / 2 / size); x <= Math.floor(cx + w / 2 / size); x++)
+      for (let y = Math.floor(cy - h / 2 / size); y <= Math.floor(cy + h / 2 / size); y++) list.add(url(`${dir}/${z}/${x}/${y}.pbf`));
+  }
+  for (const u of list) fetch(u, { priority: "low" }).then((r) => r.arrayBuffer()).catch(() => {});
 }
 export const setBase = (map) => { map.getSource("base").setTiles(sourceDef(state.sat).tiles); paintBase(map, state.sat); };
 export const pick = (map, id) => map.setFilter("picked", ["==", ["get", "id"], id ?? -1]);

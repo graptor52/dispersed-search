@@ -1,23 +1,23 @@
 import { SNAPSHOT } from "./config.js";
 import { initTheme } from "./theme.js";
 import { sourceDef, credit, MAX_ZOOM } from "./basemap.js";
-import { state, addLayers, useLimit, paint, setBase, pick, score } from "./map.js";
+import { state, addLayers, useLimit, paint, setBase, pick, score, build, url, preload } from "./map.js";
 import { STEPS, COUNTY, ROUTE, fill } from "./tour.js";
 import { figure, badge, units } from "./figures.js";
 
 const $ = (id) => document.getElementById(id), LAST = STEPS.length - 1;
 const el = (tag, cls = "", text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const still = matchMedia("(prefers-reduced-motion: reduce)");
-let map, meta, all, drive, stats, sites, byId, step = 0, ready = false, queued = 0;
+let map, meta, all, drive, stats, byId = new Map(), step = 0, ready = false, queued = 0, driving;
 
 const repaint = () => { if (!ready || queued) return; queued = requestAnimationFrame(() => { queued = 0; paint(map); legend(); if (openSite) details(openSite); }); };
 const base = () => { if (ready) { setBase(map); thumb(); } $("credit").textContent = credit(state.sat); };
-// The corner square shows the other map, from the tile under the middle of this one.
 // A step's text, with its link (if it has one) on the words themselves.
 function prose(text, link) {
   const i = link ? text.indexOf(link[0]) : -1; $("body").textContent = i < 0 ? text : text.slice(0, i);
   if (i >= 0) { const a = el("a", "", link[0]); a.href = link[1]; a.target = "_blank"; a.rel = "noopener"; $("body").append(a, text.slice(i + link[0].length)); }
 }
+// The corner square shows the other map, from the tile under the middle of this one.
 function thumb() {
   const z = Math.max(2, Math.min(15, Math.round(map.getZoom()))), c = map.getCenter(), n = 2 ** z, r = (c.lat * Math.PI) / 180, b = $("basemap");
   const x = Math.floor(((c.lng + 180) / 360) * n), y = Math.floor(((1 - Math.asinh(Math.tan(r)) / Math.PI) / 2) * n);
@@ -26,15 +26,22 @@ function thumb() {
 }
 const tables = {};
 async function loadSites() {
-  const n = state.limit, t = await (tables[n] ||= fetch(`${SNAPSHOT}s${n}/sites.json`).then((r) => r.json()));
-  if (n !== state.limit) return false;   // the slider has moved on
-  sites = t.rows.map((r) => Object.fromEntries(t.cols.map((c, i) => [c, r[i]]))); byId = new Map(sites.map((p) => [p.id, p])); ctx.sites = sites;
-  stats = { ...all, ...all.by[n] }; return true;
+  const n = state.limit; ctx.sites = null;
+  const t = await (tables[n] ||= fetch(url(`s${n}/sites.json`), { priority: "low" }).then((r) => r.json()).catch(() => { delete tables[n]; }));
+  if (!t || n !== state.limit) return;   // the slider has moved on
+  ctx.sites = t.rows.map((r) => Object.fromEntries(t.cols.map((c, i) => [c, r[i]]))); byId = new Map(ctx.sites.map((p) => [p.id, p]));
+  if (["weigh", "explore"].includes(STEPS[step].fig)) redraw();
 }
-async function limit(n) {
-  state.limit = n; if (!(await loadSites())) return;
-  closeSite(); if (ready) { useLimit(map); paint(map); }
-  words(); const i = $("limit"); if (i) i.focus();   // the figure was redrawn: stay on the slider
+const redraw = () => { const at = document.activeElement && document.activeElement.id; words(); if (at === "limit") $("limit").focus(); };   // stay on the slider
+function limit(n) {
+  state.limit = n; stats = { ...all, ...all.by[n] }; closeSite(); loadSites();
+  if (ready) { useLimit(map); paint(map); ahead(); }
+  redraw();
+}
+// Sites for the close-up step and roads for the last one, while the first steps are being read.
+function ahead() {
+  const close = STEPS.find((s) => s.fig === "weigh").camera, d = `s${state.limit}/tiles/`;
+  preload(map, [{ dir: d + "patches", zooms: [11, 12, 13], camera: close }, { dir: d + "cells", zooms: [13], camera: close }, { dir: "tiles/roads", zooms: [9], camera: STEPS[LAST].camera }]);
 }
 // Metres from every site to the drive, worked out once for each slope limit.
 const away = new WeakMap();
@@ -56,12 +63,13 @@ function routeView() {
   const x = drive.map((c) => c[0]), y = drive.map((c) => c[1]), d = (state.miles * 1.609344) / 111;   // the search distance, in degrees
   map.fitBounds([[Math.min(...x) - d * 1.2, Math.min(...y) - d], [Math.max(...x) + d * 1.2, Math.max(...y) + d]], { padding: { top: 24, left: 24, right: 24, bottom: 48 }, duration: still.matches ? 0 : 1200 });
 }
-function mode(on) {
+async function mode(on) {
+  if (on) await driving;
   Object.assign(state, { route: on, min: 0, wild: true }); closeSite(); words();
   $("fig").querySelector(".modes [aria-pressed=true]").focus({ preventScroll: true });
   if (ready) { paint(map); legend(); if (on) routeView(); else move(STEPS[LAST].camera); }
 }
-const ctx = { state, repaint, base, limit, mode, toRoute, routeView: () => ready && routeView(), open: (p, fly) => openAt(p, fly) };
+const ctx = { state, sites: null, repaint, base, limit, mode, toRoute, routeView: () => ready && routeView(), open: (p, fly) => openAt(p, fly) };
 
 const squaresTo = () => (state.route ? 11 : 11.5);   // the zoom where squares give way to sites
 function legend() {
@@ -98,7 +106,7 @@ function show(i, focus = true) {
   step = Math.max(0, Math.min(LAST, i)); const s = STEPS[step];
   closeSite();
   Object.assign(state, { view: s.view, camps: !!s.camps, min: 0, wild: true, roads: step === LAST, route: false }); if (step < STEPS.findIndex((x) => x.fig === "weigh")) state.w = 0.55;
-  if (step === 0 && state.limit !== all.default) return limit(all.default).then(() => show(0, focus));
+  if (step === 0 && state.limit !== all.default) limit(all.default);
   words();
   $("back").disabled = step === 0; $("next").textContent = step === LAST ? "Start over" : "Next"; $("skip").hidden = step === LAST;
   $("scroll").scrollTop = 0; if (focus) $("title").focus({ preventScroll: true });
@@ -113,8 +121,7 @@ function words() {
 
 async function boot() {
   const get = (f) => fetch(SNAPSHOT + f).then((r) => r.json());
-  [meta, all] = await Promise.all([get("meta.json"), get("stats.json")]); state.limit = all.default; await loadSites();
-  drive = (await fetch("route.json").then((r) => r.json())).features.find((f) => f.properties.kind === "line").geometry.coordinates;
+  [meta, all] = await Promise.all([get("meta.json"), get("stats.json")]); build.id = meta.build; state.limit = all.default; stats = { ...all, ...all.by[all.default] };
   $("snap").textContent = `Analyzed ${new Date(meta.snapshot + "T12:00").toLocaleDateString("en-US", { month: "long", year: "numeric" })}.`; base();
   $("next").onclick = () => show(step === LAST ? 0 : step + 1); $("back").onclick = () => show(step - 1); $("skip").onclick = () => show(LAST);
   document.addEventListener("keydown", (e) => {
@@ -122,7 +129,9 @@ async function boot() {
     if (e.target.closest("input,#map,svg")) return;
     if (e.key === "ArrowRight" && step < LAST) show(step + 1); if (e.key === "ArrowLeft" && step) show(step - 1);
   });
-  show(0, false);
+  show(0, false); loadSites();
+  driving = fetch("route.json", { priority: "low" }).then((r) => r.json()).then((g) => { drive = g.features.find((f) => f.properties.kind === "line").geometry.coordinates; });
+  if (!window.maplibregl) await new Promise((r) => $("maplibre").addEventListener("load", r));   // the words don't wait for the map
   const [w, s, e, n] = meta.bbox;
   map = new maplibregl.Map({ container: "map", attributionControl: false, bounds: [[w, s], [e, n]], fitBoundsOptions: { padding: 24 }, minZoom: 6.5, maxZoom: MAX_ZOOM,
     maxBounds: [[w - 1.5, s - 1.2], [e + 1.5, n + 1.2]], pitchWithRotate: false, dragRotate: false,
@@ -131,6 +140,7 @@ async function boot() {
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
   map.once("style.load", () => {   // not "load": that waits for every map tile
     addLayers(map); ready = true; thumb(); map.on("moveend", thumb); $("basemap").onclick = () => { state.sat = !state.sat; base(); }; paint(map); legend(); if (step) move(STEPS[step].camera); document.body.dataset.ready = "1";
+    let early = false; const once = () => { if (!early) { early = true; ahead(); } }; map.once("idle", once); setTimeout(once, 2500);
     let far = map.getZoom() < squaresTo(); map.on("zoom", () => { const f = map.getZoom() < squaresTo(); if (f !== far) { far = f; legend(); } });
     map.on("click", (ev) => {
       if (state.view === "land") return;

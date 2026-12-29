@@ -49,6 +49,7 @@ function top(ctx, keep = () => true) {
   const o = el("ol", "top");
   o.setAttribute("aria-label", "Top five sites");
   const draw = () => {
+    if (!ctx.sites) return o.replaceChildren(el("li", "wait", "Loading sites"));
     o.replaceChildren(...rank(ctx.sites.filter(keep), ctx.state.w).slice(0, 5).map((p) => {
       const li = el("li"), b = el("button"); b.type = "button";
       b.append(badge(score(p, ctx.state.w)), el("span", "", `${acres(p.area)}, ${p.slope}% slope, ${dist(p.r)} to a road`));
@@ -71,6 +72,7 @@ function explore(ctx) {
   for (const [text, on] of [["SLO County", false], ["Build a route", true]]) { const b = el("button", "", text); b.type = "button"; b.setAttribute("aria-pressed", String(state.route === on)); b.onclick = () => state.route !== on && ctx.mode(on); modes.append(b); }
   const inside = (p) => ctx.toRoute(ctx.sites).get(p.id) <= state.miles * 1609.344, t = top(ctx, state.route ? inside : undefined), num = (v) => v.toLocaleString("en-US");
   const count = () => {
+    if (!ctx.sites) return void (n.textContent = "");
     n.textContent = state.route ? `${num(ctx.sites.filter(inside).length)} sites`
       : ((k) => (k === ctx.sites.length ? `${num(k)} sites` : `${num(k)} of ${num(ctx.sites.length)} sites`))(ctx.sites.filter((p) => score(p, state.w) >= state.min && (state.wild || !p.w)).length);
   };

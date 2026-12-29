@@ -145,7 +145,8 @@ def main():
           "wild_land_pct": round(100 * land[land.w == 1].geometry.union_all().difference(nm).area / lu.difference(nm).area),
           "slope6_loss": round(100 * (1 - flat[6] / flat[DEFAULT])), "slope10_gain": round(100 * (flat[10] / flat[DEFAULT] - 1)), "by": by}
     write_json("stats.json", st)
-    write_json("meta.json", {"bbox": [round(v, 4) for v in area.bounds], "snapshot": datetime.date.today().isoformat()})
+    write_json("meta.json", {"bbox": [round(v, 4) for v in area.bounds], "snapshot": datetime.date.today().isoformat(),
+                             "build": datetime.datetime.now().strftime("%Y%m%d%H%M")})  # new address for browsers that keep the old files
     files = [f for f in DST.rglob("*") if f.is_file()]
     for n in LIMITS:
         print({k: v for k, v in by[n].items() if k not in ("overlap", "by_road")})
