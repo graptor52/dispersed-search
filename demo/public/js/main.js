@@ -120,6 +120,8 @@ function words() {
 }
 
 async function boot() {
+  const line = document.querySelector(".credits");   // the credit can wrap: the key and corner square sit above it
+  new ResizeObserver(() => line.parentElement.style.setProperty("--credit", `${line.offsetHeight}px`)).observe(line);
   const get = (f) => fetch(SNAPSHOT + f).then((r) => r.json());
   [meta, all] = await Promise.all([get("meta.json"), get("stats.json")]); build.id = meta.build; state.limit = all.default; stats = { ...all, ...all.by[all.default] };
   $("snap").textContent = `Analyzed ${new Date(meta.snapshot + "T12:00").toLocaleDateString("en-US", { month: "long", year: "numeric" })}.`; base();
